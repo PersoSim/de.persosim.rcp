@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<application:Application xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:application="http://www.eclipse.org/ui/2010/UIModel/application" xmlns:basic="http://www.eclipse.org/ui/2010/UIModel/application/ui/basic" xmi:id="_SQlckDjUEeSelJkO-XchnA" elementId="de.persosim.rcp.application" bindingContexts="_SQlcmTjUEeSelJkO-XchnA">
+<application:Application xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:advanced="http://www.eclipse.org/ui/2010/UIModel/application/ui/advanced" xmlns:application="http://www.eclipse.org/ui/2010/UIModel/application" xmlns:basic="http://www.eclipse.org/ui/2010/UIModel/application/ui/basic" xmi:id="_SQlckDjUEeSelJkO-XchnA" elementId="de.persosim.rcp.application" bindingContexts="_SQlcmTjUEeSelJkO-XchnA">
   <children xsi:type="basic:Window" xmi:id="__TotQEOhEfGo7Men31H4WQ" elementId="de.persosim.rcp.window.persosim" label="PersoSim" width="1200" height="700">
-    <children xsi:type="basic:PartStack" xmi:id="_CniwgD_dEfGNn5-_eE66lg" elementId="de.persosim.rcp.partstack.0">
+    <children xsi:type="advanced:Area" xmi:id="_IQxjMEOpEfGo7Men31H4WQ" elementId="de.persosim.rcp.area.0">
       <children xsi:type="basic:Part" xmi:id="_h5hikD8VEfGNn5-_eE66lg" elementId="de.persosim.simulator.ui.parts.WizardPart" contributionURI="bundleclass://de.persosim.simulator.ui/de.persosim.simulator.ui.parts.WizardPart"/>
     </children>
   </children>

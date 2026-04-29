@@ -162,6 +162,7 @@
    </preferencesInfo>
 
    <cssInfo>
+      <file path="../de.persosim.rcp/css/default.css"/>
    </cssInfo>
 
 </product>

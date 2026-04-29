@@ -35,6 +35,10 @@
                name="preferenceCustomization"
                value="plugin_customization.ini">
          </property>
+         <property
+               name="applicationCSS"
+               value="platform:/plugin/de.persosim.rcp/css/default.css">
+         </property>
       </product>
    </extension>
 

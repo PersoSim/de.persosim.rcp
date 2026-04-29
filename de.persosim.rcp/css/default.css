@@ -1,0 +1,50 @@
+Shell {
+	swt-background-mode: default;
+    background-color: white;
+}
+
+Composite.leftPanel, Composite.rightPanel{
+    background-color: #f8f8f8;
+}
+
+* {
+    font-family: "Helvetica";
+}
+
+Label.headerSite{
+    color: black;
+    font-weight: bold;
+    font-size: 20px;
+}
+
+Label.headerTable {
+    color: #195bac;
+    font-weight: bold;
+    font-size: 11px;
+}
+
+Label.fieldHeader {
+    color: #195bac;
+    font-weight: bold;
+    font-size: 11px;
+}
+
+Label.fieldValue {
+    background-color: #ebebeb;
+    color: black;
+    font-size: 8px;
+}
+
+Button{
+	background-color: rgb(200, 230, 255);
+	font-size: 12px;
+}
+
+Button[style~='SWT.RADIO'] {
+    background-color: #f8f8f8;
+    font-size: 10px;
+}
+
+Label{
+    font-size: 10px;
+}

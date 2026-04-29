@@ -1,19 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<application:Application xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:advanced="http://www.eclipse.org/ui/2010/UIModel/application/ui/advanced" xmlns:application="http://www.eclipse.org/ui/2010/UIModel/application" xmlns:basic="http://www.eclipse.org/ui/2010/UIModel/application/ui/basic" xmlns:menu="http://www.eclipse.org/ui/2010/UIModel/application/ui/menu" xmi:id="_SQlckDjUEeSelJkO-XchnA" elementId="de.persosim.rcp.application" bindingContexts="_SQlcmTjUEeSelJkO-XchnA">
-  <children xsi:type="basic:TrimmedWindow" xmi:id="_SQlckTjUEeSelJkO-XchnA" elementId="de.persosim.rcp.mainWindow" label="PersoSim GUI" iconURI="platform:/plugin/de.persosim.rcp/icons/persosim.png" x="380" y="250" width="300" height="300">
-    <children xsi:type="advanced:PerspectiveStack" xmi:id="_SQlcsDjUEeSelJkO-XchnA" elementId="de.persosim.rcp.perspectiveStack">
-      <children xsi:type="advanced:Perspective" xmi:id="_SQlcsTjUEeSelJkO-XchnA" elementId="de.persosim.rcp.perspective">
-        <children xsi:type="basic:PartStack" xmi:id="_vCRkYDa6EeqG0f13DMGVfw" elementId="de.persosim.rcp.partstack.main"/>
-      </children>
+<application:Application xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:application="http://www.eclipse.org/ui/2010/UIModel/application" xmlns:basic="http://www.eclipse.org/ui/2010/UIModel/application/ui/basic" xmi:id="_SQlckDjUEeSelJkO-XchnA" elementId="de.persosim.rcp.application" bindingContexts="_SQlcmTjUEeSelJkO-XchnA">
+  <children xsi:type="basic:Window" xmi:id="__TotQEOhEfGo7Men31H4WQ" elementId="de.persosim.rcp.window.persosim" label="PersoSim" width="1200" height="700">
+    <children xsi:type="basic:PartStack" xmi:id="_CniwgD_dEfGNn5-_eE66lg" elementId="de.persosim.rcp.partstack.0">
+      <children xsi:type="basic:Part" xmi:id="_h5hikD8VEfGNn5-_eE66lg" elementId="de.persosim.simulator.ui.parts.WizardPart" contributionURI="bundleclass://de.persosim.simulator.ui/de.persosim.simulator.ui.parts.WizardPart"/>
     </children>
-    <mainMenu xmi:id="_SQlcqTjUEeSelJkO-XchnA" elementId="de.persosim.rcp.mainMenue">
-      <children xsi:type="menu:Menu" xmi:id="_SQlcqjjUEeSelJkO-XchnA" elementId="de.persosim.rcp.mainMenue.file" label="File">
-        <children xsi:type="menu:HandledMenuItem" xmi:id="_SQlcrTjUEeSelJkO-XchnA" elementId="de.persosim.rcp.mainMenue.file.quit" label="Quit" command="_SQlcnDjUEeSelJkO-XchnA"/>
-      </children>
-      <children xsi:type="menu:Menu" xmi:id="_SQlcrjjUEeSelJkO-XchnA" elementId="de.persosim.rcp.mainMenue.help" label="Help">
-        <children xsi:type="menu:HandledMenuItem" xmi:id="_SQlcrzjUEeSelJkO-XchnA" elementId="de.persosim.rcp.mainMenue.help.about" label="About" command="_SQlcpjjUEeSelJkO-XchnA"/>
-      </children>
-    </mainMenu>
   </children>
   <handlers xmi:id="_SQlcnTjUEeSelJkO-XchnA" elementId="de.persosim.rcp.handlers.quitCommandHandler" contributionURI="bundleclass://de.persosim.rcp/de.persosim.rcp.handlers.QuitHandler" command="_SQlcnDjUEeSelJkO-XchnA"/>
   <handlers xmi:id="_SQlcpzjUEeSelJkO-XchnA" elementId="de.persosim.rcp.handlers.aboutCommandHandler" contributionURI="bundleclass://de.persosim.rcp/de.persosim.rcp.handlers.AboutHandler" command="_SQlcpjjUEeSelJkO-XchnA"/>
@@ -27,6 +17,7 @@
   </rootContext>
   <commands xmi:id="_SQlcnDjUEeSelJkO-XchnA" elementId="org.eclipse.ui.file.exit" commandName="Quit Command"/>
   <commands xmi:id="_SQlcpjjUEeSelJkO-XchnA" elementId="org.eclipse.ui.help.aboutAction" commandName="About Command"/>
+  <commands xmi:id="_bnsfgD8SEfGNn5-_eE66lg" elementId="de.persosim.rcp.command.openPersoSimWizard" commandName="Open PersoSim Wizard" commandIconURI="platform:/plugin/de.persosim.rcp/icons/persosim256.png"/>
   <addons xmi:id="_SQlckjjUEeSelJkO-XchnA" elementId="org.eclipse.e4.core.commands.service" contributionURI="bundleclass://org.eclipse.e4.core.commands/org.eclipse.e4.core.commands.CommandServiceAddon"/>
   <addons xmi:id="_SQlckzjUEeSelJkO-XchnA" elementId="org.eclipse.e4.ui.contexts.service" contributionURI="bundleclass://org.eclipse.e4.ui.services/org.eclipse.e4.ui.services.ContextServiceAddon"/>
   <addons xmi:id="_SQlclDjUEeSelJkO-XchnA" elementId="org.eclipse.e4.ui.bindings.service" contributionURI="bundleclass://org.eclipse.e4.ui.bindings/org.eclipse.e4.ui.bindings.BindingServiceAddon"/>

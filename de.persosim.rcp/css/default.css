@@ -11,6 +11,10 @@ Composite.leftPanel, Composite.rightPanel{
     font-family: "Helvetica";
 }
 
+Combo{
+	background-color: white;
+}
+
 Label.headerSite{
     color: black;
     font-weight: bold;
@@ -26,7 +30,7 @@ Label.headerTable {
 Label.fieldHeader {
     color: #195bac;
     font-weight: bold;
-    font-size: 11px;
+    font-size: 10px;
 }
 
 Label.fieldValue {

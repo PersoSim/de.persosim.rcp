@@ -212,8 +212,8 @@ public class ProcessWizard {
 		    for (int i = 0; i < 3; i++) {
 		        int r = (i == currentIndex) ? RADIUS_ACTIVE : RADIUS_NORMAL;
 
-		        if (i <= currentIndex) {
-		            e.gc.setBackground(activeBlue);
+		        if (i == currentIndex) {
+		            e.gc.setBackground(activeBlue); 
 		        } else {
 		            e.gc.setBackground(black);
 		        }

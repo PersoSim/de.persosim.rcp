@@ -50,24 +50,26 @@ public class Simulation extends Composite {
 	}
 
 	private void createLeftSide(Composite parent) {
-		leftContainer = new Composite(parent, SWT.NONE);
-		leftContainer.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
+	    leftContainer = new Composite(parent, SWT.NONE);
+	    leftContainer.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 
-		GridLayout leftContainerLayout = new GridLayout(1, false);
-		leftContainerLayout.marginWidth = 0;
-		leftContainerLayout.marginHeight = 0;
-		leftContainerLayout.verticalSpacing = 15;
-		leftContainer.setLayout(leftContainerLayout);
+	    GridLayout leftContainerLayout = new GridLayout(2, false);
+	    leftContainerLayout.marginWidth = 0;
+	    leftContainerLayout.marginHeight = 0;
+	    leftContainerLayout.horizontalSpacing = 100;
+	    leftContainerLayout.verticalSpacing = 0;
+	    leftContainer.setLayout(leftContainerLayout);
 
-		createAutoPinPanel(leftContainer);
-		createCredentialPanel(leftContainer);
+	    createAutoPinPanel(leftContainer);
+	    createCredentialPanel(leftContainer);
 	}
 
 	private void createAutoPinPanel(Composite parent) {
 		autoPinPanel = new Composite(parent, SWT.BORDER);
-		GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
-		data.widthHint = 320;
+	    GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
+	    data.widthHint = 320;
 		autoPinPanel.setLayoutData(data);
+		autoPinPanel.setLayout(new GridLayout(1, false));
 		autoPinPanel.setData("org.eclipse.e4.ui.css.CssClassName", "rightPanel");
 
 		GridLayout layout = new GridLayout(1, false);
@@ -87,10 +89,11 @@ public class Simulation extends Composite {
 	}
 
 	private void createCredentialPanel(Composite parent) {
-		credentialPanel = new Composite(parent, SWT.BORDER);
-		GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
-		data.widthHint = 320;
-		credentialPanel.setLayoutData(data);
+	    credentialPanel = new Composite(parent, SWT.BORDER);
+	    GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
+	    data.widthHint = 320;
+	    credentialPanel.setLayoutData(data);
+	    credentialPanel.setLayout(new GridLayout(1, false));
 		credentialPanel.setData("org.eclipse.e4.ui.css.CssClassName", "leftPanel");
 
 		GridLayout layout = new GridLayout(1, false);

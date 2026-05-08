@@ -4,7 +4,7 @@ Shell {
 }
 
 Composite.leftPanel, Composite.rightPanel{
-    background-color: #f8f8f8;
+    background-color: #f8f8fb;
 }
 
 * {
@@ -48,6 +48,12 @@ Button[style~='SWT.RADIO'] {
     background-color: #f8f8f8;
     font-size: 10px;
 }
+
+Button[style~='SWT.CHECK'] {
+    background-color: #f8f8fb;
+	font-size: 10px;
+}
+
 
 Label{
     font-size: 10px;

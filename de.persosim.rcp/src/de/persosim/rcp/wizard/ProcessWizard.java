@@ -64,7 +64,8 @@ public class ProcessWizard {
 
 		Composite headerComposite = new Composite(parent, SWT.NONE);
 		headerComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		GridLayout headerLayout = new GridLayout(1, false);
+
+		GridLayout headerLayout = new GridLayout(2, false);
 		headerLayout.marginWidth = 20;
 		headerLayout.marginHeight = 15;
 		headerLayout.verticalSpacing = 10;
@@ -72,16 +73,17 @@ public class ProcessWizard {
 
 		selectionLabel = new Label(headerComposite, SWT.NONE);
 		selectionLabel.setText(selectionTitles[currentIndex]);
-		selectionLabel.setLayoutData(new GridData(SWT.LEFT, SWT.TOP, true, false));
+		GridData labelData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+		selectionLabel.setLayoutData(labelData);
 		selectionLabel.setData("org.eclipse.e4.ui.css.CssClassName", "headerSite");
-		
 
 		Button btnInfo = new Button(headerComposite, SWT.PUSH);
 		btnInfo.setText("Info");
-		btnInfo.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
+		GridData buttonData = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
+		btnInfo.setLayoutData(buttonData);
 
 		btnInfo.addListener(SWT.Selection, e -> {
-			AboutDialog aboutDialog = new AboutDialog(parent.getShell());
+		    AboutDialog aboutDialog = new AboutDialog(parent.getShell());
 		    aboutDialog.open();
 		});
 
@@ -147,7 +149,8 @@ public class ProcessWizard {
 
 		Composite flowPanel = new Composite(flowDiagramComposite, SWT.NONE);
 		flowPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		flowPanel.setBackground(parent.getDisplay().getSystemColor(SWT.COLOR_WIDGET_LIGHT_SHADOW));
+		Color customGray = new Color(parent.getDisplay(),240, 240, 245);
+		flowPanel.setBackground(customGray);
 
 		GridLayout flowPanelLayout = new GridLayout(1, false);
 		flowPanelLayout.marginWidth = 0;

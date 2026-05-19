@@ -49,12 +49,12 @@ public class TechnologySelection extends Composite {
 		        updateWizardTechnology();
 		    }
 		};
-		
+
 		virtualPCSCDriver.addSelectionListener(mainSelectionListener);
 		remoteIFD.addSelectionListener(mainSelectionListener);
 		vSmartcard.addSelectionListener(mainSelectionListener);
 		clVerifyA.addSelectionListener(mainSelectionListener);
-		
+
 		for (Control c : virtualOptionsComposite.getChildren()) {
 		    if (c instanceof Button b) {
 		        b.addSelectionListener(mainSelectionListener);
@@ -77,7 +77,7 @@ public class TechnologySelection extends Composite {
 		leftData.widthHint = 220;
 		leftData.heightHint = 330;
 		leftComposite.setLayoutData(leftData);
-		leftComposite.setData("org.eclipse.e4.ui.css.CssClassName", "leftPanel");
+		leftComposite.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "leftPanel");
 
 		GridLayout leftLayout = new GridLayout(1, false);
 		leftLayout.verticalSpacing = 10;
@@ -139,7 +139,7 @@ public class TechnologySelection extends Composite {
 		rightData.widthHint = 350;
 		rightData.heightHint = 330;
 		rightPanel.setLayoutData(rightData);
-		rightPanel.setData("org.eclipse.e4.ui.css.CssClassName", "rightPanel");
+		rightPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
 		GridLayout rightLayout = new GridLayout(1, false);
 		rightLayout.marginWidth = 15;
@@ -180,12 +180,12 @@ public class TechnologySelection extends Composite {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("Configure CL Verify A");
 
-		} 
+		}
 
 		rightPanel.layout(true, true);
 		this.layout(true, true);
 	}
-	
+
 	private void updateWizardTechnology() {
 	    String tech = "";
 	    if (virtualPCSCDriver.getSelection()) {

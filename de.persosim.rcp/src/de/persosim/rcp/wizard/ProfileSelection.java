@@ -20,7 +20,6 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.events.SelectionListener;
-import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
@@ -128,9 +127,6 @@ public class ProfileSelection extends Composite {
 		this.wizard = wizard;
 		setLayout(new GridLayout(1, false));
 
-		Color blue = getDisplay().getSystemColor(SWT.COLOR_BLUE);
-		Color lightGray = getDisplay().getSystemColor(SWT.COLOR_WIDGET_LIGHT_SHADOW);
-
 		Composite topComposite = new Composite(this, SWT.NONE);
 		topComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
@@ -141,7 +137,7 @@ public class ProfileSelection extends Composite {
 		topComposite.setLayout(topLayout);
 
 		createLeftArea(topComposite);
-		createRightArea(topComposite, blue, lightGray);
+		createRightArea(topComposite);
 
 		Composite bottomComposite = new Composite(this, SWT.NONE);
 		bottomComposite.setLayoutData(new GridData(SWT.END, SWT.TOP, true, false));
@@ -191,7 +187,7 @@ public class ProfileSelection extends Composite {
 		GridData leftData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
 		leftData.widthHint = 300;
 		leftComposite.setLayoutData(leftData);
-		leftComposite.setData("org.eclipse.e4.ui.css.CssClassName", "leftPanel");
+		leftComposite.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "leftPanel");
 
 		GridLayout leftLayout = new GridLayout(1, false);
 		leftLayout.verticalSpacing = 10;
@@ -300,10 +296,10 @@ public class ProfileSelection extends Composite {
 		return value == null || value.isBlank() ? defaultValue : value;
 	}
 
-	private void createRightArea(Composite parent, Color blue, Color lightGray) {
+	private void createRightArea(Composite parent) {
 		rightComposite = new Composite(parent, SWT.BORDER);
 		rightComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, false, false));
-		rightComposite.setData("org.eclipse.e4.ui.css.CssClassName", "rightPanel");
+		rightComposite.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
 		GridLayout rightLayout = new GridLayout(3, true);
 		rightLayout.horizontalSpacing = 20;
@@ -313,27 +309,27 @@ public class ProfileSelection extends Composite {
 		rightComposite.setLayout(rightLayout);
 
 		Label headerTable = new Label(rightComposite, SWT.NONE);
-		headerTable.setText("Retreived Data");
-		headerTable.setData("org.eclipse.e4.ui.css.CssClassName", "headerTable");
+		headerTable.setText("Retrieved Data");
+		headerTable.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
 
 		GridData headerData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		headerData.horizontalSpan = 3;
 		headerTable.setLayoutData(headerData);
 
-		lblFamilyNameValue = createFieldBlock(rightComposite, "Family name", "MUSTERMANN");
-		lblBirthNameValue = createFieldBlock(rightComposite, "Brith name", "GABLER");
-		lblFirstNamesValue = createFieldBlock(rightComposite, "Given name(s)", "ERIKA");
+		lblFamilyNameValue = createFieldBlock(rightComposite, "Family Name", "MUSTERMANN");
+		lblBirthNameValue = createFieldBlock(rightComposite, "Birth Name", "GABLER");
+		lblFirstNamesValue = createFieldBlock(rightComposite, "Given Name(s)", "ERIKA");
 
-		lblTitleValue = createFieldBlock(rightComposite, "Doctoral degree", "---");
-		lblBirthDateValue = createFieldBlock(rightComposite, "Date of birth", "12.08.1984");
-		lblBirthPlaceValue = createFieldBlock(rightComposite, "Place of birth", "BERLIN");
+		lblTitleValue = createFieldBlock(rightComposite, "Academic Title", "---");
+		lblBirthDateValue = createFieldBlock(rightComposite, "Date of Birth", "12.08.1984");
+		lblBirthPlaceValue = createFieldBlock(rightComposite, "Place of Birth", "BERLIN");
 
 		lblAddressValue = createFieldBlock(rightComposite, "Address", "HEIDESTRAßE 17\n51147 KÖLN\nD");
-		lblDocumentTypeValue = createFieldBlock(rightComposite, "Document type", "ID");
+		lblDocumentTypeValue = createFieldBlock(rightComposite, "Document Type", "ID");
 		lblNationalityValue = createFieldBlock(rightComposite, "Nationality", "D");
 
-		lblArtistNameValue = createFieldBlock(rightComposite, "Religious/\nartistic name", "---");
-		lblIssuingStateValue = createFieldBlock(rightComposite, "Issuing country", "D");
+		lblArtistNameValue = createFieldBlock(rightComposite, "Religious/\nArtistic Name", "---");
+		lblIssuingStateValue = createFieldBlock(rightComposite, "Issuing Country", "D");
 		lblValidUntilValue = createFieldBlock(rightComposite, "Valid until", "30.06.2035");
 	}
 
@@ -351,12 +347,12 @@ public class ProfileSelection extends Composite {
 
 		Label lbl = new Label(fieldComposite, SWT.NONE);
 		lbl.setText(labelText);
-		lbl.setData("org.eclipse.e4.ui.css.CssClassName", "fieldHeader");
+		lbl.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 		lbl.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 
 		Label value = new Label(fieldComposite, SWT.WRAP);
 		value.setText(valueText);
-		value.setData("org.eclipse.e4.ui.css.CssClassName", "fieldValue");
+		value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 
 		GridData valueData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
 		valueData.widthHint = 100;

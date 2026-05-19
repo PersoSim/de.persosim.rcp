@@ -16,6 +16,8 @@ import de.persosim.rcp.dialogs.AboutDialog;
 
 public class ProcessWizard {
 
+	public static final String ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME = "org.eclipse.e4.ui.css.CssClassName";
+
 	private final Composite parent;
 	private final Composite[] pages;
 
@@ -37,7 +39,7 @@ public class ProcessWizard {
 	private final Button btnLogging;
 	private final Button btnStartSimulation;
 	private final Button btnNext;
-	
+
 	private final Color activeBlue;
 
 	private Canvas flowCanvas;
@@ -52,14 +54,14 @@ public class ProcessWizard {
 		this.parent = parent;
 		this.sync = sync;
 		parent.setLayout(new GridLayout(1, false));
-		
+
 		activeBlue = new Color(parent.getDisplay(), 25, 91, 172);
 
 		parent.addDisposeListener(e -> {
 		    if (!activeBlue.isDisposed()) {
 		        activeBlue.dispose();
 		    }
-		    
+
 		});
 
 		Composite headerComposite = new Composite(parent, SWT.NONE);
@@ -75,7 +77,7 @@ public class ProcessWizard {
 		selectionLabel.setText(selectionTitles[currentIndex]);
 		GridData labelData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		selectionLabel.setLayoutData(labelData);
-		selectionLabel.setData("org.eclipse.e4.ui.css.CssClassName", "headerSite");
+		selectionLabel.setData(ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerSite");
 
 		Button btnInfo = new Button(headerComposite, SWT.PUSH);
 		btnInfo.setText("Info");
@@ -213,7 +215,7 @@ public class ProcessWizard {
 		        int r = (i == currentIndex) ? RADIUS_ACTIVE : RADIUS_NORMAL;
 
 		        if (i == currentIndex) {
-		            e.gc.setBackground(activeBlue); 
+		            e.gc.setBackground(activeBlue);
 		        } else {
 		            e.gc.setBackground(black);
 		        }
@@ -240,7 +242,7 @@ public class ProcessWizard {
 		parent.layout(true, true);
 
 		profileSelection.init();
-		
+
 	}
 
 	private void switchPage(int index) {

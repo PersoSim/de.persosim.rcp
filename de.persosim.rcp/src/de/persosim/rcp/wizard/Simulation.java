@@ -70,7 +70,7 @@ public class Simulation extends Composite {
 	    data.widthHint = 320;
 		autoPinPanel.setLayoutData(data);
 		autoPinPanel.setLayout(new GridLayout(1, false));
-		autoPinPanel.setData("org.eclipse.e4.ui.css.CssClassName", "rightPanel");
+		autoPinPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
 		GridLayout layout = new GridLayout(1, false);
 		layout.marginWidth = 15;
@@ -94,7 +94,7 @@ public class Simulation extends Composite {
 	    data.widthHint = 320;
 	    credentialPanel.setLayoutData(data);
 	    credentialPanel.setLayout(new GridLayout(1, false));
-		credentialPanel.setData("org.eclipse.e4.ui.css.CssClassName", "leftPanel");
+		credentialPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "leftPanel");
 
 		GridLayout layout = new GridLayout(1, false);
 		layout.verticalSpacing = 20;

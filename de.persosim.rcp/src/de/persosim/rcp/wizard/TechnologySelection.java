@@ -116,7 +116,6 @@ public class TechnologySelection extends Composite {
 		try {
 			lastReaderType = PreferenceConstants.ReaderType.valueOf(prefLastReaderType);
 		} catch (IllegalArgumentException | NullPointerException e) {
-			// NOSONAR: if no value existing, use default
 			lastReaderType = PreferenceConstants.PREF_READER_TYPE_DEFAULT;
 		}
 		switch (lastReaderType) {
@@ -156,10 +155,12 @@ public class TechnologySelection extends Composite {
 
 		buttonVirtualPCSCDriver = new Button(leftComposite, SWT.RADIO);
 		buttonVirtualPCSCDriver.setText(VIRTUAL_PCSC_DRIVER);
+		buttonVirtualPCSCDriver.setToolTipText("Use virtual PC/SC driver.");
 
 		virtualOptionsComposite = new Composite(leftComposite, SWT.NONE);
 		GridData virtualData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
 		virtualOptionsComposite.setLayoutData(virtualData);
+		virtualOptionsComposite.setToolTipText("Reader options for the virtual PC/SC driver.");
 
 		GridLayout virtualLayout = new GridLayout(1, false);
 		virtualLayout.marginWidth = 20;
@@ -169,16 +170,20 @@ public class TechnologySelection extends Composite {
 
 		buttonBasicReaderVirtual = new Button(virtualOptionsComposite, SWT.RADIO);
 		buttonBasicReaderVirtual.setText(BASIC_READER);
+		buttonBasicReaderVirtual.setToolTipText("Use the basic reader.");
 
 		buttonStandardReaderVirtual = new Button(virtualOptionsComposite, SWT.RADIO);
 		buttonStandardReaderVirtual.setText(STANDARD_READER);
+		buttonStandardReaderVirtual.setToolTipText("Use the standard reader.");
 
 		butonRemoteIFD = new Button(leftComposite, SWT.RADIO);
 		butonRemoteIFD.setText(REMOTE_IFD);
+		butonRemoteIFD.setToolTipText("Use a remote IFD connection.");
 
 		remoteOptionsComposite = new Composite(leftComposite, SWT.NONE);
 		GridData remoteData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
 		remoteOptionsComposite.setLayoutData(remoteData);
+		remoteOptionsComposite.setToolTipText("Reader options for the remote IFD connection.");
 
 		GridLayout remoteLayout = new GridLayout(1, false);
 		remoteLayout.marginWidth = 20;
@@ -188,15 +193,19 @@ public class TechnologySelection extends Composite {
 
 		buttonBasicReaderRemoteIFD = new Button(remoteOptionsComposite, SWT.RADIO);
 		buttonBasicReaderRemoteIFD.setText(BASIC_READER);
+		buttonBasicReaderRemoteIFD.setToolTipText("Use the basic reader.");
 
 		buttonStandardReaderRemoteIFD = new Button(remoteOptionsComposite, SWT.RADIO);
 		buttonStandardReaderRemoteIFD.setText(STANDARD_READER);
+		buttonStandardReaderRemoteIFD.setToolTipText("Use the standard reader.");
 
 		buttonVSmartcard = new Button(leftComposite, SWT.RADIO);
 		buttonVSmartcard.setText(VSMARTCARD);
+		buttonVSmartcard.setToolTipText("Use VSmartcard.");
 
 		buttonCLVerifyA = new Button(leftComposite, SWT.RADIO);
 		buttonCLVerifyA.setText(CL_VERIFY_A);
+		buttonCLVerifyA.setToolTipText("Use CL Verify A.");
 	}
 
 	private void createRightPanel(Composite parent) {
@@ -237,15 +246,15 @@ public class TechnologySelection extends Composite {
 		if (butonRemoteIFD.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("Configure Remote IFD");
-
+			title.setToolTipText("Settings for configuring a remote IFD connection.");
 		} else if (buttonVSmartcard.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("Configure VSmartcard");
-
+			title.setToolTipText("Settings for configuring VSmartcard.");
 		} else if (buttonCLVerifyA.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("Configure CL Verify A");
-
+			title.setToolTipText("Settings for configuring CL Verify A.");
 		}
 
 		rightPanel.layout(true, true);

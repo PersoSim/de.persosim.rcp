@@ -15,7 +15,7 @@ public class Simulation extends Composite {
 
 	private Composite leftContainer;
 	private Composite credentialPanel;
-	private Composite autoPinPanel;
+	private Composite autoPasswordPanel;
 
 	private Text pinText;
 	private Text pukText;
@@ -28,8 +28,8 @@ public class Simulation extends Composite {
 	private Text profileSelectedText;
 	private Text technologySelectedText;
 
-	private Text autoPinText;
-	private Button autoPinCheckbox;
+	private Text autoPasswordText;
+	private Button autoPasswordCheckbox;
 
 	public Simulation(Composite parent, int style, UISynchronize sync, ProcessWizard wizard) {
 		super(parent, style);
@@ -50,50 +50,53 @@ public class Simulation extends Composite {
 	}
 
 	private void createLeftSide(Composite parent) {
-	    leftContainer = new Composite(parent, SWT.NONE);
-	    leftContainer.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
+		leftContainer = new Composite(parent, SWT.NONE);
+		leftContainer.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 
-	    GridLayout leftContainerLayout = new GridLayout(2, false);
-	    leftContainerLayout.marginWidth = 0;
-	    leftContainerLayout.marginHeight = 0;
-	    leftContainerLayout.horizontalSpacing = 100;
-	    leftContainerLayout.verticalSpacing = 0;
-	    leftContainer.setLayout(leftContainerLayout);
+		GridLayout leftContainerLayout = new GridLayout(2, false);
+		leftContainerLayout.marginWidth = 0;
+		leftContainerLayout.marginHeight = 0;
+		leftContainerLayout.horizontalSpacing = 100;
+		leftContainerLayout.verticalSpacing = 0;
+		leftContainer.setLayout(leftContainerLayout);
 
-	    createAutoPinPanel(leftContainer);
-	    createCredentialPanel(leftContainer);
+		createAutoPasswordPanel(leftContainer);
+		createCredentialPanel(leftContainer);
 	}
 
-	private void createAutoPinPanel(Composite parent) {
-		autoPinPanel = new Composite(parent, SWT.BORDER);
-	    GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
-	    data.widthHint = 320;
-		autoPinPanel.setLayoutData(data);
-		autoPinPanel.setLayout(new GridLayout(1, false));
-		autoPinPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+	private void createAutoPasswordPanel(Composite parent) {
+		autoPasswordPanel = new Composite(parent, SWT.BORDER);
+		GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
+		data.widthHint = 320;
+		autoPasswordPanel.setLayoutData(data);
+		autoPasswordPanel.setLayout(new GridLayout(1, false));
+		autoPasswordPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
 		GridLayout layout = new GridLayout(1, false);
 		layout.marginWidth = 15;
 		layout.marginHeight = 15;
 		layout.verticalSpacing = 10;
-		autoPinPanel.setLayout(layout);
+		autoPasswordPanel.setLayout(layout);
 
-		Label autoPinLabel = new Label(autoPinPanel, SWT.NONE);
-		autoPinLabel.setText("Enter PIN:");
+		Label autoPasswordLabel = new Label(autoPasswordPanel, SWT.NONE);
+		autoPasswordLabel.setText("Enter Password:");
+		autoPasswordLabel.setToolTipText("Enter the appropriate password (PIN, PUK, or CAN) for automatic input.");
 
-		autoPinText = new Text(autoPinPanel, SWT.BORDER);
-		autoPinText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		autoPasswordText = new Text(autoPasswordPanel, SWT.BORDER);
+		autoPasswordText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		autoPasswordText.setToolTipText("Password value that can be used for automatic input.");
 
-		autoPinCheckbox = new Button(autoPinPanel, SWT.CHECK);
-		autoPinCheckbox.setText("automatic input");
+		autoPasswordCheckbox = new Button(autoPasswordPanel, SWT.CHECK);
+		autoPasswordCheckbox.setText("Automatic Input");
+		autoPasswordCheckbox.setToolTipText("Enable automatic input of the appropriate password (PIN, PUK, or CAN).");
 	}
 
 	private void createCredentialPanel(Composite parent) {
-	    credentialPanel = new Composite(parent, SWT.BORDER);
-	    GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
-	    data.widthHint = 320;
-	    credentialPanel.setLayoutData(data);
-	    credentialPanel.setLayout(new GridLayout(1, false));
+		credentialPanel = new Composite(parent, SWT.BORDER);
+		GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
+		data.widthHint = 320;
+		credentialPanel.setLayoutData(data);
+		credentialPanel.setLayout(new GridLayout(1, false));
 		credentialPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "leftPanel");
 
 		GridLayout layout = new GridLayout(1, false);
@@ -103,10 +106,9 @@ public class Simulation extends Composite {
 		credentialPanel.setLayout(layout);
 
 		createCredentialRow(credentialPanel, "PIN:", "123456", "3");
-		createCredentialRow(credentialPanel, "PUK:", "12345678", "10");
 		createCredentialRow(credentialPanel, "CAN:", "654321", "1");
+		createCredentialRow(credentialPanel, "PUK:", "12345678", "10");
 	}
-
 
 	private void createCredentialRow(Composite parent, String name, String value, String retries) {
 		Composite row = new Composite(parent, SWT.NONE);
@@ -129,13 +131,17 @@ public class Simulation extends Composite {
 
 		Label valueLabel = new Label(valueBox, SWT.NONE);
 		valueLabel.setText(name);
+		valueLabel.setToolTipText(name + " value.");
 
 		Text valueText = new Text(valueBox, SWT.BORDER | SWT.READ_ONLY);
 		valueText.setText(value);
 		valueText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		valueText.setToolTipText(name + " value: " + value);
 
 		Composite retryBox = new Composite(row, SWT.NONE);
-		retryBox.setLayoutData(new GridData(SWT.LEFT, SWT.TOP, false, false));
+		GridData retryBoxData = new GridData(SWT.LEFT, SWT.TOP, false, false);
+		retryBoxData.widthHint = 100;
+		retryBox.setLayoutData(retryBoxData);
 
 		GridLayout retryLayout = new GridLayout(1, false);
 		retryLayout.marginWidth = 0;
@@ -144,23 +150,31 @@ public class Simulation extends Composite {
 		retryBox.setLayout(retryLayout);
 
 		Label retryLabel = new Label(retryBox, SWT.NONE);
-		retryLabel.setText("Retries:");
 
 		Text retryText = new Text(retryBox, SWT.BORDER | SWT.READ_ONLY);
 		retryText.setText(retries);
-		retryText.setLayoutData(new GridData(60, SWT.CENTER, false, false));
+		GridData retryTextData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+		retryTextData.widthHint = 60;
+		retryText.setLayoutData(retryTextData);
+		retryText.setToolTipText("Remaining retries: " + retries);
 
 		if ("PIN:".equals(name)) {
+			retryLabel.setText("Retries:");
+			retryLabel.setToolTipText("Number of remaining attempts to reset the PIN retry counter.");
 			pinText = valueText;
 			pinRetriesText = retryText;
-		} else if ("PUK:".equals(name)) {
-			pukText = valueText;
-			pukRetriesText = retryText;
 		} else if ("CAN:".equals(name)) {
+			retryLabel.setText("Retries:");
+			retryLabel.setToolTipText("Number of remaining attempts to reset the CAN retry counter.");
 			canText = valueText;
 			canRetriesText = retryText;
+		} else if ("PUK:".equals(name)) {
+			retryLabel.setText("Retry Count:");
+			retryLabel.setToolTipText("Number of remaining attempts to decrease the PUK reset counter.");
+			pukText = valueText;
+			pukRetriesText = retryText;
 		}
+
+		retryLabel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 	}
-
-
 }

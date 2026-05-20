@@ -3,13 +3,14 @@ package de.persosim.rcp.wizard;
 import org.eclipse.e4.ui.di.UISynchronize;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StackLayout;
+import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
-import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.widgets.Shell;
 
 import de.persosim.rcp.dialogs.AboutDialog;
 
@@ -24,7 +25,6 @@ public class ProcessWizard {
 	private final Composite[] pages;
 
 	private final String[] selectionTitles = { "Profile Selection", "Technology Selection", "Simulation" };
-
 	private final String[] nodeTexts = { "Profile", "Technology", "Simulation" };
 
 	private int currentIndex = 0;
@@ -54,6 +54,8 @@ public class ProcessWizard {
 		this.parent = parent;
 		parent.setLayout(new GridLayout(1, false));
 
+		Shell parentShell = parent.getShell();
+
 		activeBlue = new Color(parent.getDisplay(), 25, 91, 172);
 
 		parent.addDisposeListener(e -> {
@@ -73,17 +75,19 @@ public class ProcessWizard {
 
 		selectionLabel = new Label(headerComposite, SWT.NONE);
 		selectionLabel.setText(selectionTitles[currentIndex]);
+		selectionLabel.setToolTipText(selectionTitles[currentIndex]);
 		GridData labelData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		selectionLabel.setLayoutData(labelData);
 		selectionLabel.setData(ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerSite");
 
 		Button btnInfo = new Button(headerComposite, SWT.PUSH);
 		btnInfo.setText("Info");
+		btnInfo.setToolTipText("Open information dialog.");
 		GridData buttonData = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
 		btnInfo.setLayoutData(buttonData);
 
 		btnInfo.addListener(SWT.Selection, e -> {
-			AboutDialog aboutDialog = new AboutDialog(parent.getShell());
+			AboutDialog aboutDialog = new AboutDialog(parentShell);
 			aboutDialog.open();
 		});
 
@@ -104,15 +108,11 @@ public class ProcessWizard {
 		wizardBar = new Composite(parent, SWT.NONE);
 		wizardBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
-		GridLayout barLayout = new GridLayout(4, false);
+		GridLayout barLayout = new GridLayout(2, false);
 		barLayout.marginWidth = 10;
 		barLayout.marginHeight = 8;
 		barLayout.horizontalSpacing = 10;
 		wizardBar.setLayout(barLayout);
-
-		btnBack = new Button(wizardBar, SWT.PUSH);
-		btnBack.setText("Back");
-		btnBack.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
 
 		Composite spacer = new Composite(wizardBar, SWT.NONE);
 		GridData spacerData = new GridData(SWT.FILL, SWT.CENTER, true, false);
@@ -121,20 +121,28 @@ public class ProcessWizard {
 
 		Composite rightGroup = new Composite(wizardBar, SWT.NONE);
 		rightGroup.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
-		GridLayout rightGroupLayout = new GridLayout(2, false);
+
+		GridLayout rightGroupLayout = new GridLayout(4, false);
 		rightGroupLayout.horizontalSpacing = 10;
 		rightGroupLayout.marginWidth = 0;
 		rightGroup.setLayout(rightGroupLayout);
 
+		btnBack = new Button(rightGroup, SWT.PUSH);
+		btnBack.setText("Previous");
+		btnBack.setToolTipText("Go to the previous wizard page.");
+		btnBack.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+
 		btnLogging = new Button(rightGroup, SWT.PUSH);
 		btnLogging.setText("Logging");
+		btnLogging.setToolTipText("Open the logging dialog.");
 
 		btnStartSimulation = new Button(rightGroup, SWT.PUSH);
 		btnStartSimulation.setText(START_SIMULATION);
+		btnStartSimulation.setToolTipText(START_SIMULATION);
 
-		btnNext = new Button(wizardBar, SWT.PUSH);
+		btnNext = new Button(rightGroup, SWT.PUSH);
 		btnNext.setText("Next");
-		btnNext.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
+		btnNext.setToolTipText("Go to the next wizard page.");
 
 		updateBackNextVisibility();
 
@@ -182,6 +190,7 @@ public class ProcessWizard {
 
 			Label lbl = new Label(col, SWT.CENTER);
 			lbl.setText(nodeTexts[i]);
+			lbl.setToolTipText(nodeTexts[i]);
 			lbl.setLayoutData(new GridData(SWT.CENTER, SWT.TOP, true, false));
 			lbl.setBackground(flowPanel.getBackground());
 			flowLabels[i] = lbl;
@@ -192,7 +201,7 @@ public class ProcessWizard {
 		btnBack.addListener(SWT.Selection, e -> back());
 		btnNext.addListener(SWT.Selection, e -> next());
 
-		btnLogging.addListener(SWT.Selection, e -> new PersoSimLogDialog(parent.getShell(), sync).open());
+		btnLogging.addListener(SWT.Selection, e -> new PersoSimLogDialog(parentShell, sync).open());
 
 		btnStartSimulation.addListener(SWT.Selection, e -> {
 			if (START_SIMULATION.equals(btnStartSimulation.getText())) {
@@ -202,6 +211,7 @@ public class ProcessWizard {
 			}
 		});
 
+		parentShell.setMinimumSize(parentShell.getSize());
 		parent.layout(true, true);
 
 		profileSelection.init();
@@ -253,6 +263,7 @@ public class ProcessWizard {
 		currentIndex = index;
 		stackLayout.topControl = pages[index];
 		selectionLabel.setText(selectionTitles[index]);
+		selectionLabel.setToolTipText(selectionTitles[index]);
 		parent.layout(true, true);
 		pageContainer.layout(true, true);
 		updateBackNextVisibility();
@@ -282,24 +293,28 @@ public class ProcessWizard {
 
 	public void setProfileSelection(String name) {
 		flowLabels[0].setText(name);
+		flowLabels[0].setToolTipText(name);
 		flowLabels[0].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
 	}
 
 	public void setTechnologySelection(String name) {
 		flowLabels[1].setText(name);
+		flowLabels[1].setToolTipText(name);
 		flowLabels[1].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
 	}
 
 	public void setSimulation(String status) {
 		flowLabels[2].setText(status);
+		flowLabels[2].setToolTipText(status);
 		flowLabels[2].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
 	}
 
 	public void setStartSimulationText(String text) {
 		btnStartSimulation.setText(text);
+		btnStartSimulation.setToolTipText(text);
 		wizardBar.layout(true, true);
 	}
 }

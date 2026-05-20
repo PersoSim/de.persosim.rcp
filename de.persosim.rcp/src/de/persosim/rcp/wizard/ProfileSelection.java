@@ -95,6 +95,8 @@ public class ProfileSelection extends Composite {
 
 	public static final String DE_PERSOSIM_SIMULATOR_BUNDLE = "de.persosim.simulator";
 	public static final String PERSO_PATH = "personalization/profiles/";
+	private static final String NOT_SET = "<not set>";
+	private static final String PERSO_SIM_EDITOR = "<PersoSimEditor>";
 
 	private static final int INPUT_WIDTH = 180;
 
@@ -197,19 +199,27 @@ public class ProfileSelection extends Composite {
 
 		Button predefinedPersoTemplate = new Button(leftComposite, SWT.RADIO);
 		predefinedPersoTemplate.setText("Predefined Perso Template");
+		predefinedPersoTemplate.setToolTipText("Use a predefined personalization template");
 		predefinedPersoTemplate.setSelection(true);
 
 		Label lblSelectTheProfile = new Label(leftComposite, SWT.NONE);
 		lblSelectTheProfile.setText("Select the profile:");
+		lblSelectTheProfile.setToolTipText("Choose a personalization profile from the list");
 
 		populateProfileList();
 
 		profileCombo = new Combo(leftComposite, SWT.DROP_DOWN | SWT.READ_ONLY);
 		profileCombo.setItems(profileMetadataList.stream().map(p -> p.getFileName()).toArray(String[]::new));
-		profileCombo.select(1);
+		if (profileMetadataList.size() > 1) {
+			profileCombo.select(1);
+		} else if (!profileMetadataList.isEmpty()) {
+			profileCombo.select(0);
+		}
 		GridData comboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		comboData.widthHint = INPUT_WIDTH;
 		profileCombo.setLayoutData(comboData);
+		profileCombo.setToolTipText("Available profiles: "
+				+ String.join(", ", profileMetadataList.stream().map(ProfileMetadata::getFileName).toList()));
 		profileCombo.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
 			String selected = profileCombo.getText().trim();
 			if (!selected.isEmpty()) {
@@ -219,6 +229,7 @@ public class ProfileSelection extends Composite {
 
 		Button persoFromFile = new Button(leftComposite, SWT.RADIO); // SWT.PUSH
 		persoFromFile.setText("Perso from file");
+		persoFromFile.setToolTipText("Load a personalization profile from disk (open file dialog)");
 		persoFromFile.addSelectionListener(new SelectionAdapter() {
 			@Override
 			public void widgetSelected(SelectionEvent e) {
@@ -230,6 +241,7 @@ public class ProfileSelection extends Composite {
 
 		Button persoEditor = new Button(leftComposite, SWT.RADIO);
 		persoEditor.setText("PersoSim Editor");
+		persoEditor.setToolTipText("Edit a personalization interactively in the PersoSim Editor");
 		persoEditor.addSelectionListener(new SelectionAdapter() {
 			@Override
 			public void widgetSelected(SelectionEvent e) {
@@ -239,6 +251,7 @@ public class ProfileSelection extends Composite {
 
 		Label lblSelectedFile = new Label(leftComposite, SWT.NONE);
 		lblSelectedFile.setText("Selected File:");
+		lblSelectedFile.setToolTipText("The currently selected profile file");
 		GridData fileLabelData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		fileLabelData.verticalIndent = 12;
 		lblSelectedFile.setLayoutData(fileLabelData);
@@ -247,7 +260,8 @@ public class ProfileSelection extends Composite {
 		GridData fileTextData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		fileTextData.widthHint = INPUT_WIDTH;
 		profileFile.setLayoutData(fileTextData);
-		profileFile.setText("<not set>");
+		profileFile.setText(NOT_SET);
+		profileFile.setToolTipText("No profile selected");
 	}
 
 	private void updateRightArea(DefaultPersonalization perso) {
@@ -272,20 +286,40 @@ public class ProfileSelection extends Composite {
 		String validityPeriod = getDatagroupContent(perso, OrderedFileList.FID_DG3, dfApplEID);
 
 		lblFamilyNameValue.setText(extractValueOrDefault(familyName, "---"));
+		lblFamilyNameValue.setToolTipText(extractValueOrDefault(familyName, "---"));
+
 		lblBirthNameValue.setText(extractValueOrDefault(birthName, "---"));
+		lblBirthNameValue.setToolTipText(extractValueOrDefault(birthName, "---"));
+
 		lblGivenNamesValue.setText(extractValueOrDefault(givenNames, "---"));
+		lblGivenNamesValue.setToolTipText(extractValueOrDefault(givenNames, "---"));
 
 		lblAcademicTitleValue.setText(extractValueOrDefault(academicTitle, "---"));
+		lblAcademicTitleValue.setToolTipText(extractValueOrDefault(academicTitle, "---"));
+
 		lblBirthDateValue.setText(extractValueOrDefault(birthDate, "---"));
+		lblBirthDateValue.setToolTipText(extractValueOrDefault(birthDate, "---"));
+
 		lblPlaceOfBirthValue.setText(extractValueOrDefault(placeOfBirth, "---"));
+		lblPlaceOfBirthValue.setToolTipText(extractValueOrDefault(placeOfBirth, "---"));
 
 		lblAddressValue.setText(extractValueOrDefault(address, "---"));
+		lblAddressValue.setToolTipText(extractValueOrDefault(address, "---"));
+
 		lblDocumentTypeValue.setText(extractValueOrDefault(documentType, "---"));
+		lblDocumentTypeValue.setToolTipText(extractValueOrDefault(documentType, "---"));
+
 		lblNationalityValue.setText(extractValueOrDefault(nationality, "---"));
+		lblNationalityValue.setToolTipText(extractValueOrDefault(nationality, "---"));
 
 		lblNomDePlumeValue.setText(extractValueOrDefault(nomDePlume, "---"));
+		lblNomDePlumeValue.setToolTipText(extractValueOrDefault(nomDePlume, "---"));
+
 		lblIssuingStateValue.setText(extractValueOrDefault(issuingEntity, "---"));
+		lblIssuingStateValue.setToolTipText(extractValueOrDefault(issuingEntity, "---"));
+
 		lblValidUntilValue.setText(extractValueOrDefault(validityPeriod, "---"));
+		lblValidUntilValue.setToolTipText(extractValueOrDefault(validityPeriod, "---"));
 
 		rightComposite.layout(true, true);
 		redraw();
@@ -309,6 +343,7 @@ public class ProfileSelection extends Composite {
 
 		Label headerTable = new Label(rightComposite, SWT.NONE);
 		headerTable.setText("Retrieved Data");
+		headerTable.setToolTipText("Displayed data read from the selected personalization profile");
 		headerTable.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
 
 		GridData headerData = new GridData(SWT.FILL, SWT.CENTER, true, false);
@@ -349,6 +384,7 @@ public class ProfileSelection extends Composite {
 		lbl.setText(labelText);
 		lbl.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 		lbl.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
+		lbl.setToolTipText(labelText); // tooltip for header
 
 		Label value = new Label(fieldComposite, SWT.WRAP);
 		value.setText(valueText);
@@ -359,6 +395,7 @@ public class ProfileSelection extends Composite {
 		valueData.heightHint = valueText.contains("\n") ? VALUE_HEIGHT_MULTI : VALUE_HEIGHT;
 		value.setLayoutData(valueData);
 
+		value.setToolTipText(valueText); // tooltip for value (full text / multiline)
 		return value;
 	}
 
@@ -368,6 +405,7 @@ public class ProfileSelection extends Composite {
 			String absolutePath = profileMetadataList.stream().filter(n -> profileName.equals(n.getFileName()))
 					.map(ProfileMetadata::getAbsolutePath).findFirst().orElse("");
 			profileFile.setText(absolutePath);
+			profileFile.setToolTipText(absolutePath); // full path in tooltip
 		}
 
 		ProfileMetadata metadata = profileMetadataList.stream().filter(n -> profileName.equals(n.getFileName()))
@@ -433,13 +471,15 @@ public class ProfileSelection extends Composite {
 			profileCombo.deselectAll();
 			wizard.setProfileSelection(new ProfileMetadata(filePath.trim().replace("\\", "/"), false).getFileName());
 			profileFile.setText(filePath);
+			profileFile.setToolTipText(filePath); // tooltip = full path
 		}
 	}
 
 	private void onProfileEditorSelected() {
-		wizard.setProfileSelection("<PersoSimEditor>");
+		wizard.setProfileSelection(PERSO_SIM_EDITOR);
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
-		profileFile.setText("<PersoSimEditor>");
+		profileFile.setText(PERSO_SIM_EDITOR);
+		profileFile.setToolTipText(PERSO_SIM_EDITOR);
 	}
 }

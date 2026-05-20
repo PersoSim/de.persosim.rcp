@@ -13,8 +13,10 @@ import org.eclipse.swt.graphics.Color;
 
 import de.persosim.rcp.dialogs.AboutDialog;
 
-
 public class ProcessWizard {
+
+	private static final String START_SIMULATION = "Start Simulation";
+	private static final String STOP_SIMULATION = "Stop Simulation";
 
 	public static final String ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME = "org.eclipse.e4.ui.css.CssClassName";
 
@@ -48,20 +50,16 @@ public class ProcessWizard {
 	private static final int RADIUS_ACTIVE = 12;
 	private static final int LINE_Y = 15;
 
-	private final UISynchronize sync;
-
 	public ProcessWizard(Composite parent, UISynchronize sync) {
 		this.parent = parent;
-		this.sync = sync;
 		parent.setLayout(new GridLayout(1, false));
 
 		activeBlue = new Color(parent.getDisplay(), 25, 91, 172);
 
 		parent.addDisposeListener(e -> {
-		    if (!activeBlue.isDisposed()) {
-		        activeBlue.dispose();
-		    }
-
+			if (!activeBlue.isDisposed()) {
+				activeBlue.dispose();
+			}
 		});
 
 		Composite headerComposite = new Composite(parent, SWT.NONE);
@@ -85,8 +83,8 @@ public class ProcessWizard {
 		btnInfo.setLayoutData(buttonData);
 
 		btnInfo.addListener(SWT.Selection, e -> {
-		    AboutDialog aboutDialog = new AboutDialog(parent.getShell());
-		    aboutDialog.open();
+			AboutDialog aboutDialog = new AboutDialog(parent.getShell());
+			aboutDialog.open();
 		});
 
 		pageContainer = new Composite(parent, SWT.NONE);
@@ -95,9 +93,9 @@ public class ProcessWizard {
 		pageContainer.setLayout(stackLayout);
 
 		ProfileSelection profileSelection = new ProfileSelection(pageContainer, SWT.NONE, this);
-		pages = new Composite[] { profileSelection,
-				new TechnologySelection(pageContainer, SWT.NONE, this),
-				new Simulation(pageContainer, SWT.NONE, sync, this) };
+		TechnologySelection technologySelection = new TechnologySelection(pageContainer, SWT.NONE, this);
+		Simulation simulation = new Simulation(pageContainer, SWT.NONE, sync, this);
+		pages = new Composite[] { profileSelection, technologySelection, simulation };
 
 		currentIndex = 0;
 		stackLayout.topControl = pages[currentIndex];
@@ -132,7 +130,7 @@ public class ProcessWizard {
 		btnLogging.setText("Logging");
 
 		btnStartSimulation = new Button(rightGroup, SWT.PUSH);
-		btnStartSimulation.setText("Start Simulation");
+		btnStartSimulation.setText(START_SIMULATION);
 
 		btnNext = new Button(wizardBar, SWT.PUSH);
 		btnNext.setText("Next");
@@ -151,7 +149,7 @@ public class ProcessWizard {
 
 		Composite flowPanel = new Composite(flowDiagramComposite, SWT.NONE);
 		flowPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		Color customGray = new Color(parent.getDisplay(),240, 240, 245);
+		Color customGray = new Color(parent.getDisplay(), 240, 240, 245);
 		flowPanel.setBackground(customGray);
 
 		GridLayout flowPanelLayout = new GridLayout(1, false);
@@ -189,60 +187,62 @@ public class ProcessWizard {
 			flowLabels[i] = lbl;
 		}
 
-		flowCanvas.addPaintListener(e -> {
-		    int width = flowCanvas.getClientArea().width;
-		    int x1 = width / 8;
-		    int x2 = width / 2;
-		    int x3 = width * 7 / 8;
-		    int[] xs = { x1, x2, x3 };
-
-		    var display = flowCanvas.getDisplay();
-		    var black = display.getSystemColor(SWT.COLOR_BLACK);
-
-		    e.gc.setAntialias(SWT.ON);
-		    e.gc.setLineWidth(2);
-
-		    for (int i = 0; i < xs.length - 1; i++) {
-		        if (i < currentIndex) {
-		            e.gc.setForeground(activeBlue);
-		        } else {
-		            e.gc.setForeground(black);
-		        }
-		        e.gc.drawLine(xs[i], LINE_Y, xs[i + 1], LINE_Y);
-		    }
-
-		    for (int i = 0; i < 3; i++) {
-		        int r = (i == currentIndex) ? RADIUS_ACTIVE : RADIUS_NORMAL;
-
-		        if (i == currentIndex) {
-		            e.gc.setBackground(activeBlue);
-		        } else {
-		            e.gc.setBackground(black);
-		        }
-
-		        e.gc.fillOval(xs[i] - r, LINE_Y - r, 2 * r, 2 * r);
-		    }
-		});
+		addPaintListener();
 
 		btnBack.addListener(SWT.Selection, e -> back());
 		btnNext.addListener(SWT.Selection, e -> next());
 
-		btnLogging.addListener(SWT.Selection, e -> {
-			new PersoSimLogDialog(parent.getShell(), sync).open();
-		});
+		btnLogging.addListener(SWT.Selection, e -> new PersoSimLogDialog(parent.getShell(), sync).open());
 
 		btnStartSimulation.addListener(SWT.Selection, e -> {
-			if ("Start Simulation".equals(btnStartSimulation.getText())) {
-				setStartSimulationText("Stop Simulation");
+			if (START_SIMULATION.equals(btnStartSimulation.getText())) {
+				setStartSimulationText(STOP_SIMULATION);
 			} else {
-				setStartSimulationText("Start Simulation");
+				setStartSimulationText(START_SIMULATION);
 			}
 		});
 
 		parent.layout(true, true);
 
 		profileSelection.init();
+		technologySelection.init();
+	}
 
+	private void addPaintListener() {
+		flowCanvas.addPaintListener(e -> {
+			int width = flowCanvas.getClientArea().width;
+			int x1 = width / 8;
+			int x2 = width / 2;
+			int x3 = width * 7 / 8;
+			int[] xs = { x1, x2, x3 };
+
+			var display = flowCanvas.getDisplay();
+			var black = display.getSystemColor(SWT.COLOR_BLACK);
+
+			e.gc.setAntialias(SWT.ON);
+			e.gc.setLineWidth(2);
+
+			for (int i = 0; i < xs.length - 1; i++) {
+				if (i < currentIndex) {
+					e.gc.setForeground(activeBlue);
+				} else {
+					e.gc.setForeground(black);
+				}
+				e.gc.drawLine(xs[i], LINE_Y, xs[i + 1], LINE_Y);
+			}
+
+			for (int i = 0; i < 3; i++) {
+				int r = (i == currentIndex) ? RADIUS_ACTIVE : RADIUS_NORMAL;
+
+				if (i == currentIndex) {
+					e.gc.setBackground(activeBlue);
+				} else {
+					e.gc.setBackground(black);
+				}
+
+				e.gc.fillOval(xs[i] - r, LINE_Y - r, 2 * r, 2 * r);
+			}
+		});
 	}
 
 	private void switchPage(int index) {

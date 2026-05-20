@@ -10,17 +10,34 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
+import de.persosim.driver.connector.CommManager;
+import de.persosim.driver.connector.IfdComm;
+import de.persosim.simulator.preferences.PersoSimPreferenceManager;
+import de.persosim.simulator.preferences.PreferenceConstants;
+
 public class TechnologySelection extends Composite {
+
+	private static final String VIRTUAL_PCSC_DRIVER = "Virtual PCSC Driver";
+	private static final String REMOTE_IFD = "Remote IFD";
+	private static final String VSMARTCARD = "VSmartcard";
+	private static final String CL_VERIFY_A = "CL Verify A";
+	private static final String BASIC_READER = "Basic Reader";
+	private static final String STANDARD_READER = "Standard Reader";
 
 	private Composite leftComposite;
 	private Composite rightPanel;
 	private Composite virtualOptionsComposite;
 	private Composite remoteOptionsComposite;
 
-	private Button virtualPCSCDriver;
-	private Button remoteIFD;
-	private Button vSmartcard;
-	private Button clVerifyA;
+	private Button buttonVirtualPCSCDriver;
+	private Button butonRemoteIFD;
+	private Button buttonVSmartcard;
+	private Button buttonCLVerifyA;
+
+	private Button buttonBasicReaderVirtual;
+	private Button buttonStandardReaderVirtual;
+	private Button buttonBasicReaderRemoteIFD;
+	private Button buttonStandardReaderRemoteIFD;
 
 	private final ProcessWizard wizard;
 
@@ -42,32 +59,84 @@ public class TechnologySelection extends Composite {
 		createRightPanel(topComposite);
 
 		SelectionAdapter mainSelectionListener = new SelectionAdapter() {
-		    @Override
-		    public void widgetSelected(SelectionEvent e) {
-		        updateSubOptions();
-		        updateRightPanel();
-		        updateWizardTechnology();
-		    }
+			@Override
+			public void widgetSelected(SelectionEvent e) {
+				updateSubOptions();
+				updateRightPanel();
+				updateWizardTechnology(true);
+			}
 		};
 
-		virtualPCSCDriver.addSelectionListener(mainSelectionListener);
-		remoteIFD.addSelectionListener(mainSelectionListener);
-		vSmartcard.addSelectionListener(mainSelectionListener);
-		clVerifyA.addSelectionListener(mainSelectionListener);
+		buttonVirtualPCSCDriver.addSelectionListener(mainSelectionListener);
+		butonRemoteIFD.addSelectionListener(mainSelectionListener);
+		buttonVSmartcard.addSelectionListener(mainSelectionListener);
+		buttonCLVerifyA.addSelectionListener(mainSelectionListener);
 
 		for (Control c : virtualOptionsComposite.getChildren()) {
-		    if (c instanceof Button b) {
-		        b.addSelectionListener(mainSelectionListener);
-		    }
+			if (c instanceof Button b) {
+				b.addSelectionListener(mainSelectionListener);
+			}
 		}
 
 		for (Control c : remoteOptionsComposite.getChildren()) {
-		    if (c instanceof Button b) {
-		        b.addSelectionListener(mainSelectionListener);
-		    }
+			if (c instanceof Button b) {
+				b.addSelectionListener(mainSelectionListener);
+			}
 		}
 
 		updateSubOptions();
+		updateRightPanel();
+	}
+
+	public void init() {
+		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
+		IfdComm lastComm = CommManager.getCommForType(prefLastCommType);
+		if (lastComm == null) {
+			lastComm = CommManager.getDefaultComm();
+		}
+		String lastCommType = lastComm.getName();
+		switch (lastCommType) {
+		case PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET:
+			butonRemoteIFD.setSelection(true);
+			break;
+		case PreferenceConstants.PREF_COMM_TYPE_VSMARTCARD:
+			buttonVSmartcard.setSelection(true);
+			break;
+		case PreferenceConstants.PREF_COMM_TYPE_CLVERIFYA:
+			buttonCLVerifyA.setSelection(true);
+			break;
+		default:
+		case PreferenceConstants.PREF_COMM_TYPE_VIRTUAL:
+			buttonVirtualPCSCDriver.setSelection(true);
+			break;
+		}
+
+		String prefLastReaderType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_READER_TYPE);
+		PreferenceConstants.ReaderType lastReaderType;
+		try {
+			lastReaderType = PreferenceConstants.ReaderType.valueOf(prefLastReaderType);
+		} catch (IllegalArgumentException | NullPointerException e) {
+			// NOSONAR: if no value existing, use default
+			lastReaderType = PreferenceConstants.PREF_READER_TYPE_DEFAULT;
+		}
+		switch (lastReaderType) {
+		case STANDARD:
+			if (buttonVirtualPCSCDriver.getSelection())
+				buttonStandardReaderVirtual.setSelection(true);
+			else if (butonRemoteIFD.getSelection())
+				buttonStandardReaderRemoteIFD.setSelection(true);
+			break;
+		default:
+		case BASIC:
+			if (buttonVirtualPCSCDriver.getSelection())
+				buttonBasicReaderVirtual.setSelection(true);
+			else if (butonRemoteIFD.getSelection())
+				buttonBasicReaderRemoteIFD.setSelection(true);
+			break;
+		}
+
+		updateSubOptions();
+		updateWizardTechnology(false);
 		updateRightPanel();
 	}
 
@@ -85,9 +154,8 @@ public class TechnologySelection extends Composite {
 		leftLayout.marginHeight = 15;
 		leftComposite.setLayout(leftLayout);
 
-		virtualPCSCDriver = new Button(leftComposite, SWT.RADIO);
-		virtualPCSCDriver.setText("Virtual PCSC Driver");
-		virtualPCSCDriver.setSelection(true);
+		buttonVirtualPCSCDriver = new Button(leftComposite, SWT.RADIO);
+		buttonVirtualPCSCDriver.setText(VIRTUAL_PCSC_DRIVER);
 
 		virtualOptionsComposite = new Composite(leftComposite, SWT.NONE);
 		GridData virtualData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
@@ -99,15 +167,14 @@ public class TechnologySelection extends Composite {
 		virtualLayout.verticalSpacing = 6;
 		virtualOptionsComposite.setLayout(virtualLayout);
 
-		Button basicReaderVirtual = new Button(virtualOptionsComposite, SWT.RADIO);
-		basicReaderVirtual.setText("Basic Reader");
-		basicReaderVirtual.setSelection(true);
+		buttonBasicReaderVirtual = new Button(virtualOptionsComposite, SWT.RADIO);
+		buttonBasicReaderVirtual.setText(BASIC_READER);
 
-		Button standardReaderVirtual = new Button(virtualOptionsComposite, SWT.RADIO);
-		standardReaderVirtual.setText("Standard Reader");
+		buttonStandardReaderVirtual = new Button(virtualOptionsComposite, SWT.RADIO);
+		buttonStandardReaderVirtual.setText(STANDARD_READER);
 
-		remoteIFD = new Button(leftComposite, SWT.RADIO);
-		remoteIFD.setText("Remote IFD");
+		butonRemoteIFD = new Button(leftComposite, SWT.RADIO);
+		butonRemoteIFD.setText(REMOTE_IFD);
 
 		remoteOptionsComposite = new Composite(leftComposite, SWT.NONE);
 		GridData remoteData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
@@ -119,18 +186,17 @@ public class TechnologySelection extends Composite {
 		remoteLayout.verticalSpacing = 6;
 		remoteOptionsComposite.setLayout(remoteLayout);
 
-		Button basicReaderRemote = new Button(remoteOptionsComposite, SWT.RADIO);
-		basicReaderRemote.setText("Basic Reader");
-		basicReaderRemote.setSelection(true);
+		buttonBasicReaderRemoteIFD = new Button(remoteOptionsComposite, SWT.RADIO);
+		buttonBasicReaderRemoteIFD.setText(BASIC_READER);
 
-		Button standardReaderRemote = new Button(remoteOptionsComposite, SWT.RADIO);
-		standardReaderRemote.setText("Standard Reader");
+		buttonStandardReaderRemoteIFD = new Button(remoteOptionsComposite, SWT.RADIO);
+		buttonStandardReaderRemoteIFD.setText(STANDARD_READER);
 
-		vSmartcard = new Button(leftComposite, SWT.RADIO);
-		vSmartcard.setText("VSmartcard");
+		buttonVSmartcard = new Button(leftComposite, SWT.RADIO);
+		buttonVSmartcard.setText(VSMARTCARD);
 
-		clVerifyA = new Button(leftComposite, SWT.RADIO);
-		clVerifyA.setText("CL Verify A");
+		buttonCLVerifyA = new Button(leftComposite, SWT.RADIO);
+		buttonCLVerifyA.setText(CL_VERIFY_A);
 	}
 
 	private void createRightPanel(Composite parent) {
@@ -148,8 +214,8 @@ public class TechnologySelection extends Composite {
 	}
 
 	private void updateSubOptions() {
-		boolean showVirtual = virtualPCSCDriver.getSelection();
-		boolean showRemote = remoteIFD.getSelection();
+		boolean showVirtual = buttonVirtualPCSCDriver.getSelection();
+		boolean showRemote = butonRemoteIFD.getSelection();
 
 		GridData virtualData = (GridData) virtualOptionsComposite.getLayoutData();
 		virtualData.exclude = !showVirtual;
@@ -168,15 +234,15 @@ public class TechnologySelection extends Composite {
 			child.dispose();
 		}
 
-		if (remoteIFD.getSelection()) {
+		if (butonRemoteIFD.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("Configure Remote IFD");
 
-		} else if (vSmartcard.getSelection()) {
+		} else if (buttonVSmartcard.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("Configure VSmartcard");
 
-		} else if (clVerifyA.getSelection()) {
+		} else if (buttonCLVerifyA.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("Configure CL Verify A");
 
@@ -186,31 +252,64 @@ public class TechnologySelection extends Composite {
 		this.layout(true, true);
 	}
 
-	private void updateWizardTechnology() {
-	    String tech = "";
-	    if (virtualPCSCDriver.getSelection()) {
+	private void updateWizardTechnology(boolean haveToUpdatePrefs) {
+		String tech = null;
+		String prefCommType = null;
+		String prefReaderType = null;
+		if (buttonVirtualPCSCDriver.getSelection()) {
+			tech = getReaderType(virtualOptionsComposite);
+			if (tech == null) {
+				buttonBasicReaderVirtual.setSelection(true);
+				tech = BASIC_READER;
+			}
+			if (BASIC_READER.equals(tech))
+				prefReaderType = PreferenceConstants.ReaderType.BASIC.name();
+			else if (STANDARD_READER.equals(tech))
+				prefReaderType = PreferenceConstants.ReaderType.STANDARD.name();
+			tech = VIRTUAL_PCSC_DRIVER + " - " + tech;
+			prefCommType = PreferenceConstants.PREF_COMM_TYPE_VIRTUAL;
+		} else if (butonRemoteIFD.getSelection()) {
+			tech = getReaderType(remoteOptionsComposite);
+			if (tech == null) {
+				buttonBasicReaderRemoteIFD.setSelection(true);
+				tech = BASIC_READER;
+			}
+			if (BASIC_READER.equals(tech))
+				prefReaderType = PreferenceConstants.ReaderType.BASIC.name();
+			else if (STANDARD_READER.equals(tech))
+				prefReaderType = PreferenceConstants.ReaderType.STANDARD.name();
+			tech = REMOTE_IFD + " - " + tech;
+			prefCommType = PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET;
+		} else if (buttonVSmartcard.getSelection()) {
+			tech = VSMARTCARD;
+			prefCommType = PreferenceConstants.PREF_COMM_TYPE_VSMARTCARD;
+			prefReaderType = PreferenceConstants.ReaderType.EXTERNAL.name();
+		} else if (buttonCLVerifyA.getSelection()) {
+			tech = CL_VERIFY_A;
+			prefCommType = PreferenceConstants.PREF_COMM_TYPE_CLVERIFYA;
+			prefReaderType = PreferenceConstants.ReaderType.EXTERNAL.name();
+		}
 
-	        for (Control c : virtualOptionsComposite.getChildren()) {
-	            if (c instanceof Button b && b.getSelection()) {
-	                tech = b.getText();
-	                break;
-	            }
-	        }
-	        tech = "Virtual PCSC Driver - " + tech;
-	    } else if (remoteIFD.getSelection()) {
-	        for (Control c : remoteOptionsComposite.getChildren()) {
-	            if (c instanceof Button b && b.getSelection()) {
-	                tech = b.getText();
-	                break;
-	            }
-	        }
-	        tech = "Remote IFD - " + tech;
-	    } else if (vSmartcard.getSelection()) {
-	        tech = "VSmartcard";
-	    } else if (clVerifyA.getSelection()) {
-	        tech = "CL Verify A";
-	    }
+		wizard.setTechnologySelection(tech);
+		if (haveToUpdatePrefs)
+			updateWizardTechnologyInPrefs(prefCommType, prefReaderType);
+	}
 
-	    wizard.setTechnologySelection(tech);
+	private String getReaderType(Composite optionsComposite) {
+		String tech = null;
+		for (Control c : optionsComposite.getChildren()) {
+			if (c instanceof Button b && b.getSelection()) {
+				tech = b.getText();
+				break;
+			}
+		}
+		return tech;
+	}
+
+	private void updateWizardTechnologyInPrefs(String prefCommType, String prefReaderType) {
+		if (prefCommType != null)
+			PersoSimPreferenceManager.storePreference(PreferenceConstants.PREF_LAST_COMM_TYPE, prefCommType);
+		if (prefReaderType != null)
+			PersoSimPreferenceManager.storePreference(PreferenceConstants.PREF_LAST_READER_TYPE, prefReaderType);
 	}
 }

@@ -110,14 +110,14 @@ public class ProfileSelection extends Composite {
 
 	private Label lblFamilyNameValue;
 	private Label lblBirthNameValue;
-	private Label lblFirstNamesValue;
-	private Label lblTitleValue;
+	private Label lblGivenNamesValue;
+	private Label lblAcademicTitleValue;
 	private Label lblBirthDateValue;
-	private Label lblBirthPlaceValue;
+	private Label lblPlaceOfBirthValue;
 	private Label lblAddressValue;
 	private Label lblDocumentTypeValue;
 	private Label lblNationalityValue;
-	private Label lblArtistNameValue;
+	private Label lblNomDePlumeValue;
 	private Label lblIssuingStateValue;
 	private Label lblValidUntilValue;
 	private Composite rightComposite;
@@ -264,27 +264,26 @@ public class ProfileSelection extends Composite {
 		String academicTitle = getDatagroupContent(perso, OrderedFileList.FID_DG7, dfApplEID);
 		String birthDate = getDatagroupContent(perso, OrderedFileList.FID_DG8, dfApplEID);
 		String placeOfBirth = getDatagroupContent(perso, OrderedFileList.FID_DG9, dfApplEID);
-		String address = getDatagroupContent(perso, OrderedFileList.FID_DG22, dfApplEID); // aktuell email ???
+		String address = getDatagroupContent(perso, OrderedFileList.FID_DG17, dfApplEID);
 		String documentType = getDatagroupContent(perso, OrderedFileList.FID_DG1, dfApplEID);
 		String nationality = getDatagroupContent(perso, OrderedFileList.FID_DG10, dfApplEID);
 		String nomDePlume = getDatagroupContent(perso, OrderedFileList.FID_DG6, dfApplEID);
 		String issuingEntity = getDatagroupContent(perso, OrderedFileList.FID_DG2, dfApplEID);
 		String validityPeriod = getDatagroupContent(perso, OrderedFileList.FID_DG3, dfApplEID);
 
-		// Example update logic. Adapt the parsing to your actual data structure
 		lblFamilyNameValue.setText(extractValueOrDefault(familyName, "---"));
 		lblBirthNameValue.setText(extractValueOrDefault(birthName, "---"));
-		lblFirstNamesValue.setText(extractValueOrDefault(givenNames, "---"));
+		lblGivenNamesValue.setText(extractValueOrDefault(givenNames, "---"));
 
-		lblTitleValue.setText(extractValueOrDefault(academicTitle, "---"));
+		lblAcademicTitleValue.setText(extractValueOrDefault(academicTitle, "---"));
 		lblBirthDateValue.setText(extractValueOrDefault(birthDate, "---"));
-		lblBirthPlaceValue.setText(extractValueOrDefault(placeOfBirth, "---"));
+		lblPlaceOfBirthValue.setText(extractValueOrDefault(placeOfBirth, "---"));
 
 		lblAddressValue.setText(extractValueOrDefault(address, "---"));
 		lblDocumentTypeValue.setText(extractValueOrDefault(documentType, "---"));
 		lblNationalityValue.setText(extractValueOrDefault(nationality, "---"));
 
-		lblArtistNameValue.setText(extractValueOrDefault(nomDePlume, "---"));
+		lblNomDePlumeValue.setText(extractValueOrDefault(nomDePlume, "---"));
 		lblIssuingStateValue.setText(extractValueOrDefault(issuingEntity, "---"));
 		lblValidUntilValue.setText(extractValueOrDefault(validityPeriod, "---"));
 
@@ -316,19 +315,20 @@ public class ProfileSelection extends Composite {
 		headerData.horizontalSpan = 3;
 		headerTable.setLayoutData(headerData);
 
+		// Use some sample values
 		lblFamilyNameValue = createFieldBlock(rightComposite, "Family Name", "MUSTERMANN");
 		lblBirthNameValue = createFieldBlock(rightComposite, "Birth Name", "GABLER");
-		lblFirstNamesValue = createFieldBlock(rightComposite, "Given Name(s)", "ERIKA");
+		lblGivenNamesValue = createFieldBlock(rightComposite, "Given Name(s)", "ERIKA");
 
-		lblTitleValue = createFieldBlock(rightComposite, "Academic Title", "---");
+		lblAcademicTitleValue = createFieldBlock(rightComposite, "Academic Title", "---");
 		lblBirthDateValue = createFieldBlock(rightComposite, "Date of Birth", "12.08.1984");
-		lblBirthPlaceValue = createFieldBlock(rightComposite, "Place of Birth", "BERLIN");
+		lblPlaceOfBirthValue = createFieldBlock(rightComposite, "Place of Birth", "BERLIN");
 
 		lblAddressValue = createFieldBlock(rightComposite, "Address", "HEIDESTRAßE 17\n51147 KÖLN\nD");
 		lblDocumentTypeValue = createFieldBlock(rightComposite, "Document Type", "ID");
 		lblNationalityValue = createFieldBlock(rightComposite, "Nationality", "D");
 
-		lblArtistNameValue = createFieldBlock(rightComposite, "Religious/\nArtistic Name", "---");
+		lblNomDePlumeValue = createFieldBlock(rightComposite, "Religious/\nArtistic Name", "---");
 		lblIssuingStateValue = createFieldBlock(rightComposite, "Issuing Country", "D");
 		lblValidUntilValue = createFieldBlock(rightComposite, "Valid until", "30.06.2035");
 	}

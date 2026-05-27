@@ -26,6 +26,8 @@ import org.eclipse.swt.widgets.Link;
 import org.eclipse.swt.widgets.Shell;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.Version;
+import org.eclipse.swt.widgets.Button;
+import org.eclipse.jface.dialogs.IDialogConstants;
 
 import de.persosim.rcp.utils.RcpUtils;
 import jakarta.inject.Inject;
@@ -109,7 +111,7 @@ public class AboutDialog extends Dialog {
 		lower.setLayout(new org.eclipse.swt.layout.GridLayout(1, false));
 
 		Link link = new Link(lower, SWT.NONE);
-		link.setText("Visit our web site at <a href=\"" + PERSOSIM_URL + "\">" + PERSOSIM_URL + "</a>");
+		link.setText("Further information about PersoSim \ncan be found at: <a href=\"" + PERSOSIM_URL + "\">" + PERSOSIM_URL + "</a>");
 		link.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		link.addSelectionListener(new SelectionAdapter() {
 			@Override
@@ -130,6 +132,20 @@ public class AboutDialog extends Dialog {
 	protected void configureShell(Shell newShell) {
 		super.configureShell(newShell);
 		newShell.setText("About PersoSim");
+	}
+	
+	@Override
+	protected void createButtonsForButtonBar(Composite parent) {
+	    Button closeButton = createButton(
+	            parent,
+	            IDialogConstants.CANCEL_ID,
+	            "Close",
+	            true);
+
+	    GridData gd = new GridData(SWT.CENTER, SWT.CENTER, false, false);
+	    gd.widthHint = 65;
+	    gd.heightHint = 25;
+	    closeButton.setLayoutData(gd);
 	}
 
 	/**

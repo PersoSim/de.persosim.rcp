@@ -331,7 +331,11 @@ public class ProfileSelection extends Composite {
 
 	private void createRightArea(Composite parent) {
 		rightComposite = new Composite(parent, SWT.BORDER);
-		rightComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, false, false));
+		GridData rightData = new GridData(SWT.FILL, SWT.FILL, false, false);
+	    rightData.widthHint = 560;
+	    rightData.heightHint = 350;
+	    rightData.minimumHeight = 350;
+	    rightComposite.setLayoutData(rightData);
 		rightComposite.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
 		GridLayout rightLayout = new GridLayout(3, true);
@@ -371,7 +375,7 @@ public class ProfileSelection extends Composite {
 	private Label createFieldBlock(Composite parent, String labelText, String valueText) {
 		Composite fieldComposite = new Composite(parent, SWT.NONE);
 		GridData fieldData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
-		fieldData.widthHint = 150;
+		fieldData.widthHint = 180;
 		fieldComposite.setLayoutData(fieldData);
 
 		GridLayout fieldLayout = new GridLayout(1, false);
@@ -391,8 +395,10 @@ public class ProfileSelection extends Composite {
 		value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 
 		GridData valueData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
-		valueData.widthHint = 100;
-		valueData.heightHint = valueText.contains("\n") ? VALUE_HEIGHT_MULTI : VALUE_HEIGHT;
+		valueData.widthHint = 140;
+		valueData.minimumWidth = 140; 
+	
+		//valueData.heightHint = valueText.contains("\n") ? VALUE_HEIGHT_MULTI : VALUE_HEIGHT;
 		value.setLayoutData(valueData);
 
 		value.setToolTipText(valueText); // tooltip for value (full text / multiline)

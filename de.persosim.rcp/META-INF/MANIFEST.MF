@@ -16,17 +16,18 @@ Require-Bundle: org.eclipse.core.runtime,
  de.persosim.simulator,
  de.persosim.simulator.basics,
  de.persosim.simulator.ui,
+ de.persosim.remoteifd.ui,
  org.globaltester.logging,
  jakarta.inject.jakarta.inject-api,
  org.eclipse.e4.core.services,
  org.eclipse.osgi,
  de.persosim.simulator.soap,
- jakarta.annotation-api
+ jakarta.annotation-api,
+ de.persosim.driver.connector,
+ de.persosim.driver.connector.ui
 Bundle-RequiredExecutionEnvironment: JavaSE-17
 Bundle-Vendor: secunet Security Networks AG
 Bundle-ActivationPolicy: lazy
 Bundle-Activator: de.persosim.rcp.Activator
-Import-Package: 
- de.persosim.driver.connector,
- jakarta.annotation
+Import-Package: jakarta.annotation
 Automatic-Module-Name: de.persosim.rcp

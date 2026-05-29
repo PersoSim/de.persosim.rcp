@@ -1,6 +1,7 @@
 package de.persosim.rcp.wizard;
 
-import org.eclipse.e4.ui.di.UISynchronize;
+import org.eclipse.e4.ui.model.application.ui.basic.MPart;
+import org.eclipse.e4.ui.workbench.modeling.EPartService;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StackLayout;
 import org.eclipse.swt.graphics.Color;
@@ -12,7 +13,9 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 
+import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
+import de.persosim.simulator.preferences.PreferenceConstants.ReaderType;
 
 public class ProcessWizard {
 
@@ -50,8 +53,12 @@ public class ProcessWizard {
 	private static final int RADIUS_ACTIVE = 12;
 	private static final int LINE_Y = 15;
 
-	public ProcessWizard(Composite parent, UISynchronize sync) {
+	private EPartService partService;
+
+	public ProcessWizard(Composite parent, EPartService partService) {
 		this.parent = parent;
+		this.partService = partService;
+
 		parent.setLayout(new GridLayout(1, false));
 
 		Shell parentShell = parent.getShell();
@@ -98,7 +105,7 @@ public class ProcessWizard {
 
 		ProfileSelection profileSelection = new ProfileSelection(pageContainer, SWT.NONE, this);
 		TechnologySelection technologySelection = new TechnologySelection(pageContainer, SWT.NONE, this);
-		Simulation simulation = new Simulation(pageContainer, SWT.NONE, sync, this);
+		Simulation simulation = new Simulation(pageContainer, SWT.NONE, this);
 		pages = new Composite[] { profileSelection, technologySelection, simulation };
 
 		currentIndex = 0;
@@ -201,7 +208,7 @@ public class ProcessWizard {
 		btnBack.addListener(SWT.Selection, e -> back());
 		btnNext.addListener(SWT.Selection, e -> next());
 
-		btnLogging.addListener(SWT.Selection, e -> new PersoSimLogDialog(parentShell, sync).open());
+		btnLogging.addListener(SWT.Selection, e -> new PersoSimLogDialog(parentShell, null).open());
 
 		btnStartSimulation.addListener(SWT.Selection, e -> {
 			if (START_SIMULATION.equals(btnStartSimulation.getText())) {
@@ -316,5 +323,24 @@ public class ProcessWizard {
 		btnStartSimulation.setText(text);
 		btnStartSimulation.setToolTipText(text);
 		wizardBar.layout(true, true);
+	}
+
+	public ReaderPart getReaderPart() {
+		// TODO: correct application model with fragments
+		MPart mPart = partService.findPart("de.persosim.driver.connector.ui.parts.reader");
+		// disable reader while configuring
+		ReaderPart readerPart = null;
+		if (mPart != null && mPart.getObject() instanceof ReaderPart rPart) {
+			readerPart = rPart;
+		} else {
+			// just a fallback to keep it working
+			readerPart = new ReaderPart();
+		}
+		readerPart.switchReaderType(ReaderType.BASIC, null, true);
+		return readerPart;
+	}
+
+	public EPartService getPartService() {
+		return partService;
 	}
 }

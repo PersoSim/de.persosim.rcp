@@ -12,6 +12,7 @@ import org.eclipse.swt.widgets.Label;
 
 import de.persosim.driver.connector.CommManager;
 import de.persosim.driver.connector.IfdComm;
+import de.persosim.remoteifd.ui.parts.ConfigRemoteIfdComposite;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.preferences.PreferenceConstants;
 
@@ -28,6 +29,7 @@ public class TechnologySelection extends Composite {
 	private Composite rightPanel;
 	private Composite virtualOptionsComposite;
 	private Composite remoteOptionsComposite;
+	private ConfigRemoteIfdComposite remoteIfdComposite;
 
 	private Button buttonVirtualPCSCDriver;
 	private Button butonRemoteIFD;
@@ -239,14 +241,22 @@ public class TechnologySelection extends Composite {
 	}
 
 	private void updateRightPanel() {
+		if (remoteIfdComposite != null && !remoteIfdComposite.isDisposed()) {
+			remoteIfdComposite.disposePairing();
+		}
 		for (Control child : rightPanel.getChildren()) {
 			child.dispose();
 		}
 
-		if (butonRemoteIFD.getSelection()) {
+		remoteIfdComposite = null;
+
+		if (buttonVirtualPCSCDriver.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
-			title.setText("Configure Remote IFD");
-			title.setToolTipText("Settings for configuring a remote IFD connection.");
+			title.setText("<No configuration necessary>");
+			title.setToolTipText("Nothing to configure for Virtual PCSC Driver.");
+		} else if (butonRemoteIFD.getSelection()) {
+			remoteIfdComposite = new ConfigRemoteIfdComposite(rightPanel, SWT.NONE, wizard.getPartService(), wizard.getReaderPart());
+			remoteIfdComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		} else if (buttonVSmartcard.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("Configure VSmartcard");
@@ -320,5 +330,13 @@ public class TechnologySelection extends Composite {
 			PersoSimPreferenceManager.storePreference(PreferenceConstants.PREF_LAST_COMM_TYPE, prefCommType);
 		if (prefReaderType != null)
 			PersoSimPreferenceManager.storePreference(PreferenceConstants.PREF_LAST_READER_TYPE, prefReaderType);
+	}
+
+	@Override
+	public void dispose() {
+		if (remoteIfdComposite != null && !remoteIfdComposite.isDisposed()) {
+			remoteIfdComposite.disposePairing();
+		}
+		super.dispose();
 	}
 }

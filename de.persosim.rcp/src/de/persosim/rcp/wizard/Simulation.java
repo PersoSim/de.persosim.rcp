@@ -1,6 +1,5 @@
 package de.persosim.rcp.wizard;
 
-import org.eclipse.e4.ui.di.UISynchronize;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -31,7 +30,7 @@ public class Simulation extends Composite {
 	private Text autoPasswordText;
 	private Button autoPasswordCheckbox;
 
-	public Simulation(Composite parent, int style, UISynchronize sync, ProcessWizard wizard) {
+	public Simulation(Composite parent, int style,ProcessWizard wizard) {
 		super(parent, style);
 		this.wizard = wizard;
 

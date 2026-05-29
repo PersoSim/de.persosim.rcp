@@ -13,6 +13,7 @@ import org.eclipse.swt.widgets.Label;
 import de.persosim.driver.connector.CommManager;
 import de.persosim.driver.connector.IfdComm;
 import de.persosim.remoteifd.ui.parts.ConfigRemoteIfdComposite;
+import de.persosim.simulator.adapter.socket.ui.parts.ConfigVSmartcardComposite;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.preferences.PreferenceConstants;
 
@@ -29,7 +30,9 @@ public class TechnologySelection extends Composite {
 	private Composite rightPanel;
 	private Composite virtualOptionsComposite;
 	private Composite remoteOptionsComposite;
+
 	private ConfigRemoteIfdComposite remoteIfdComposite;
+	private ConfigVSmartcardComposite vSmartcardComposite;
 
 	private Button buttonVirtualPCSCDriver;
 	private Button butonRemoteIFD;
@@ -244,23 +247,27 @@ public class TechnologySelection extends Composite {
 		if (remoteIfdComposite != null && !remoteIfdComposite.isDisposed()) {
 			remoteIfdComposite.disposePairing();
 		}
+		// if (vSmartcardComposite != null && !vSmartcardComposite.isDisposed()) {
+		// }
+
 		for (Control child : rightPanel.getChildren()) {
 			child.dispose();
 		}
 
 		remoteIfdComposite = null;
+		vSmartcardComposite = null;
 
 		if (buttonVirtualPCSCDriver.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("<No configuration necessary>");
 			title.setToolTipText("Nothing to configure for Virtual PCSC Driver.");
 		} else if (butonRemoteIFD.getSelection()) {
-			remoteIfdComposite = new ConfigRemoteIfdComposite(rightPanel, SWT.NONE, wizard.getPartService(), wizard.getReaderPart());
+			remoteIfdComposite = new ConfigRemoteIfdComposite(rightPanel, SWT.NONE, wizard.getPartService(),
+					wizard.getReaderPart());
 			remoteIfdComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		} else if (buttonVSmartcard.getSelection()) {
-			Label title = new Label(rightPanel, SWT.NONE);
-			title.setText("Configure VSmartcard");
-			title.setToolTipText("Settings for configuring VSmartcard.");
+			vSmartcardComposite = new ConfigVSmartcardComposite(rightPanel, SWT.NONE);
+			vSmartcardComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		} else if (buttonCLVerifyA.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
 			title.setText("Configure CL Verify A");
@@ -337,6 +344,8 @@ public class TechnologySelection extends Composite {
 		if (remoteIfdComposite != null && !remoteIfdComposite.isDisposed()) {
 			remoteIfdComposite.disposePairing();
 		}
+		// if (vSmartcardComposite != null && !vSmartcardComposite.isDisposed()) {
+		// }
 		super.dispose();
 	}
 }

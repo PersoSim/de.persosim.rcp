@@ -13,6 +13,7 @@ import org.eclipse.swt.widgets.Label;
 import de.persosim.driver.connector.CommManager;
 import de.persosim.driver.connector.IfdComm;
 import de.persosim.remoteifd.ui.parts.ConfigRemoteIfdComposite;
+import de.persosim.simulator.adapter.socket.ui.parts.ConfigCLVerifyAComposite;
 import de.persosim.simulator.adapter.socket.ui.parts.ConfigVSmartcardComposite;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.preferences.PreferenceConstants;
@@ -33,6 +34,7 @@ public class TechnologySelection extends Composite {
 
 	private ConfigRemoteIfdComposite remoteIfdComposite;
 	private ConfigVSmartcardComposite vSmartcardComposite;
+	private ConfigCLVerifyAComposite clVerifyAComposite;
 
 	private Button buttonVirtualPCSCDriver;
 	private Button butonRemoteIFD;
@@ -249,6 +251,8 @@ public class TechnologySelection extends Composite {
 		}
 		// if (vSmartcardComposite != null && !vSmartcardComposite.isDisposed()) {
 		// }
+//		 if (clVerifyAComposite != null && !clVerifyAComposite.isDisposed()) {
+//		 }
 
 		for (Control child : rightPanel.getChildren()) {
 			child.dispose();
@@ -256,6 +260,7 @@ public class TechnologySelection extends Composite {
 
 		remoteIfdComposite = null;
 		vSmartcardComposite = null;
+		clVerifyAComposite = null;
 
 		if (buttonVirtualPCSCDriver.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
@@ -269,9 +274,8 @@ public class TechnologySelection extends Composite {
 			vSmartcardComposite = new ConfigVSmartcardComposite(rightPanel, SWT.NONE);
 			vSmartcardComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		} else if (buttonCLVerifyA.getSelection()) {
-			Label title = new Label(rightPanel, SWT.NONE);
-			title.setText("Configure CL Verify A");
-			title.setToolTipText("Settings for configuring CL Verify A.");
+			clVerifyAComposite = new ConfigCLVerifyAComposite(rightPanel, SWT.NONE, true);
+			clVerifyAComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		}
 
 		rightPanel.layout(true, true);
@@ -346,6 +350,8 @@ public class TechnologySelection extends Composite {
 		}
 		// if (vSmartcardComposite != null && !vSmartcardComposite.isDisposed()) {
 		// }
+//		 if (clVerifyAComposite != null && !clVerifyAComposite.isDisposed()) {
+//		 }
 		super.dispose();
 	}
 }

@@ -1,5 +1,6 @@
 package de.persosim.rcp.wizard;
 
+import org.eclipse.e4.ui.di.UISynchronize;
 import org.eclipse.e4.ui.model.application.ui.basic.MPart;
 import org.eclipse.e4.ui.workbench.modeling.EPartService;
 import org.eclipse.swt.SWT;
@@ -16,6 +17,7 @@ import org.eclipse.swt.widgets.Shell;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
 import de.persosim.simulator.preferences.PreferenceConstants.ReaderType;
+import jakarta.inject.Inject;
 
 public class ProcessWizard {
 
@@ -54,10 +56,14 @@ public class ProcessWizard {
 	private static final int LINE_Y = 15;
 
 	private EPartService partService;
+	private final UISynchronize sync;
+	private PersoSimLogDialog persoSimLogDialog;
 
-	public ProcessWizard(Composite parent, EPartService partService) {
+	@Inject
+	public ProcessWizard(Composite parent, EPartService partService, UISynchronize sync) {
 		this.parent = parent;
 		this.partService = partService;
+		this.sync = sync;
 
 		parent.setLayout(new GridLayout(1, false));
 
@@ -208,7 +214,7 @@ public class ProcessWizard {
 		btnBack.addListener(SWT.Selection, e -> back());
 		btnNext.addListener(SWT.Selection, e -> next());
 
-		btnLogging.addListener(SWT.Selection, e -> new PersoSimLogDialog(parentShell, null).open());
+		btnLogging.addListener(SWT.Selection, e -> openLogDialog(parentShell));
 
 		btnStartSimulation.addListener(SWT.Selection, e -> {
 			if (START_SIMULATION.equals(btnStartSimulation.getText())) {
@@ -223,6 +229,13 @@ public class ProcessWizard {
 
 		profileSelection.init();
 		technologySelection.init();
+	}
+
+	private void openLogDialog(Shell parentShell) {
+		if (persoSimLogDialog == null || persoSimLogDialog.getShell().isDisposed()) {
+			persoSimLogDialog = new PersoSimLogDialog(parentShell, sync);
+			persoSimLogDialog.open();
+		}
 	}
 
 	private void addPaintListener() {

@@ -19,7 +19,8 @@ public class PersoSimLogDialog extends Dialog {
 	public PersoSimLogDialog(Shell parentShell, UISynchronize sync) {
 		super(parentShell);
 		this.sync = sync;
-		setShellStyle(SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL | SWT.RESIZE);
+		setShellStyle(SWT.DIALOG_TRIM | SWT.RESIZE | SWT.MODELESS);
+		setBlockOnOpen(false);
 	}
 
 	@Override
@@ -49,8 +50,19 @@ public class PersoSimLogDialog extends Dialog {
 
 	@Override
 	public boolean close() {
-		boolean rc = super.close();
-		persoSimLogPart.onDestroy();
-		return rc;
+		if (persoSimLogPart != null) {
+			persoSimLogPart.onDestroy();
+			persoSimLogPart = null;
+		}
+
+		Shell shell = getShell();
+		if (shell != null && !shell.isDisposed()) {
+			shell.dispose();
+		}
+		return super.close();
+	}
+
+	public PersoSimPart getPersoSimLogPart() {
+		return persoSimLogPart;
 	}
 }

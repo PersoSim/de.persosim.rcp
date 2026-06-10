@@ -8,6 +8,9 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.simulator.preferences.PersoSimPreferenceManager;
+import de.persosim.simulator.preferences.PreferenceConstants;
+
 public class Simulation extends Composite {
 
 	private final ProcessWizard wizard;
@@ -30,7 +33,7 @@ public class Simulation extends Composite {
 	private Text autoPasswordText;
 	private Button autoPasswordCheckbox;
 
-	public Simulation(Composite parent, int style,ProcessWizard wizard) {
+	public Simulation(Composite parent, int style, ProcessWizard wizard) {
 		super(parent, style);
 		this.wizard = wizard;
 
@@ -60,6 +63,7 @@ public class Simulation extends Composite {
 		leftContainer.setLayout(leftContainerLayout);
 
 		createAutoPasswordPanel(leftContainer);
+		updateAutoPasswordPanelStatus();
 		createCredentialPanel(leftContainer);
 	}
 
@@ -88,6 +92,44 @@ public class Simulation extends Composite {
 		autoPasswordCheckbox = new Button(autoPasswordPanel, SWT.CHECK);
 		autoPasswordCheckbox.setText("Automatic Input");
 		autoPasswordCheckbox.setToolTipText("Enable automatic input of the appropriate password (PIN, PUK, or CAN).");
+	}
+
+	public void updateAutoPasswordPanelStatus() {
+		String prefLastReaderType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_READER_TYPE);
+		PreferenceConstants.ReaderType lastReaderType;
+		try {
+			lastReaderType = PreferenceConstants.ReaderType.valueOf(prefLastReaderType);
+		} catch (IllegalArgumentException | NullPointerException e) {
+			lastReaderType = PreferenceConstants.PREF_READER_TYPE_DEFAULT;
+		}
+		if (PreferenceConstants.ReaderType.STANDARD.equals(lastReaderType)) {
+			// Activate Panel
+			autoPasswordPanel.setEnabled(true);
+			autoPasswordText.setEnabled(true);
+			autoPasswordCheckbox.setEnabled(true);
+			autoPasswordCheckbox.setGrayed(false);
+
+			for (var child : autoPasswordPanel.getChildren()) {
+				if (child instanceof Label label) {
+					label.setEnabled(true);
+				}
+			}
+		} else {
+			// Deactivate Panel and all Components
+			autoPasswordPanel.setEnabled(false);
+			autoPasswordText.setEnabled(false);
+			autoPasswordCheckbox.setEnabled(false);
+			autoPasswordCheckbox.setGrayed(true);
+			autoPasswordCheckbox.setSelection(false);
+			autoPasswordText.setText("");
+
+			// Optional: Grey label
+			for (var child : autoPasswordPanel.getChildren()) {
+				if (child instanceof Label label) {
+					label.setEnabled(false);
+				}
+			}
+		}
 	}
 
 	private void createCredentialPanel(Composite parent) {

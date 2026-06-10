@@ -320,9 +320,9 @@ public class TechnologySelection extends Composite {
 			prefReaderType = PreferenceConstants.ReaderType.EXTERNAL.name();
 		}
 
-		wizard.setTechnologySelection(tech);
 		if (haveToUpdatePrefs)
 			updateWizardTechnologyInPrefs(prefCommType, prefReaderType);
+		wizard.setTechnologySelection(tech);
 	}
 
 	private String getReaderType(Composite optionsComposite) {

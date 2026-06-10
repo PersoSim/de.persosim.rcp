@@ -58,6 +58,8 @@ public class ProcessWizard {
 	private EPartService partService;
 	private final UISynchronize sync;
 	private PersoSimLogDialog persoSimLogDialog;
+	private TechnologySelection technologySelection;
+	private Simulation simulation;
 
 	@Inject
 	public ProcessWizard(Composite parent, EPartService partService, UISynchronize sync) {
@@ -110,8 +112,8 @@ public class ProcessWizard {
 		pageContainer.setLayout(stackLayout);
 
 		ProfileSelection profileSelection = new ProfileSelection(pageContainer, SWT.NONE, this);
-		TechnologySelection technologySelection = new TechnologySelection(pageContainer, SWT.NONE, this);
-		Simulation simulation = new Simulation(pageContainer, SWT.NONE, this);
+		technologySelection = new TechnologySelection(pageContainer, SWT.NONE, this);
+		simulation = new Simulation(pageContainer, SWT.NONE, this);
 		pages = new Composite[] { profileSelection, technologySelection, simulation };
 
 		currentIndex = 0;
@@ -216,11 +218,15 @@ public class ProcessWizard {
 
 		btnLogging.addListener(SWT.Selection, e -> openLogDialog(parentShell));
 
+		// TODO: Handle Simulation status correctly
+		setSimulation("Simulation stopped");
 		btnStartSimulation.addListener(SWT.Selection, e -> {
 			if (START_SIMULATION.equals(btnStartSimulation.getText())) {
 				setStartSimulationText(STOP_SIMULATION);
+				setSimulation("Simulation started");
 			} else {
 				setStartSimulationText(START_SIMULATION);
+				setSimulation("Simulation stopped");
 			}
 		});
 
@@ -323,6 +329,7 @@ public class ProcessWizard {
 		flowLabels[1].setToolTipText(name);
 		flowLabels[1].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
+		simulation.updateAutoPasswordPanelStatus();
 	}
 
 	public void setSimulation(String status) {

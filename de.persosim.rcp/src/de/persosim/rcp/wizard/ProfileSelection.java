@@ -98,7 +98,7 @@ public class ProfileSelection extends Composite {
 	private static final String NOT_SET = "<not set>";
 	private static final String PERSO_SIM_EDITOR = "<PersoSimEditor>";
 
-	private static final int INPUT_WIDTH = 180;
+	private static final int INPUT_WIDTH = 240;
 
 	private static final int VALUE_HEIGHT = 22;
 	private static final int VALUE_HEIGHT_MULTI = 60;
@@ -196,7 +196,7 @@ public class ProfileSelection extends Composite {
 		leftLayout.marginWidth = 15;
 		leftLayout.marginHeight = 15;
 		leftComposite.setLayout(leftLayout);
-
+		
 		Button predefinedPersoTemplate = new Button(leftComposite, SWT.RADIO);
 		predefinedPersoTemplate.setText("Predefined Perso Template");
 		predefinedPersoTemplate.setToolTipText("Use a predefined personalization template");
@@ -227,8 +227,8 @@ public class ProfileSelection extends Composite {
 			}
 		}));
 
-		Button persoFromFile = new Button(leftComposite, SWT.RADIO); // SWT.PUSH
-		persoFromFile.setText("Perso from file");
+		Button persoFromFile = new Button(leftComposite, SWT.RADIO);
+		persoFromFile.setText("Perso from file ");
 		persoFromFile.setToolTipText("Load a personalization profile from disk (open file dialog)");
 		persoFromFile.addSelectionListener(new SelectionAdapter() {
 			@Override

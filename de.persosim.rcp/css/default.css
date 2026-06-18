@@ -13,6 +13,11 @@ Composite.leftPanel, Composite.rightPanel{
 
 Combo{
 	background-color: white;
+	font-size:11px;
+}
+
+Text {
+    font-size: 12px;
 }
 
 Label.headerSite{
@@ -53,7 +58,6 @@ Button[style~='SWT.CHECK'] {
     background-color: #f8f8fb;
 	font-size: 11px;
 }
-
 
 Label{
     font-size: 11px;

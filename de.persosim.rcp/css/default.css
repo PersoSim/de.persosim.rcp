@@ -8,11 +8,16 @@ Composite.leftPanel, Composite.rightPanel{
 }
 
 * {
-    font-family: "Helvetica";
+    font-family: "Atkinson Hyperlegible";
 }
 
 Combo{
 	background-color: white;
+	font-size:11px;
+}
+
+Text {
+    font-size: 12px;
 }
 
 Label.headerSite{
@@ -24,37 +29,36 @@ Label.headerSite{
 Label.headerTable {
     color: #195bac;
     font-weight: bold;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 Label.fieldHeader {
     color: #195bac;
     font-weight: bold;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 Label.fieldValue {
     background-color: #ebebeb;
     color: black;
-    font-size: 8px;
+    font-size: 10px;
 }
 
 Button{
 	background-color: rgb(200, 230, 255);
-	font-size: 12px;
+	font-size: 14px;
 }
 
 Button[style~='SWT.RADIO'] {
     background-color: #f8f8f8;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 Button[style~='SWT.CHECK'] {
     background-color: #f8f8fb;
-	font-size: 10px;
+	font-size: 11px;
 }
 
-
 Label{
-    font-size: 10px;
+    font-size: 11px;
 }

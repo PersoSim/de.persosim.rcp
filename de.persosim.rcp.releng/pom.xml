@@ -78,6 +78,12 @@
 	<module>../../org.globaltester.smartcardshell/org.globaltester.smartcardshell.doc</module>
 	<module>../../org.globaltester.smartcardshell/org.globaltester.smartcardshell.test</module>
 	<module>../../org.globaltester.smartcardshell/org.globaltester.smartcardshell.ui</module>
+    <module>../../org.globaltester.smartcardshell.protocols.bac/org.globaltester.smartcardshell.protocols.bac</module>
+    <module>../../org.globaltester.smartcardshell.protocols.icao9303/org.globaltester.smartcardshell.protocols.icao9303</module>
+    <module>../../org.globaltester.smartcardshell.protocols.iso7816/org.globaltester.smartcardshell.protocols.iso7816</module>
+    <module>../../org.globaltester.smartcardshell.protocols.pace/org.globaltester.smartcardshell.protocols.pace</module>
+    <module>../../org.globaltester.smartcardshell.protocols.securemessaging/org.globaltester.smartcardshell.protocols.securemessaging</module>
+    <module>../../org.globaltester.smartcardshell.protocols.securemessaging/org.globaltester.smartcardshell.protocols.securemessaging.ui</module>
 	<module>../../org.globaltester.swtbot/org.globaltester.swtbot</module>
 	<module>../../org.globaltester.testrunner/org.globaltester.testrunner</module>
 	<module>../../org.globaltester.testrunner/org.globaltester.testrunner.test</module>

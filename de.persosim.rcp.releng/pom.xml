@@ -38,6 +38,7 @@
     <module>../../org.globaltester.base/org.globaltester.base</module>
     <module>../../org.globaltester.base/org.globaltester.base.doc</module>
     <module>../../org.globaltester.base/org.globaltester.base.test</module>
+    <module>../../org.globaltester.base/org.globaltester.base.ui</module>
     <module>../../org.globaltester.control/org.globaltester.control</module>
     <module>../../org.globaltester.control.soap/org.globaltester.control.soap</module>
     <module>../../org.globaltester.cryptoprovider/org.globaltester.cryptoprovider</module>

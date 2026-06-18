@@ -16,6 +16,8 @@ import org.eclipse.swt.widgets.Shell;
 
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
+import de.persosim.simulator.preferences.PersoSimPreferenceManager;
+import de.persosim.simulator.preferences.PreferenceConstants;
 import de.persosim.simulator.preferences.PreferenceConstants.ReaderType;
 import jakarta.inject.Inject;
 
@@ -223,10 +225,23 @@ public class ProcessWizard {
 		btnStartSimulation.addListener(SWT.Selection, e -> {
 			if (START_SIMULATION.equals(btnStartSimulation.getText())) {
 				setStartSimulationText(STOP_SIMULATION);
-				setSimulation("Simulation started");
+
+				String prefLastCommType = PersoSimPreferenceManager
+						.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
+				if (PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)) {
+					ReaderPart readerPart = getReaderPart();
+					readerPart.restartReader();
+				}
+				setSimulation("Simulation started"); // TODO: check for success
 			} else {
 				setStartSimulationText(START_SIMULATION);
-				setSimulation("Simulation stopped");
+				String prefLastCommType = PersoSimPreferenceManager
+						.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
+				if (PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)) {
+					ReaderPart readerPart = getReaderPart();
+					readerPart.switchReaderType(ReaderType.NONE, null, false); // Stop WebsocketComm
+				}
+				setSimulation("Simulation stopped");  // TODO: check for success
 			}
 		});
 
@@ -356,7 +371,7 @@ public class ProcessWizard {
 			// just a fallback to keep it working
 			readerPart = new ReaderPart();
 		}
-		readerPart.switchReaderType(ReaderType.BASIC, null, true);
+		// readerPart.switchReaderType(PreferencesHelper.getReaderType(), null, true);
 		return readerPart;
 	}
 

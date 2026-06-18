@@ -11,7 +11,8 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
 import de.persosim.driver.connector.CommManager;
-import de.persosim.driver.connector.IfdComm;
+import de.persosim.driver.connector.ui.parts.ReaderPart;
+import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.remoteifd.ui.parts.ConfigRemoteIfdComposite;
 import de.persosim.simulator.adapter.socket.ui.parts.ConfigCLVerifyAComposite;
 import de.persosim.simulator.adapter.socket.ui.parts.ConfigVSmartcardComposite;
@@ -68,6 +69,10 @@ public class TechnologySelection extends Composite {
 		SelectionAdapter mainSelectionListener = new SelectionAdapter() {
 			@Override
 			public void widgetSelected(SelectionEvent e) {
+				ReaderPart readerPart = wizard.getReaderPart();
+				readerPart.disposeConnector();
+				readerPart.switchReaderType(PreferencesHelper.getReaderType(),
+						CommManager.getCommForType(PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET), true);
 				updateSubOptions();
 				updateRightPanel();
 				updateWizardTechnology(true);
@@ -96,12 +101,7 @@ public class TechnologySelection extends Composite {
 	}
 
 	public void init() {
-		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
-		IfdComm lastComm = CommManager.getCommForType(prefLastCommType);
-		if (lastComm == null) {
-			lastComm = CommManager.getDefaultComm();
-		}
-		String lastCommType = lastComm.getName();
+		String lastCommType = PreferencesHelper.getComm().getName();
 		switch (lastCommType) {
 		case PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET:
 			butonRemoteIFD.setSelection(true);
@@ -118,13 +118,7 @@ public class TechnologySelection extends Composite {
 			break;
 		}
 
-		String prefLastReaderType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_READER_TYPE);
-		PreferenceConstants.ReaderType lastReaderType;
-		try {
-			lastReaderType = PreferenceConstants.ReaderType.valueOf(prefLastReaderType);
-		} catch (IllegalArgumentException | NullPointerException e) {
-			lastReaderType = PreferenceConstants.PREF_READER_TYPE_DEFAULT;
-		}
+		PreferenceConstants.ReaderType lastReaderType = PreferencesHelper.getReaderType();
 		switch (lastReaderType) {
 		case STANDARD:
 			if (buttonVirtualPCSCDriver.getSelection())

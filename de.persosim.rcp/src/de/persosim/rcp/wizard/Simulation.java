@@ -8,6 +8,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.preferences.PreferenceConstants;
 
@@ -95,13 +96,7 @@ public class Simulation extends Composite {
 	}
 
 	public void updateAutoPasswordPanelStatus() {
-		String prefLastReaderType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_READER_TYPE);
-		PreferenceConstants.ReaderType lastReaderType;
-		try {
-			lastReaderType = PreferenceConstants.ReaderType.valueOf(prefLastReaderType);
-		} catch (IllegalArgumentException | NullPointerException e) {
-			lastReaderType = PreferenceConstants.PREF_READER_TYPE_DEFAULT;
-		}
+		PreferenceConstants.ReaderType lastReaderType = PreferencesHelper.getReaderType();
 		if (PreferenceConstants.ReaderType.STANDARD.equals(lastReaderType)) {
 			// Activate Panel
 			autoPasswordPanel.setEnabled(true);

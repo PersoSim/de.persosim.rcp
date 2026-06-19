@@ -40,7 +40,9 @@
     <module>../../org.globaltester.base/org.globaltester.base.test</module>
     <module>../../org.globaltester.base/org.globaltester.base.ui</module>
     <module>../../org.globaltester.control/org.globaltester.control</module>
+    <module>../../org.globaltester.control/org.globaltester.control.doc</module>
     <module>../../org.globaltester.control.soap/org.globaltester.control.soap</module>
+    <module>../../org.globaltester.control.soap/org.globaltester.control.soap.doc</module>
     <module>../../org.globaltester.cryptoprovider/org.globaltester.cryptoprovider</module>
     <module>../../org.globaltester.cryptoprovider/org.globaltester.cryptoprovider.bc</module>
     <module>../../org.globaltester.cryptoprovider/org.globaltester.cryptoprovider.sc</module>
@@ -52,6 +54,8 @@
     <module>../../org.globaltester.parent/org.globaltester.parent.test</module>
     <module>../../org.globaltester.simulator/org.globaltester.simulator</module>
     <module>../../org.globaltester.service/org.globaltester.service</module>
+    <module>../../org.globaltester.service/org.globaltester.service.doc</module>
+    <module>../../org.globaltester.service/org.globaltester.service.ui</module>
     <module>../../org.globaltester.lib.xstream/org.globaltester.lib.xstream</module>
     <module>../../org.globaltester.lib.jaxws/org.globaltester.lib.jaxws</module>
     <module>../../org.globaltester.parent/org.globaltester.parent.target</module>
@@ -73,28 +77,19 @@
 	<module>../../org.globaltester.platform/org.globaltester.platform.feature</module>
 	<module>../../org.globaltester.platform/org.globaltester.platform.site</module>
 	<module>../../org.globaltester.platform/org.globaltester.platform.product</module>
-	<module>../../org.globaltester.platform/org.globaltester.platform.integrationtest</module>
 	<module>../../org.globaltester.smartcardshell/org.globaltester.smartcardshell</module>
 	<module>../../org.globaltester.smartcardshell/org.globaltester.smartcardshell.doc</module>
-	<module>../../org.globaltester.smartcardshell/org.globaltester.smartcardshell.test</module>
 	<module>../../org.globaltester.smartcardshell/org.globaltester.smartcardshell.ui</module>
     <module>../../org.globaltester.smartcardshell.protocols.bac/org.globaltester.smartcardshell.protocols.bac</module>
     <module>../../org.globaltester.smartcardshell.protocols.icao9303/org.globaltester.smartcardshell.protocols.icao9303</module>
     <module>../../org.globaltester.smartcardshell.protocols.iso7816/org.globaltester.smartcardshell.protocols.iso7816</module>
-    <module>../../org.globaltester.smartcardshell.protocols.pace/org.globaltester.smartcardshell.protocols.pace</module>
+<!-- <module>../../org.globaltester.smartcardshell.protocols.pace/org.globaltester.smartcardshell.protocols.pace</module> -->
     <module>../../org.globaltester.smartcardshell.protocols.securemessaging/org.globaltester.smartcardshell.protocols.securemessaging</module>
-    <module>../../org.globaltester.smartcardshell.protocols.securemessaging/org.globaltester.smartcardshell.protocols.securemessaging.ui</module>
-	<module>../../org.globaltester.swtbot/org.globaltester.swtbot</module>
 	<module>../../org.globaltester.testrunner/org.globaltester.testrunner</module>
-	<module>../../org.globaltester.testrunner/org.globaltester.testrunner.test</module>
 	<module>../../org.globaltester.testrunner/org.globaltester.testrunner.doc</module>
-	<module>../../org.globaltester.testrunner/org.globaltester.testrunner.ui</module>
 	<module>../../org.globaltester.lib.apache.fop/org.globaltester.lib.apache.fop</module>
-	<module>../../org.globaltester.lib.apache.fop/org.globaltester.lib.apache.fop.test</module>
 	<module>../../org.globaltester.lib.apache.xml/org.globaltester.lib.apache.xml</module>
     <module>../../org.globaltester.lib.smartcardio/org.globaltester.lib.smartcardio</module>
- 	<module>../../org.globaltester.logging.logfileeditor/org.globaltester.logging.logfileeditor.ui</module>
-	<module>../../org.globaltester.logging.logfileeditor/org.globaltester.logging.logfileeditor.ui.test</module>
   </modules>
 
   <profiles>

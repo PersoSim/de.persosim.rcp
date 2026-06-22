@@ -127,6 +127,24 @@ public class Simulation extends Composite {
 		}
 	}
 
+	/**
+	 * @return {@code true} if the Standard Reader is selected (i.e. the password
+	 *         panel is active) but no password has been entered yet.
+	 */
+	public boolean isStandardReaderPasswordMissing() {
+		return PreferenceConstants.ReaderType.STANDARD.equals(PreferencesHelper.getReaderType())
+				&& autoPasswordText.getText().trim().isEmpty();
+	}
+
+	/**
+	 * Moves keyboard focus to the password input field.
+	 */
+	public void focusAutoPassword() {
+		if (autoPasswordText != null && !autoPasswordText.isDisposed()) {
+			autoPasswordText.setFocus();
+		}
+	}
+
 	private void createCredentialPanel(Composite parent) {
 		credentialPanel = new Composite(parent, SWT.BORDER);
 		GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);

@@ -322,15 +322,19 @@ public class ProcessWizard {
 	 * with the simulation untouched.
 	 */
 	private void backWithSimulationGuard(Shell shell) {
-		if (currentIndex == SIMULATION_PAGE_INDEX && isSimulationRunning()) {
-			boolean confirmed = MessageDialog.openConfirm(shell, STOP_SIMULATION,
-					"Leaving this page will stop the running simulation.\n\nDo you want to continue?");
-			if (!confirmed) {
-				return;
-			}
-			stopSimulation();
-		}
-		back();
+	    if (isSimulationRunning() && currentIndex == SIMULATION_PAGE_INDEX) {
+	        MessageDialog dialog = new MessageDialog(shell, STOP_SIMULATION, null,
+	            "Leaving this page will stop the running simulation.\n\nDo you want to continue?",
+	            MessageDialog.WARNING, new String[] { "OK", "Cancel" }, 0);
+
+	        if (dialog.open() == 0) {
+	            stopSimulation();
+	            back();
+	        }
+	        return;
+	    }
+
+	    back();
 	}
 
 	public boolean isSimulationRunning() {
@@ -338,6 +342,18 @@ public class ProcessWizard {
 	}
 
 	public void startSimulation() {
+		// When the Standard Reader is selected, a password is mandatory. Block the
+		// start, show a warning, and put the focus on the (now visible) password
+		// field so the user can enter one. The simulation is not started.
+		if (simulation.isStandardReaderPasswordMissing()) {
+			switchPage(SIMULATION_PAGE_INDEX);
+			MessageDialog.openWarning(parent.getShell(), "Password Required",
+					"The simulation using a Standard Reader can only be started with a valid password.\n\n"
+							+ "Please enter a password first!");
+			simulation.focusAutoPassword();
+			return;
+		}
+
 		setStartSimulationText(STOP_SIMULATION);
 
 		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);

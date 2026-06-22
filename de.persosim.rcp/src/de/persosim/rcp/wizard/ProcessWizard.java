@@ -3,6 +3,7 @@ package de.persosim.rcp.wizard;
 import org.eclipse.e4.ui.di.UISynchronize;
 import org.eclipse.e4.ui.model.application.ui.basic.MPart;
 import org.eclipse.e4.ui.workbench.modeling.EPartService;
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StackLayout;
 import org.eclipse.swt.graphics.Color;
@@ -25,6 +26,9 @@ public class ProcessWizard {
 
 	private static final String START_SIMULATION = "Start Simulation";
 	private static final String STOP_SIMULATION = "Stop Simulation";
+
+	/** Index of the "Simulation" page within {@link #pages}. */
+	private static final int SIMULATION_PAGE_INDEX = 2;
 
 	public static final String ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME = "org.eclipse.e4.ui.css.CssClassName";
 
@@ -215,7 +219,7 @@ public class ProcessWizard {
 
 		addPaintListener();
 
-		btnBack.addListener(SWT.Selection, e -> back());
+		btnBack.addListener(SWT.Selection, e -> backWithSimulationGuard(parentShell));
 		btnNext.addListener(SWT.Selection, e -> next());
 
 		btnLogging.addListener(SWT.Selection, e -> openLogDialog(parentShell));
@@ -223,25 +227,10 @@ public class ProcessWizard {
 		// TODO: Handle Simulation status correctly
 		setSimulation("Simulation stopped");
 		btnStartSimulation.addListener(SWT.Selection, e -> {
-			if (START_SIMULATION.equals(btnStartSimulation.getText())) {
-				setStartSimulationText(STOP_SIMULATION);
-
-				String prefLastCommType = PersoSimPreferenceManager
-						.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
-				if (PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)) {
-					ReaderPart readerPart = getReaderPart();
-					readerPart.restartReader();
-				}
-				setSimulation("Simulation started"); // TODO: check for success
+			if (isSimulationRunning()) {
+				stopSimulation();
 			} else {
-				setStartSimulationText(START_SIMULATION);
-				String prefLastCommType = PersoSimPreferenceManager
-						.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
-				if (PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)) {
-					ReaderPart readerPart = getReaderPart();
-					readerPart.switchReaderType(ReaderType.NONE, null, false); // Stop WebsocketComm
-				}
-				setSimulation("Simulation stopped");  // TODO: check for success
+				startSimulation();
 			}
 		});
 
@@ -326,6 +315,53 @@ public class ProcessWizard {
 		}
 	}
 
+	/**
+	 * Handles the "Previous" button. When leaving the Simulation page while a
+	 * simulation is running, the user is asked to confirm. Confirming (OK) stops
+	 * the simulation and navigates back. Cancelling keeps the user on the page
+	 * with the simulation untouched.
+	 */
+	private void backWithSimulationGuard(Shell shell) {
+		if (currentIndex == SIMULATION_PAGE_INDEX && isSimulationRunning()) {
+			boolean confirmed = MessageDialog.openConfirm(shell, STOP_SIMULATION,
+					"Leaving this page will stop the running simulation.\n\nDo you want to continue?");
+			if (!confirmed) {
+				return;
+			}
+			stopSimulation();
+		}
+		back();
+	}
+
+	public boolean isSimulationRunning() {
+		return STOP_SIMULATION.equals(btnStartSimulation.getText());
+	}
+
+	public void startSimulation() {
+		setStartSimulationText(STOP_SIMULATION);
+
+		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
+		if (PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)) {
+			ReaderPart readerPart = getReaderPart();
+			readerPart.restartReader();
+		}
+		setSimulation("Simulation started"); // TODO: check for success
+
+		// Always jump to the Simulation page when the simulation is started.
+		switchPage(SIMULATION_PAGE_INDEX);
+	}
+
+	public void stopSimulation() {
+		setStartSimulationText(START_SIMULATION);
+
+		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
+		if (PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)) {
+			ReaderPart readerPart = getReaderPart();
+			readerPart.switchReaderType(ReaderType.NONE, null, false); // Stop WebsocketComm
+		}
+		setSimulation("Simulation stopped"); // TODO: check for success
+	}
+
 	private void updateBackNextVisibility() {
 		btnBack.setVisible(currentIndex > 0);
 		btnNext.setVisible(currentIndex < pages.length - 1);
@@ -371,7 +407,6 @@ public class ProcessWizard {
 			// just a fallback to keep it working
 			readerPart = new ReaderPart();
 		}
-		// readerPart.switchReaderType(PreferencesHelper.getReaderType(), null, true);
 		return readerPart;
 	}
 

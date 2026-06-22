@@ -46,7 +46,7 @@ Label.fieldValue {
 
 Button{
 	background-color: rgb(200, 230, 255);
-	font-size: 14px;
+	font-size: 12px;
 }
 
 Button[style~='SWT.RADIO'] {

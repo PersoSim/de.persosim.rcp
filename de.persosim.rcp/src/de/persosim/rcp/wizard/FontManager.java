@@ -32,7 +32,7 @@ public class FontManager {
             Bundle bundle = FrameworkUtil.getBundle(FontManager.class);
 
             Enumeration<URL> entries =
-                bundle.findEntries("font/Atkinson_hyperlegible", "*.ttf", true);
+                bundle.findEntries("font/Atkinson_Hyperlegible", "*.ttf", true);
 
             if (entries == null || !entries.hasMoreElements()) {
                 throw new RuntimeException("No fonts found");

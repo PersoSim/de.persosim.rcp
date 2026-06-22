@@ -9,7 +9,6 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
 import de.persosim.rcp.utils.PreferencesHelper;
-import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.preferences.PreferenceConstants;
 
 public class Simulation extends Composite {
@@ -71,7 +70,7 @@ public class Simulation extends Composite {
 	private void createAutoPasswordPanel(Composite parent) {
 		autoPasswordPanel = new Composite(parent, SWT.BORDER);
 		GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
-		data.widthHint = 320;
+		data.widthHint = 380;
 		autoPasswordPanel.setLayoutData(data);
 		autoPasswordPanel.setLayout(new GridLayout(1, false));
 		autoPasswordPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
@@ -91,7 +90,8 @@ public class Simulation extends Composite {
 		autoPasswordText.setToolTipText("Password value that can be used for automatic input.");
 
 		autoPasswordCheckbox = new Button(autoPasswordPanel, SWT.CHECK);
-		autoPasswordCheckbox.setText("Automatic Input");
+		autoPasswordCheckbox.setText("Automatic Input   "); // SWT-CHECK-Button-Clipping-Bug: do not remove trailing spaces!
+		autoPasswordCheckbox.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		autoPasswordCheckbox.setToolTipText("Enable automatic input of the appropriate password (PIN, PUK, or CAN).");
 	}
 
@@ -130,7 +130,7 @@ public class Simulation extends Composite {
 	private void createCredentialPanel(Composite parent) {
 		credentialPanel = new Composite(parent, SWT.BORDER);
 		GridData data = new GridData(SWT.FILL, SWT.TOP, true, false);
-		data.widthHint = 320;
+		data.widthHint = 380;
 		credentialPanel.setLayoutData(data);
 		credentialPanel.setLayout(new GridLayout(1, false));
 		credentialPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "leftPanel");

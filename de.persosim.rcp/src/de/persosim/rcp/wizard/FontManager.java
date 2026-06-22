@@ -18,6 +18,9 @@ import java.nio.file.StandardCopyOption;
 
 public class FontManager {
 
+    /** Typeface (as registered from the bundled TTF) applied to all controls. */
+    private static final String FONT_FAMILY = "Atkinson Hyperlegible";
+
     private static Font customFont;
 
     private FontManager() {}
@@ -56,7 +59,7 @@ public class FontManager {
                 }
             }
 
-            FontData fd = new FontData("Atkinson Hyperlegible", 11, SWT.NORMAL);
+            FontData fd = new FontData(FONT_FAMILY, 11, SWT.NORMAL);
             customFont = new Font(display, fd);
 
             System.out.println("Font loaded successfully");
@@ -71,11 +74,34 @@ public class FontManager {
     }
 
     public static void applyFontRecursively(Control control, Font font) {
-        if (control == null || control.isDisposed() || font == null || font.isDisposed()) {
+        if (control == null || control.isDisposed()) {
             return;
         }
 
-        control.setFont(font);
+        // Keep the size and style that the CSS file assigned to each control, but
+        // switch the typeface to the bundled Atkinson Hyperlegible font. This keeps
+        // the CSS file as the single source of truth for font sizes while every
+        // control still gets the desired font appearance from the TTF.
+        Font currentFont = control.getFont();
+        if (currentFont != null && !currentFont.isDisposed()) {
+            FontData[] fontData = currentFont.getFontData();
+            boolean needsUpdate = false;
+            for (FontData fd : fontData) {
+                if (!FONT_FAMILY.equals(fd.getName())) {
+                    fd.setName(FONT_FAMILY); // keep height (CSS size) and style
+                    needsUpdate = true;
+                }
+            }
+            if (needsUpdate) {
+                Font themedFont = new Font(control.getDisplay(), fontData);
+                control.setFont(themedFont);
+                control.addDisposeListener(e -> {
+                    if (!themedFont.isDisposed()) {
+                        themedFont.dispose();
+                    }
+                });
+            }
+        }
 
         if (control instanceof Composite composite) {
             for (Control child : composite.getChildren()) {

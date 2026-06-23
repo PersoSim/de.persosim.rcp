@@ -30,6 +30,9 @@ public class ProcessWizard {
 	public static final String NO_PROFILE_SELECTED = "<No profile selected>";
 	public static final String PERSO_SIM_EDITOR = "<PersoSimEditor>";
 
+	/** Index of the "Profile Selection" page within {@link #pages}. */
+	private static final int PROFILE_SELECTION_PAGE_INDEX = 0;
+
 	/** Index of the "Simulation" page within {@link #pages}. */
 	private static final int SIMULATION_PAGE_INDEX = 2;
 
@@ -67,8 +70,12 @@ public class ProcessWizard {
 	private EPartService partService;
 	private final UISynchronize sync;
 	private PersoSimLogDialog persoSimLogDialog;
+	private ProfileSelection profileSelection;
 	private TechnologySelection technologySelection;
 	private Simulation simulation;
+
+	/** Whether a (valid) profile is currently selected/loaded. */
+	private boolean profileSelected;
 
 	@Inject
 	public ProcessWizard(Composite parent, EPartService partService, UISynchronize sync) {
@@ -120,7 +127,7 @@ public class ProcessWizard {
 		stackLayout = new StackLayout();
 		pageContainer.setLayout(stackLayout);
 
-		ProfileSelection profileSelection = new ProfileSelection(pageContainer, SWT.NONE, this);
+		profileSelection = new ProfileSelection(pageContainer, SWT.NONE, this);
 		technologySelection = new TechnologySelection(pageContainer, SWT.NONE, this);
 		simulation = new Simulation(pageContainer, SWT.NONE, this);
 		pages = new Composite[] { profileSelection, technologySelection, simulation };
@@ -386,6 +393,14 @@ public class ProcessWizard {
 	}
 
 	public void startSimulation() {
+		// A profile must be selected/loaded before the simulation can start.
+		// Otherwise send the user back to the Profile Selection page.
+		if (!profileSelected) {
+			switchPage(PROFILE_SELECTION_PAGE_INDEX);
+			profileSelection.blinkSelectedFile();
+			return;
+		}
+
 		// When the Standard Reader is selected, a password is mandatory. Block the
 		// start, show a warning, and put the focus on the (now visible) password
 		// field so the user can enter one. The simulation is not started.
@@ -429,6 +444,7 @@ public class ProcessWizard {
 
 	public void setProfileSelection(String name) {
 		boolean noProfile = name == null || name.isBlank();
+		profileSelected = !noProfile;
 		String text = noProfile ? NO_PROFILE_SELECTED : name;
 		flowLabels[0].setText(text);
 		flowLabels[0].setToolTipText(text);

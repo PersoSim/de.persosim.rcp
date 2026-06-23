@@ -130,6 +130,9 @@ public class ProfileSelection extends Composite {
 	private Label lblValidUntilValue;
 	private Composite rightComposite;
 
+	/** Controls the blinking red highlight border around the "Selected File" field. */
+	private boolean blinkBorderVisible;
+
 	public ProfileSelection(Composite parent, int style, ProcessWizard wizard) {
 		super(parent, style);
 		this.wizard = wizard;
@@ -282,6 +285,16 @@ public class ProfileSelection extends Composite {
 		fileTextData.widthHint = INPUT_WIDTH;
 		profileFile.setLayoutData(fileTextData);
 		setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);
+
+		// Draws the (blinking) red highlight border around the "Selected File" field.
+		profileFile.getParent().addPaintListener(e -> {
+			if (blinkBorderVisible && !profileFile.isDisposed()) {
+				var bounds = profileFile.getBounds();
+				e.gc.setForeground(profileFile.getDisplay().getSystemColor(SWT.COLOR_RED));
+				e.gc.setLineWidth(2);
+				e.gc.drawRectangle(bounds.x - 2, bounds.y - 2, bounds.width + 3, bounds.height + 3);
+			}
+		});
 	}
 
 	/**
@@ -294,6 +307,39 @@ public class ProfileSelection extends Composite {
 		profileFile.setToolTipText(text);
 		boolean noProfile = ProcessWizard.NO_PROFILE_SELECTED.equals(text);
 		profileFile.setForeground(noProfile ? profileFile.getDisplay().getSystemColor(SWT.COLOR_RED) : null);
+	}
+
+	/**
+	 * Blinks a red border around the "Selected File" field three times to draw the
+	 * user's attention to the missing profile selection.
+	 */
+	public void blinkSelectedFile() {
+		if (profileFile == null || profileFile.isDisposed()) {
+			return;
+		}
+		var parent = profileFile.getParent();
+		var display = profileFile.getDisplay();
+		int phases = 6; // 3 blinks = 3x on + 3x off
+		int interval = 250;
+		for (int i = 0; i < phases; i++) {
+			boolean visible = (i % 2 == 0);
+			display.timerExec(i * interval, () -> {
+				if (parent.isDisposed() || profileFile.isDisposed()) {
+					return;
+				}
+				blinkBorderVisible = visible;
+				parent.redraw();
+				parent.update();
+			});
+		}
+		// Make sure the border ends up hidden.
+		display.timerExec(phases * interval, () -> {
+			if (!parent.isDisposed()) {
+				blinkBorderVisible = false;
+				parent.redraw();
+				parent.update();
+			}
+		});
 	}
 
 	/**

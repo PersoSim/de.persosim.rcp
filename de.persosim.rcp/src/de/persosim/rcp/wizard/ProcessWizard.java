@@ -27,6 +27,9 @@ public class ProcessWizard {
 	private static final String START_SIMULATION = "Start Simulation";
 	private static final String STOP_SIMULATION = "Stop Simulation";
 
+	public static final String NO_PROFILE_SELECTED = "<No profile selected>";
+	public static final String PERSO_SIM_EDITOR = "<PersoSimEditor>";
+
 	/** Index of the "Simulation" page within {@link #pages}. */
 	private static final int SIMULATION_PAGE_INDEX = 2;
 
@@ -425,8 +428,12 @@ public class ProcessWizard {
 	}
 
 	public void setProfileSelection(String name) {
-		flowLabels[0].setText(name);
-		flowLabels[0].setToolTipText(name);
+		boolean noProfile = name == null || name.isBlank();
+		String text = noProfile ? NO_PROFILE_SELECTED : name;
+		flowLabels[0].setText(text);
+		flowLabels[0].setToolTipText(text);
+		// Highlight the missing selection in red, otherwise reset to the default colour.
+		flowLabels[0].setForeground(noProfile ? flowLabels[0].getDisplay().getSystemColor(SWT.COLOR_RED) : null);
 		flowLabels[0].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
 	}

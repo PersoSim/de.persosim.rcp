@@ -95,16 +95,15 @@ public class ProfileSelection extends Composite {
 
 	public static final String DE_PERSOSIM_SIMULATOR_BUNDLE = "de.persosim.simulator";
 	public static final String PERSO_PATH = "personalization/profiles/";
-	private static final String NOT_SET = "<not set>";
-	private static final String PERSO_SIM_EDITOR = "<PersoSimEditor>";
 
 	private static final int INPUT_WIDTH = 240;
 
-	private static final int VALUE_HEIGHT = 22;
-	private static final int VALUE_HEIGHT_MULTI = 60;
-
 	private Combo profileCombo;
 	private Text profileFile;
+
+	private Button predefinedPersoTemplate;
+	private Button persoFromFile;
+	private Button persoEditor;
 
 	private final ProcessWizard wizard;
 
@@ -149,6 +148,8 @@ public class ProfileSelection extends Composite {
 		String selected = profileCombo.getText().trim();
 		if (!selected.isEmpty()) {
 			onProfileSelected(selected);
+		} else {
+			wizard.setProfileSelection(null); // no profile available/selected
 		}
 	}
 
@@ -196,11 +197,22 @@ public class ProfileSelection extends Composite {
 		leftLayout.marginWidth = 15;
 		leftLayout.marginHeight = 15;
 		leftComposite.setLayout(leftLayout);
-		
-		Button predefinedPersoTemplate = new Button(leftComposite, SWT.RADIO);
+
+		predefinedPersoTemplate = new Button(leftComposite, SWT.RADIO);
 		predefinedPersoTemplate.setText("Predefined Perso Template");
 		predefinedPersoTemplate.setToolTipText("Use a predefined personalization template");
 		predefinedPersoTemplate.setSelection(true);
+		predefinedPersoTemplate.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+			if (predefinedPersoTemplate.getSelection()) {
+				String selected = profileCombo.getText().trim();
+				if (!selected.isEmpty()) {
+					onProfileSelected(selected);
+				} else {
+					// Predefined template chosen but nothing selected in the dropdown.
+					wizard.setProfileSelection(null);
+				}
+			}
+		}));
 
 		Label lblSelectTheProfile = new Label(leftComposite, SWT.NONE);
 		lblSelectTheProfile.setText("Select the profile:");
@@ -227,7 +239,7 @@ public class ProfileSelection extends Composite {
 			}
 		}));
 
-		Button persoFromFile = new Button(leftComposite, SWT.RADIO);
+		persoFromFile = new Button(leftComposite, SWT.RADIO);
 		persoFromFile.setText("Perso from file ");
 		persoFromFile.setToolTipText("Load a personalization profile from disk (open file dialog)");
 		persoFromFile.addSelectionListener(new SelectionAdapter() {
@@ -239,7 +251,7 @@ public class ProfileSelection extends Composite {
 			}
 		});
 
-		Button persoEditor = new Button(leftComposite, SWT.RADIO);
+		persoEditor = new Button(leftComposite, SWT.RADIO);
 		persoEditor.setText("PersoSim Editor");
 		persoEditor.setToolTipText("Edit a personalization interactively in the PersoSim Editor");
 		persoEditor.addSelectionListener(new SelectionAdapter() {
@@ -260,8 +272,19 @@ public class ProfileSelection extends Composite {
 		GridData fileTextData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		fileTextData.widthHint = INPUT_WIDTH;
 		profileFile.setLayoutData(fileTextData);
-		profileFile.setText(NOT_SET);
-		profileFile.setToolTipText("No profile selected");
+		setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);
+	}
+
+	/**
+	 * Sets the "Selected File" field text and tooltip, rendering it in red whenever
+	 * it shows {@link ProcessWizard#NO_PROFILE_SELECTED}, and in the default colour
+	 * otherwise.
+	 */
+	private void setProfileFileText(String text) {
+		profileFile.setText(text);
+		profileFile.setToolTipText(text);
+		boolean noProfile = ProcessWizard.NO_PROFILE_SELECTED.equals(text);
+		profileFile.setForeground(noProfile ? profileFile.getDisplay().getSystemColor(SWT.COLOR_RED) : null);
 	}
 
 	private void updateRightArea(DefaultPersonalization perso) {
@@ -396,9 +419,8 @@ public class ProfileSelection extends Composite {
 
 		GridData valueData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
 		valueData.widthHint = 140;
-		valueData.minimumWidth = 140; 
-	
-		//valueData.heightHint = valueText.contains("\n") ? VALUE_HEIGHT_MULTI : VALUE_HEIGHT;
+		valueData.minimumWidth = 140;
+
 		value.setLayoutData(valueData);
 
 		value.setToolTipText(valueText); // tooltip for value (full text / multiline)
@@ -406,12 +428,18 @@ public class ProfileSelection extends Composite {
 	}
 
 	private void onProfileSelected(String profileName) {
+		// Selecting a profile from the dropdown implies the "Predefined Perso
+		// Template" source. Switch the radio group accordingly (SWT does not
+		// deselect sibling radios on programmatic setSelection, so do it manually).
+		predefinedPersoTemplate.setSelection(true);
+		persoFromFile.setSelection(false);
+		persoEditor.setSelection(false);
+
 		wizard.setProfileSelection(profileName);
 		if (profileFile != null) {
 			String absolutePath = profileMetadataList.stream().filter(n -> profileName.equals(n.getFileName()))
 					.map(ProfileMetadata::getAbsolutePath).findFirst().orElse("");
-			profileFile.setText(absolutePath);
-			profileFile.setToolTipText(absolutePath); // full path in tooltip
+			setProfileFileText(absolutePath); // full path in tooltip
 		}
 
 		ProfileMetadata metadata = profileMetadataList.stream().filter(n -> profileName.equals(n.getFileName()))
@@ -476,16 +504,20 @@ public class ProfileSelection extends Composite {
 			profileCombo.clearSelection();
 			profileCombo.deselectAll();
 			wizard.setProfileSelection(new ProfileMetadata(filePath.trim().replace("\\", "/"), false).getFileName());
-			profileFile.setText(filePath);
-			profileFile.setToolTipText(filePath); // tooltip = full path
+			setProfileFileText(filePath); // tooltip = full path
+		} else {
+			// File dialog cancelled with no file chosen: no profile is selected.
+			profileCombo.clearSelection();
+			profileCombo.deselectAll();
+			wizard.setProfileSelection(null);
+			setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);
 		}
 	}
 
 	private void onProfileEditorSelected() {
-		wizard.setProfileSelection(PERSO_SIM_EDITOR);
+		wizard.setProfileSelection(ProcessWizard.PERSO_SIM_EDITOR);
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
-		profileFile.setText(PERSO_SIM_EDITOR);
-		profileFile.setToolTipText(PERSO_SIM_EDITOR);
+		setProfileFileText(ProcessWizard.PERSO_SIM_EDITOR);
 	}
 }

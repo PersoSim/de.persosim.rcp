@@ -219,6 +219,18 @@ public class ProcessWizard {
 
 		addPaintListener();
 
+		flowCanvas.addListener(SWT.MouseDown, e -> {
+			int dotIndex = dotIndexAt(e.x, e.y);
+			if (dotIndex >= 0) {
+				navigateToPage(dotIndex, parentShell);
+			}
+		});
+		flowCanvas.addListener(SWT.MouseMove, e -> {
+			int dotIndex = dotIndexAt(e.x, e.y);
+			flowCanvas.setCursor(
+					flowCanvas.getDisplay().getSystemCursor(dotIndex >= 0 ? SWT.CURSOR_HAND : SWT.CURSOR_ARROW));
+		});
+
 		btnBack.addListener(SWT.Selection, e -> backWithSimulationGuard(parentShell));
 		btnNext.addListener(SWT.Selection, e -> next());
 
@@ -316,25 +328,54 @@ public class ProcessWizard {
 	}
 
 	/**
-	 * Handles the "Previous" button. When leaving the Simulation page while a
-	 * simulation is running, the user is asked to confirm. Confirming (OK) stops
-	 * the simulation and navigates back. Cancelling keeps the user on the page
-	 * with the simulation untouched.
+	 * Handles the "Previous" button via the shared, simulation-aware navigation.
 	 */
 	private void backWithSimulationGuard(Shell shell) {
-	    if (isSimulationRunning() && currentIndex == SIMULATION_PAGE_INDEX) {
-	        MessageDialog dialog = new MessageDialog(shell, STOP_SIMULATION, null,
-	            "Leaving this page will stop the running simulation.\n\nDo you want to continue?",
-	            MessageDialog.WARNING, new String[] { "OK", "Cancel" }, 0);
+		navigateToPage(currentIndex - 1, shell);
+	}
 
-	        if (dialog.open() == 0) {
-	            stopSimulation();
-	            back();
-	        }
-	        return;
-	    }
+	/**
+	 * Navigates to the page with the given index (used by "Previous" and by
+	 * clicking a flow-diagram dot). When this means leaving the Simulation page
+	 * while a simulation is running, the user is first asked to confirm: OK stops
+	 * the simulation and navigates, Cancel keeps the current page with the running
+	 * simulation untouched.
+	 */
+	private void navigateToPage(int targetIndex, Shell shell) {
+		if (targetIndex < 0 || targetIndex >= pages.length || targetIndex == currentIndex) {
+			return;
+		}
 
-	    back();
+		if (isSimulationRunning() && currentIndex == SIMULATION_PAGE_INDEX && targetIndex != SIMULATION_PAGE_INDEX) {
+			MessageDialog dialog = new MessageDialog(shell, STOP_SIMULATION, null,
+					"Leaving this page will stop the running simulation.\n\nDo you want to continue?",
+					MessageDialog.WARNING, new String[] { "OK", "Cancel" }, 0);
+
+			if (dialog.open() != 0) {
+				return;
+			}
+			stopSimulation();
+		}
+
+		switchPage(targetIndex);
+	}
+
+	/**
+	 * @return the index (0-2) of the flow-diagram dot at the given canvas
+	 *         coordinates, or {@code -1} if no dot was hit.
+	 */
+	private int dotIndexAt(int x, int y) {
+		int width = flowCanvas.getClientArea().width;
+		int[] xs = { width / 8, width / 2, width * 7 / 8 };
+		int hitRadius = RADIUS_ACTIVE + 6;
+		for (int i = 0; i < xs.length; i++) {
+			int dx = x - xs[i];
+			int dy = y - LINE_Y;
+			if (dx * dx + dy * dy <= hitRadius * hitRadius) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	public boolean isSimulationRunning() {
@@ -348,8 +389,7 @@ public class ProcessWizard {
 		if (simulation.isStandardReaderPasswordMissing()) {
 			switchPage(SIMULATION_PAGE_INDEX);
 			MessageDialog.openWarning(parent.getShell(), "Password Required",
-					"The simulation using a Standard Reader can only be started with a valid password.\n\n"
-							+ "Please enter a password first!");
+					"The simulation using a Standard Reader can only be started with a valid password.\n\nPlease enter a password first!");
 			simulation.focusAutoPassword();
 			return;
 		}

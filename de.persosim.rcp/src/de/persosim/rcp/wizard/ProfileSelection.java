@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 
 import org.eclipse.core.runtime.FileLocator;
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
@@ -83,9 +84,15 @@ class ProfileMetadata {
 		return loadPerso(false);
 	}
 
-	public DefaultPersonalization loadPerso(boolean haveToReload) {
+	private DefaultPersonalization loadPerso(boolean haveToReload) {
 		if (haveToReload || perso == null) {
-			perso = (DefaultPersonalization) CommandParser.getPerso(absolutePath, withOverlayProfile);
+			try {
+				perso = (DefaultPersonalization) CommandParser.getPerso(absolutePath, withOverlayProfile);
+			} catch (Exception ex) {
+				logException(ex.getMessage(), ex, LogLevel.ERROR,
+						new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+				perso = null;
+			}
 		}
 		return perso;
 	}
@@ -150,6 +157,7 @@ public class ProfileSelection extends Composite {
 			onProfileSelected(selected);
 		} else {
 			wizard.setProfileSelection(null); // no profile available/selected
+			clearRightArea();
 		}
 	}
 
@@ -210,6 +218,7 @@ public class ProfileSelection extends Composite {
 				} else {
 					// Predefined template chosen but nothing selected in the dropdown.
 					wizard.setProfileSelection(null);
+					clearRightArea();
 				}
 			}
 		}));
@@ -287,8 +296,28 @@ public class ProfileSelection extends Composite {
 		profileFile.setForeground(noProfile ? profileFile.getDisplay().getSystemColor(SWT.COLOR_RED) : null);
 	}
 
+	/**
+	 * Clears all "Retrieved Data" value fields. Used whenever no profile/file is
+	 * selected so the displayed data never gets out of sync with the selection.
+	 */
+	private void clearRightArea() {
+		Label[] valueLabels = { lblFamilyNameValue, lblBirthNameValue, lblGivenNamesValue, lblAcademicTitleValue,
+				lblBirthDateValue, lblPlaceOfBirthValue, lblAddressValue, lblDocumentTypeValue, lblNationalityValue,
+				lblNomDePlumeValue, lblIssuingStateValue, lblValidUntilValue };
+		for (Label valueLabel : valueLabels) {
+			if (valueLabel != null && !valueLabel.isDisposed()) {
+				valueLabel.setText("");
+				valueLabel.setToolTipText(null);
+			}
+		}
+		if (rightComposite != null && !rightComposite.isDisposed()) {
+			rightComposite.layout(true, true);
+		}
+	}
+
 	private void updateRightArea(DefaultPersonalization perso) {
 		if (perso == null) {
+			clearRightArea();
 			return;
 		}
 
@@ -355,10 +384,10 @@ public class ProfileSelection extends Composite {
 	private void createRightArea(Composite parent) {
 		rightComposite = new Composite(parent, SWT.BORDER);
 		GridData rightData = new GridData(SWT.FILL, SWT.FILL, false, false);
-	    rightData.widthHint = 560;
-	    rightData.heightHint = 350;
-	    rightData.minimumHeight = 350;
-	    rightComposite.setLayoutData(rightData);
+		rightData.widthHint = 560;
+		rightData.heightHint = 350;
+		rightData.minimumHeight = 350;
+		rightComposite.setLayoutData(rightData);
 		rightComposite.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
 		GridLayout rightLayout = new GridLayout(3, true);
@@ -449,8 +478,20 @@ public class ProfileSelection extends Composite {
 		}
 
 		DefaultPersonalization perso = metadata.getPerso();
-
+		if (perso == null) {
+			MessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '" + metadata.getAbsolutePath()
+					+ "' could not be loaded.\n\nPlease load a valid profile!");
+			handleNoProfileSelected();
+		}
 		updateRightArea(perso);
+	}
+
+	private void handleNoProfileSelected() {
+		profileCombo.clearSelection();
+		profileCombo.deselectAll();
+		wizard.setProfileSelection(null);
+		setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);
+		clearRightArea();
 	}
 
 	public String getDatagroupContent(Personalization perso, String fidAsString, CardObjectIdentifier dfParent) {
@@ -503,14 +544,20 @@ public class ProfileSelection extends Composite {
 		if (filePath != null && !filePath.trim().isEmpty()) {
 			profileCombo.clearSelection();
 			profileCombo.deselectAll();
-			wizard.setProfileSelection(new ProfileMetadata(filePath.trim().replace("\\", "/"), false).getFileName());
+			ProfileMetadata metadata = new ProfileMetadata(filePath.trim().replace("\\", "/"), false);
+			wizard.setProfileSelection(metadata.getFileName());
 			setProfileFileText(filePath); // tooltip = full path
+			// Keep the Retrieved Data in sync with the chosen file.
+			DefaultPersonalization perso = metadata.getPerso();
+			if (perso == null) {
+				MessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '"
+						+ metadata.getAbsolutePath() + "' could not be loaded.\n\nPlease load a valid profile!");
+				handleNoProfileSelected();
+			}
+			updateRightArea(perso);
 		} else {
 			// File dialog cancelled with no file chosen: no profile is selected.
-			profileCombo.clearSelection();
-			profileCombo.deselectAll();
-			wizard.setProfileSelection(null);
-			setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);
+			handleNoProfileSelected();
 		}
 	}
 
@@ -519,5 +566,6 @@ public class ProfileSelection extends Composite {
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
 		setProfileFileText(ProcessWizard.PERSO_SIM_EDITOR);
+		clearRightArea(); // no file loaded in editor mode
 	}
 }

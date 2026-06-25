@@ -81,7 +81,7 @@ class ProfileMetadata {
 	}
 
 	public DefaultPersonalization getPerso() {
-		return loadPerso(false);
+		return loadPerso(true);
 	}
 
 	private DefaultPersonalization loadPerso(boolean haveToReload) {

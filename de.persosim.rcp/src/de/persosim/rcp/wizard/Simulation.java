@@ -10,13 +10,19 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
 import de.persosim.rcp.utils.PreferencesHelper;
+import de.persosim.simulator.perso.Personalization;
+import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.preferences.PreferenceConstants;
+import de.persosim.simulator.protocols.Tr03110;
 
 public class Simulation extends Composite {
 
 	private static final String DEFAULT_PASSWORD_PROMPT = "Enter Password:";
 
 	private final ProcessWizard wizard;
+
+	/** Personalization of the currently selected profile, which drives the credential panel. */
+	private Personalization perso;
 
 	private Composite leftContainer;
 	private Composite credentialPanel;
@@ -217,12 +223,43 @@ public class Simulation extends Composite {
 		layout.marginHeight = 15;
 		credentialPanel.setLayout(layout);
 
-		createCredentialRow(credentialPanel, "PIN:", "123456", "3");
-		createCredentialRow(credentialPanel, "CAN:", "654321", "1");
-		createCredentialRow(credentialPanel, "PUK:", "12345678", "10");
+		refreshCredentialRows();
 	}
 
-	private void createCredentialRow(Composite parent, String name, String value, String retries) {
+	/**
+	 * Pulls the currently selected personalization from the Profile Selection page
+	 * and rebuilds the credential panel so the displayed PIN/CAN/PUK values and
+	 * retry counters always reflect the selected profile.
+	 */
+	public void refreshCredentials() {
+		perso = wizard.getSelectedPerso();
+		refreshCredentialRows();
+	}
+
+	/**
+	 * (Re)builds the PIN/CAN/PUK rows from {@link #perso}. When no profile is
+	 * selected ({@code perso == null}) the rows show "&lt;not set&gt;".
+	 */
+	private void refreshCredentialRows() {
+		if (credentialPanel == null || credentialPanel.isDisposed()) {
+			return;
+		}
+		for (var child : credentialPanel.getChildren()) {
+			child.dispose();
+		}
+		if (perso == null) {
+			createCredentialRow(credentialPanel, "PIN:", null, null);
+			createCredentialRow(credentialPanel, "CAN:", null, null);
+			createCredentialRow(credentialPanel, "PUK:", null, null);
+		} else {
+			createCredentialRow(credentialPanel, "PIN:", PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_PIN), PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_PIN));
+			createCredentialRow(credentialPanel, "CAN:", PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_CAN), PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_CAN));
+			createCredentialRow(credentialPanel, "PUK:", PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_PUK), PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_PUK));
+		}
+		credentialPanel.layout(true, true);
+	}
+
+	private void createCredentialRow(Composite parent, String name, String value, Integer retryCount) {
 		Composite row = new Composite(parent, SWT.NONE);
 		row.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
@@ -246,6 +283,8 @@ public class Simulation extends Composite {
 		valueLabel.setToolTipText(name + " value.");
 
 		Text valueText = new Text(valueBox, SWT.BORDER | SWT.READ_ONLY);
+		if (value == null)
+			value = "<not set>";
 		valueText.setText(value);
 		valueText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		valueText.setToolTipText(name + " value: " + value);
@@ -264,6 +303,11 @@ public class Simulation extends Composite {
 		Label retryLabel = new Label(retryBox, SWT.NONE);
 
 		Text retryText = new Text(retryBox, SWT.BORDER | SWT.READ_ONLY);
+		String retries;
+		if (retryCount == null)
+			retries = "<not set>";
+		else
+			retries = Integer.toString(retryCount);
 		retryText.setText(retries);
 		GridData retryTextData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		retryTextData.widthHint = 60;
@@ -271,18 +315,18 @@ public class Simulation extends Composite {
 		retryText.setToolTipText("Remaining retries: " + retries);
 
 		if ("PIN:".equals(name)) {
-			retryLabel.setText("Retries:");
+			retryLabel.setText("Retries left:");
 			retryLabel.setToolTipText("Number of remaining attempts to reset the PIN retry counter.");
 			pinText = valueText;
 			pinRetriesText = retryText;
 		} else if ("CAN:".equals(name)) {
-			retryLabel.setText("Retries:");
-			retryLabel.setToolTipText("Number of remaining attempts to reset the CAN retry counter.");
+			retryLabel.setText("Reset Count:");
+			retryLabel.setToolTipText("Number of remaining attempts.");
 			canText = valueText;
 			canRetriesText = retryText;
 		} else if ("PUK:".equals(name)) {
-			retryLabel.setText("Retry Count:");
-			retryLabel.setToolTipText("Number of remaining attempts to decrease the PUK reset counter.");
+			retryLabel.setText("Reset Count:");
+			retryLabel.setToolTipText("Number of remaining attempts to reset the PIN retry counter.");
 			pukText = valueText;
 			pukRetriesText = retryText;
 		}

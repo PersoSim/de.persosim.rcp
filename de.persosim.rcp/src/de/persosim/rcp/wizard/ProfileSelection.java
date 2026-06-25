@@ -116,6 +116,9 @@ public class ProfileSelection extends Composite {
 
 	private List<ProfileMetadata> profileMetadataList = new ArrayList<>();
 
+	/** The personalization of the currently selected profile, or {@code null} if none is selected. */
+	private DefaultPersonalization selectedPerso;
+
 	private Label lblFamilyNameValue;
 	private Label lblBirthNameValue;
 	private Label lblGivenNamesValue;
@@ -346,7 +349,16 @@ public class ProfileSelection extends Composite {
 	 * Clears all "Retrieved Data" value fields. Used whenever no profile/file is
 	 * selected so the displayed data never gets out of sync with the selection.
 	 */
+	/**
+	 * @return the personalization of the currently selected profile, or
+	 *         {@code null} if no (valid) profile is selected.
+	 */
+	public DefaultPersonalization getSelectedPerso() {
+		return selectedPerso;
+	}
+
 	private void clearRightArea() {
+		selectedPerso = null;
 		Label[] valueLabels = { lblFamilyNameValue, lblBirthNameValue, lblGivenNamesValue, lblAcademicTitleValue,
 				lblBirthDateValue, lblPlaceOfBirthValue, lblAddressValue, lblDocumentTypeValue, lblNationalityValue,
 				lblNomDePlumeValue, lblIssuingStateValue, lblValidUntilValue };
@@ -366,6 +378,7 @@ public class ProfileSelection extends Composite {
 			clearRightArea();
 			return;
 		}
+		selectedPerso = perso;
 
 		DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
 				HexString.toByteArray(DefaultPersonalization.AID_EID));

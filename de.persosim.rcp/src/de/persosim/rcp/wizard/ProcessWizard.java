@@ -19,6 +19,7 @@ import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.rcp.utils.PreferencesHelper;
+import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.preferences.PreferenceConstants;
 import de.persosim.simulator.preferences.PreferenceConstants.ReaderType;
 import jakarta.inject.Inject;
@@ -313,6 +314,11 @@ public class ProcessWizard {
 			return;
 		}
 
+		// Keep the Simulation page's credential data in sync with the selected profile.
+		if (index == SIMULATION_PAGE_INDEX) {
+			simulation.refreshCredentials();
+		}
+
 		currentIndex = index;
 		stackLayout.topControl = pages[index];
 		selectionLabel.setText(selectionTitles[index]);
@@ -515,6 +521,14 @@ public class ProcessWizard {
 	 */
 	public void submitStandardReaderPassword(String password) {
 		getReaderPart().submitPassword(password);
+	}
+
+	/**
+	 * @return the personalization of the profile currently selected on the Profile
+	 *         Selection page, or {@code null} if none is selected.
+	 */
+	public Personalization getSelectedPerso() {
+		return profileSelection.getSelectedPerso();
 	}
 
 	public ReaderPart getReaderPart() {

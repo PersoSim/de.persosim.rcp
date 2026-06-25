@@ -1,6 +1,7 @@
 package de.persosim.rcp.wizard;
 
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
@@ -12,6 +13,8 @@ import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.preferences.PreferenceConstants;
 
 public class Simulation extends Composite {
+
+	private static final String DEFAULT_PASSWORD_PROMPT = "Enter Password:";
 
 	private final ProcessWizard wizard;
 
@@ -30,7 +33,9 @@ public class Simulation extends Composite {
 	private Text profileSelectedText;
 	private Text technologySelectedText;
 
+	private Label autoPasswordLabel;
 	private Text autoPasswordText;
+	private Button autoPasswordOkButton;
 	private Button autoPasswordCheckbox;
 
 	public Simulation(Composite parent, int style, ProcessWizard wizard) {
@@ -81,13 +86,33 @@ public class Simulation extends Composite {
 		layout.verticalSpacing = 10;
 		autoPasswordPanel.setLayout(layout);
 
-		Label autoPasswordLabel = new Label(autoPasswordPanel, SWT.NONE);
-		autoPasswordLabel.setText("Enter Password:");
+		autoPasswordLabel = new Label(autoPasswordPanel, SWT.NONE);
+		autoPasswordLabel.setText(DEFAULT_PASSWORD_PROMPT);
 		autoPasswordLabel.setToolTipText("Enter the appropriate password (PIN, PUK, or CAN) for automatic input.");
 
-		autoPasswordText = new Text(autoPasswordPanel, SWT.BORDER);
+		// Row holding the password input field and an OK button to confirm and
+		// submit the entered value to the running process.
+		Composite inputRow = new Composite(autoPasswordPanel, SWT.NONE);
+		inputRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		GridLayout inputLayout = new GridLayout(2, false);
+		inputLayout.marginWidth = 0;
+		inputLayout.marginHeight = 0;
+		inputLayout.horizontalSpacing = 10;
+		inputRow.setLayout(inputLayout);
+
+		autoPasswordText = new Text(inputRow, SWT.BORDER);
 		autoPasswordText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		autoPasswordText.setToolTipText("Password value that can be used for automatic input.");
+		// Allow confirming with the Enter key as well as the OK button.
+		autoPasswordText.addSelectionListener(SelectionListener.widgetDefaultSelectedAdapter(e -> submitAutoPassword()));
+
+		autoPasswordOkButton = new Button(inputRow, SWT.PUSH);
+		autoPasswordOkButton.setText("OK");
+		GridData okData = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
+		okData.widthHint = 60;
+		autoPasswordOkButton.setLayoutData(okData);
+		autoPasswordOkButton.setToolTipText("Confirm the entered password and submit it to the running simulation.");
+		autoPasswordOkButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> submitAutoPassword()));
 
 		autoPasswordCheckbox = new Button(autoPasswordPanel, SWT.CHECK);
 		autoPasswordCheckbox.setText("Automatic Input   "); // SWT-CHECK-Button-Clipping-Bug: do not remove trailing spaces!
@@ -101,6 +126,7 @@ public class Simulation extends Composite {
 			// Activate Panel
 			autoPasswordPanel.setEnabled(true);
 			autoPasswordText.setEnabled(true);
+			autoPasswordOkButton.setEnabled(true);
 			autoPasswordCheckbox.setEnabled(true);
 			autoPasswordCheckbox.setGrayed(false);
 
@@ -113,6 +139,7 @@ public class Simulation extends Composite {
 			// Deactivate Panel and all Components
 			autoPasswordPanel.setEnabled(false);
 			autoPasswordText.setEnabled(false);
+			autoPasswordOkButton.setEnabled(false);
 			autoPasswordCheckbox.setEnabled(false);
 			autoPasswordCheckbox.setGrayed(true);
 			autoPasswordCheckbox.setSelection(false);
@@ -143,6 +170,37 @@ public class Simulation extends Composite {
 		if (autoPasswordText != null && !autoPasswordText.isDisposed()) {
 			autoPasswordText.setFocus();
 		}
+	}
+
+	/**
+	 * Confirms the password currently entered in the input field and forwards it to
+	 * the running process so the blocked PIN/CAN/PUK request can complete. A blank
+	 * value is ignored.
+	 */
+	private void submitAutoPassword() {
+		if (autoPasswordText == null || autoPasswordText.isDisposed()) {
+			return;
+		}
+		String value = autoPasswordText.getText().trim();
+		if (value.isEmpty()) {
+			return;
+		}
+		wizard.submitStandardReaderPassword(value);
+	}
+
+	/**
+	 * Updates the password prompt label to the concrete type requested by the
+	 * reader (e.g. "Enter PIN" / "Enter CAN" / "Enter PUK"). Falls back to the
+	 * generic prompt when none is given.
+	 *
+	 * @param prompt the reader's prompt text, or {@code null}/blank for the default
+	 */
+	public void setPasswordPrompt(String prompt) {
+		if (autoPasswordLabel == null || autoPasswordLabel.isDisposed()) {
+			return;
+		}
+		autoPasswordLabel.setText(prompt == null || prompt.isBlank() ? DEFAULT_PASSWORD_PROMPT : prompt);
+		autoPasswordLabel.getParent().layout(true, true);
 	}
 
 	private void createCredentialPanel(Composite parent) {

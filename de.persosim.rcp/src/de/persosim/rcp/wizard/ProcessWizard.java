@@ -18,6 +18,7 @@ import org.eclipse.swt.widgets.Shell;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
+import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.preferences.PreferenceConstants;
 import de.persosim.simulator.preferences.PreferenceConstants.ReaderType;
 import jakarta.inject.Inject;
@@ -417,12 +418,42 @@ public class ProcessWizard {
 		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
 		if (PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)) {
 			ReaderPart readerPart = getReaderPart();
+			if (ReaderType.STANDARD.equals(PreferencesHelper.getReaderType())) {
+				// Remote IFD + Standard Reader: focus the Simulation password field whenever
+				// the reader requests a password (PIN/CAN/PUK).
+				readerPart.setPasswordRequestListener(this::focusPasswordFieldForRemoteIfd);
+			} else {
+				// Any other reader keeps the previous behaviour. The PIN/CAN/PUK entered
+				// on the Simulation page is not used.
+				readerPart.setPasswordRequestListener(null);
+			}
 			readerPart.restartReader();
 		}
 		setSimulation("Simulation started"); // TODO: check for success
 
 		// Always jump to the Simulation page when the simulation is started.
 		switchPage(SIMULATION_PAGE_INDEX);
+	}
+
+	/**
+	 * Invoked (possibly off the UI thread) when the reader requests a password. For
+	 * Remote IFD with a Standard Reader the Simulation page's prompt is updated to
+	 * the requested type (e.g. "Enter PIN") and the focus is moved to the password
+	 * field so the user can enter the PIN/CAN/PUK there.
+	 *
+	 * @param prompt the reader's prompt text, e.g. "Enter PIN" / "Enter CAN" / "Enter PUK"
+	 */
+	private void focusPasswordFieldForRemoteIfd(String prompt) {
+		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
+		if (!PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType) || parent.isDisposed()) {
+			return;
+		}
+		parent.getDisplay().asyncExec(() -> {
+			if (!parent.isDisposed()) {
+				simulation.setPasswordPrompt(prompt);
+				simulation.focusAutoPassword();
+			}
+		});
 	}
 
 	public void stopSimulation() {
@@ -473,6 +504,17 @@ public class ProcessWizard {
 		btnStartSimulation.setText(text);
 		btnStartSimulation.setToolTipText(text);
 		wizardBar.layout(true, true);
+	}
+
+	/**
+	 * Submits the password entered/confirmed on the Simulation page to the running
+	 * reader process. For a Standard Reader the value is delivered to the blocked
+	 * PIN/CAN/PUK request so the simulation can continue.
+	 *
+	 * @param password the password value entered by the user
+	 */
+	public void submitStandardReaderPassword(String password) {
+		getReaderPart().submitPassword(password);
 	}
 
 	public ReaderPart getReaderPart() {

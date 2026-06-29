@@ -40,15 +40,6 @@ public class IndeterminateProgressBar extends Canvas {
 		this.barColor = barColor;
 		this.trackColor = new Color(getDisplay(), 210, 214, 220);
 
-		addPaintListener(e -> paint(e.gc));
-		addDisposeListener(e -> {
-			running = false;
-			getDisplay().timerExec(-1, ticker);
-			if (!trackColor.isDisposed()) {
-				trackColor.dispose();
-			}
-		});
-
 		ticker = new Runnable() {
 			@Override
 			public void run() {
@@ -64,6 +55,15 @@ public class IndeterminateProgressBar extends Canvas {
 				getDisplay().timerExec(INTERVAL_MS, this);
 			}
 		};
+
+		addPaintListener(e -> paint(e.gc));
+		addDisposeListener(e -> {
+			running = false;
+			getDisplay().timerExec(-1, ticker);
+			if (!trackColor.isDisposed()) {
+				trackColor.dispose();
+			}
+		});
 	}
 
 	/** Makes the bar visible and starts the animation. */

@@ -63,6 +63,9 @@ public class ProcessWizard {
 	private final Button btnStartSimulation;
 	private final Button btnNext;
 
+	/** Indeterminate progress shown above the Start/Stop button while (de)starting. */
+	private IndeterminateProgressBar startStopProgress;
+
 	private final Color activeBlue;
 
 	private Canvas flowCanvas;
@@ -179,7 +182,24 @@ public class ProcessWizard {
 		btnLogging.setText("Logging");
 		btnLogging.setToolTipText("Open the logging dialog.");
 
-		btnStartSimulation = new Button(rightGroup, SWT.PUSH);
+		// Start/Stop button with an indeterminate progress bar stacked on top of it,
+		// shown only while the simulation is actually starting/stopping.
+		Composite startStopContainer = new Composite(rightGroup, SWT.NONE);
+		GridLayout startStopLayout = new GridLayout(1, false);
+		startStopLayout.marginWidth = 0;
+		startStopLayout.marginHeight = 0;
+		startStopLayout.verticalSpacing = 2;
+		startStopContainer.setLayout(startStopLayout);
+
+		startStopProgress = new IndeterminateProgressBar(startStopContainer, activeBlue);
+		GridData progressData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+		progressData.heightHint = 8;
+		progressData.exclude = true; // not laid out / hidden until busy
+		startStopProgress.setLayoutData(progressData);
+		startStopProgress.setVisible(false);
+
+		btnStartSimulation = new Button(startStopContainer, SWT.PUSH);
+		btnStartSimulation.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		btnStartSimulation.setText(START_SIMULATION);
 		btnStartSimulation.setToolTipText(START_SIMULATION);
 
@@ -262,9 +282,9 @@ public class ProcessWizard {
 		setSimulation("Simulation stopped");
 		btnStartSimulation.addListener(SWT.Selection, e -> {
 			if (isSimulationRunning()) {
-				stopSimulation();
+				runWithProgress("Stopping…", this::stopSimulation);
 			} else {
-				startSimulation();
+				runWithProgress("Starting…", this::startSimulation);
 			}
 		});
 
@@ -415,6 +435,8 @@ public class ProcessWizard {
 		if (!profileSelected) {
 			switchPage(PROFILE_SELECTION_PAGE_INDEX);
 			profileSelection.blinkSelectedFile();
+			// Since nothing was started, keep the button in the stopped state.
+			setStartSimulationText(START_SIMULATION);
 			return;
 		}
 
@@ -558,6 +580,56 @@ public class ProcessWizard {
 		btnStartSimulation.setText(text);
 		btnStartSimulation.setToolTipText(text);
 		wizardBar.layout(true, true);
+	}
+
+	/**
+	 * Shows a progress indicator on top of the Start/Stop button and runs the given
+	 * (UI-thread-blocking) start/stop work afterwards, so the indicator and the
+	 * "Starting…/Stopping…" label paint before the work freezes the UI thread.
+	 *
+	 * @param busyText label shown on the button while the work runs
+	 * @param work     the start/stop action to perform
+	 */
+	private void runWithProgress(String busyText, Runnable work) {
+		setBusy(true, busyText);
+		parent.getDisplay().asyncExec(() -> {
+			try {
+				work.run();
+			} finally {
+				setBusy(false, null);
+			}
+		});
+	}
+
+	/**
+	 * Toggles the start/stop busy state: shows/hides the progress bar above the
+	 * Start/Stop button and disables the button while busy. A non-{@code null}
+	 * {@code busyText} is shown on the button. Otherwise its text is left untouched
+	 * (so the start/stop result text set meanwhile is preserved).
+	 */
+	private void setBusy(boolean busy, String busyText) {
+		if (btnStartSimulation == null || btnStartSimulation.isDisposed()) {
+			return;
+		}
+		if (busy && busyText != null) {
+			btnStartSimulation.setText(busyText);
+			btnStartSimulation.setToolTipText(busyText);
+		}
+		btnStartSimulation.setEnabled(!busy);
+		if (startStopProgress != null && !startStopProgress.isDisposed()) {
+			((GridData) startStopProgress.getLayoutData()).exclude = !busy;
+			if (busy) {
+				startStopProgress.start();
+			} else {
+				startStopProgress.stop();
+			}
+		}
+		wizardBar.layout(true, true);
+		if (busy) {
+			// Force the indicator and label to paint before the (UI-thread-blocking)
+			// start/stop work runs, so progress is actually visible.
+			wizardBar.update();
+		}
 	}
 
 	/**

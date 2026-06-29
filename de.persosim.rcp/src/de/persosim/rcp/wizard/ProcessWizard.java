@@ -408,16 +408,16 @@ public class ProcessWizard {
 			return;
 		}
 
-		// When the Standard Reader is selected, a password is mandatory. Block the
-		// start, show a warning, and put the focus on the (now visible) password
-		// field so the user can enter one. The simulation is not started.
-		if (simulation.isStandardReaderPasswordMissing()) {
-			switchPage(SIMULATION_PAGE_INDEX);
-			MessageDialog.openWarning(parent.getShell(), "Password Required",
-					"The simulation using a Standard Reader can only be started with a valid password.\n\nPlease enter a password first!");
-			simulation.focusAutoPassword();
-			return;
-		}
+//		// When the Standard Reader is selected, a password is mandatory. Block the
+//		// start, show a warning, and put the focus on the (now visible) password
+//		// field so the user can enter one. The simulation is not started.
+//		if (simulation.isStandardReaderPasswordMissing()) {
+//			switchPage(SIMULATION_PAGE_INDEX);
+//			MessageDialog.openWarning(parent.getShell(), "Password Required",
+//					"The simulation using a Standard Reader can only be started with a valid password.\n\nPlease enter a password first!");
+//			simulation.focusAutoPassword();
+//			return;
+//		}
 
 		setStartSimulationText(STOP_SIMULATION);
 

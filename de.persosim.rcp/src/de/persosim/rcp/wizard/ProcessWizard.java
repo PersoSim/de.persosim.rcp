@@ -531,6 +531,15 @@ public class ProcessWizard {
 		return profileSelection.getSelectedPerso();
 	}
 
+	/**
+	 * @return {@code true} while a Change PIN process is in progress (the reader's
+	 *         CHAT requests PIN Management), in which case no value must be
+	 *         pre-filled into the Simulation page's password field.
+	 */
+	public boolean isPinManagementRequested() {
+		return getReaderPart().isPinManagementRequested();
+	}
+
 	public ReaderPart getReaderPart() {
 		// TODO: correct application model with fragments
 		MPart mPart = partService.findPart("de.persosim.driver.connector.ui.parts.reader");

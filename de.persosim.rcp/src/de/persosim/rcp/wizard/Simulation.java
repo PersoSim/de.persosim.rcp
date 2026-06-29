@@ -108,7 +108,7 @@ public class Simulation extends Composite {
 
 		autoPasswordText = new Text(inputRow, SWT.BORDER);
 		autoPasswordText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-		autoPasswordText.setToolTipText("Password value that can be used for automatic input.");
+		autoPasswordText.setToolTipText("Context-related password value (PIN, PUK, or CAN).");
 		// Allow confirming with the Enter key as well as the OK button.
 		autoPasswordText.addSelectionListener(SelectionListener.widgetDefaultSelectedAdapter(e -> submitAutoPassword()));
 
@@ -197,7 +197,8 @@ public class Simulation extends Composite {
 	/**
 	 * Updates the password prompt label to the concrete type requested by the
 	 * reader (e.g. "Enter PIN" / "Enter CAN" / "Enter PUK"). Falls back to the
-	 * generic prompt when none is given.
+	 * generic prompt when none is given. Also pre-fills the input field with the
+	 * matching PIN/CAN/PUK value read from the selected personalization.
 	 *
 	 * @param prompt the reader's prompt text, or {@code null}/blank for the default
 	 */
@@ -207,6 +208,50 @@ public class Simulation extends Composite {
 		}
 		autoPasswordLabel.setText(prompt == null || prompt.isBlank() ? DEFAULT_PASSWORD_PROMPT : prompt);
 		autoPasswordLabel.getParent().layout(true, true);
+		prefillPasswordValue(prompt);
+	}
+
+	/**
+	 * Pre-fills the input field with the PIN/CAN/PUK value of the selected
+	 * personalization that matches the requested prompt. Only applies when
+	 * "Automatic Input" is checked. No-op when no profile is selected, the prompt
+	 * type cannot be determined, the value is unavailable, or a Change PIN process
+	 * is in progress (the user is dealing with a new PIN, so the stored value must
+	 * never be filled in).
+	 *
+	 * @param prompt the reader's prompt text, e.g. "Enter PIN" / "Enter CAN" / "Enter PUK"
+	 */
+	private void prefillPasswordValue(String prompt) {
+		if (autoPasswordText == null || autoPasswordText.isDisposed() || perso == null || prompt == null) {
+			return;
+		}
+		if (autoPasswordCheckbox == null || autoPasswordCheckbox.isDisposed() || !autoPasswordCheckbox.getSelection()) {
+			return;
+		}
+		// Never pre-fill anything during a Change PIN process: the PIN Management CHAT
+		// (current-PIN entry) is detected via the reader, the new-PIN prompts via "NEW".
+		if (wizard.isPinManagementRequested()) {
+			return;
+		}
+		String upper = prompt.toUpperCase();
+		if (upper.contains("NEW")) {
+			return;
+		}
+		Byte passwordId = null;
+		if (upper.contains("PIN")) {
+			passwordId = Tr03110.ID_PIN;
+		} else if (upper.contains("CAN")) {
+			passwordId = Tr03110.ID_CAN;
+		} else if (upper.contains("PUK")) {
+			passwordId = Tr03110.ID_PUK;
+		}
+		if (passwordId == null) {
+			return;
+		}
+		String value = PersonalizationHelper.getPasswordFromMasterFile(perso, passwordId);
+		if (value != null) {
+			autoPasswordText.setText(value);
+		}
 	}
 
 	private void createCredentialPanel(Composite parent) {

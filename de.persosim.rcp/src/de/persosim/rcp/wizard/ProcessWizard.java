@@ -15,6 +15,8 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 
+import org.globaltester.logging.BasicLogger;
+
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
@@ -92,6 +94,14 @@ public class ProcessWizard {
 		activeBlue = new Color(parent.getDisplay(), 25, 91, 172);
 
 		parent.addDisposeListener(e -> {
+			// On window close cleanly end the running simulation and the active
+			// technology so no comm thread/socket is left running. Best-effort: the UI
+			// is being torn down, so never let an exception escape the dispose handler.
+			try {
+				getReaderPart().stopActiveComm();
+			} catch (Exception ex) {
+				BasicLogger.logException(getClass(), ex);
+			}
 			if (!activeBlue.isDisposed()) {
 				activeBlue.dispose();
 			}
@@ -419,32 +429,46 @@ public class ProcessWizard {
 //			return;
 //		}
 
-		setStartSimulationText(STOP_SIMULATION);
-
 		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
 		boolean isRemoteIfd = PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType);
 		boolean isVirtualPcsc = PreferenceConstants.PREF_COMM_TYPE_VIRTUAL.equals(prefLastCommType);
-		if (isRemoteIfd || isVirtualPcsc) {
-			ReaderPart readerPart = getReaderPart();
-			if (ReaderType.STANDARD.equals(PreferencesHelper.getReaderType())) {
-				// Standard Reader (Remote IFD or Virtual PCSC Driver): focus/prefill the
-				// Simulation password field whenever the reader requests a password (PIN/CAN/PUK).
-				readerPart.setPasswordRequestListener(this::handlePasswordRequest);
-			} else {
-				// Any other reader keeps the previous behaviour. The PIN/CAN/PUK entered
-				// on the Simulation page is not used.
-				readerPart.setPasswordRequestListener(null);
-			}
-			if (isRemoteIfd) {
-				// Remote IFD (re)connects its websocket comm on start. The Virtual PCSC
-				// Driver is already connected from the Technology Selection step.
-				readerPart.restartReader();
-			}
-		}
-		setSimulation("Simulation started"); // TODO: check for success
+		boolean isExternalReader = PreferenceConstants.PREF_COMM_TYPE_CLVERIFYA.equals(prefLastCommType)
+				|| PreferenceConstants.PREF_COMM_TYPE_VSMARTCARD.equals(prefLastCommType);
 
-		// Always jump to the Simulation page when the simulation is started.
-		switchPage(SIMULATION_PAGE_INDEX);
+		boolean started;
+		if (isRemoteIfd || isVirtualPcsc || isExternalReader) {
+			ReaderPart readerPart = getReaderPart();
+			if (isRemoteIfd || isVirtualPcsc) {
+				if (ReaderType.STANDARD.equals(PreferencesHelper.getReaderType())) {
+					// Standard Reader (Remote IFD or Virtual PCSC Driver): focus/prefill the
+					// Simulation password field whenever the reader requests a password (PIN/CAN/PUK).
+					readerPart.setPasswordRequestListener(this::handlePasswordRequest);
+				} else {
+					// Any other reader keeps the previous behaviour. The PIN/CAN/PUK entered
+					// on the Simulation page is not used.
+					readerPart.setPasswordRequestListener(null);
+				}
+			}
+			// (Re)start the selected technology's comm so Start Simulation works uniformly
+			// for Remote IFD, Virtual PCSC Driver, VSmartcard and CL Verify A.
+			readerPart.restartReader();
+			// Only reflect "started" once the comm is actually running.
+			started = readerPart.isCommRunning();
+		} else {
+			// No comm-based technology selected, so there is nothing to start.
+			started = false;
+		}
+
+		if (started) {
+			setStartSimulationText(STOP_SIMULATION);
+			setSimulation("Simulation started");
+			// Jump to the Simulation page only once the simulation is really running.
+			switchPage(SIMULATION_PAGE_INDEX);
+		} else {
+			// Start failed / nothing started: stay in the stopped state.
+			setStartSimulationText(START_SIMULATION);
+			setSimulation("Simulation stopped");
+		}
 	}
 
 	/**
@@ -471,14 +495,30 @@ public class ProcessWizard {
 	}
 
 	public void stopSimulation() {
-		setStartSimulationText(START_SIMULATION);
-
 		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
-		if (PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)) {
+		boolean isRemoteIfd = PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType);
+		boolean isVirtualPcsc = PreferenceConstants.PREF_COMM_TYPE_VIRTUAL.equals(prefLastCommType);
+		boolean isExternalReader = PreferenceConstants.PREF_COMM_TYPE_CLVERIFYA.equals(prefLastCommType)
+				|| PreferenceConstants.PREF_COMM_TYPE_VSMARTCARD.equals(prefLastCommType);
+
+		boolean stopped = true;
+		if (isRemoteIfd || isVirtualPcsc || isExternalReader) {
+			// Stop the active comm so Stop Simulation works uniformly for every technology
+			// (WebsocketComm / VirtualDriverComm / CL Verify A / VSmartcard adapter).
 			ReaderPart readerPart = getReaderPart();
-			readerPart.switchReaderType(ReaderType.NONE, null, false); // Stop WebsocketComm
+			readerPart.switchReaderType(ReaderType.NONE, null, false);
+			// Only reflect "stopped" once the comm has actually stopped.
+			stopped = !readerPart.isCommRunning();
 		}
-		setSimulation("Simulation stopped"); // TODO: check for success
+
+		if (stopped) {
+			setStartSimulationText(START_SIMULATION);
+			setSimulation("Simulation stopped");
+		} else {
+			// Stop failed: keep showing the running state.
+			setStartSimulationText(STOP_SIMULATION);
+			setSimulation("Simulation started");
+		}
 	}
 
 	private void updateBackNextVisibility() {

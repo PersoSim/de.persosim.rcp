@@ -10,7 +10,6 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
-import de.persosim.driver.connector.CommManager;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.remoteifd.ui.parts.ConfigRemoteIfdComposite;
@@ -70,12 +69,15 @@ public class TechnologySelection extends Composite {
 			@Override
 			public void widgetSelected(SelectionEvent e) {
 				ReaderPart readerPart = wizard.getReaderPart();
-				readerPart.disposeConnector();
-				readerPart.switchReaderType(PreferencesHelper.getReaderType(),
-						CommManager.getCommForType(PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET), true);
+				// Cleanly stop the old technology so only one is ever active.
+				readerPart.switchReaderType(PreferenceConstants.ReaderType.NONE, null, false);
 				updateSubOptions();
 				updateRightPanel();
+				// Persist comm/reader type for the newly selected technology first, then
+				// switch the reader to that technology (Remote IFD, Virtual PCSC
+				// Driver, VSmartcard or CL Verify A).
 				updateWizardTechnology(true);
+				readerPart.switchReaderType(PreferencesHelper.getReaderType(), PreferencesHelper.getComm(), true);
 			}
 		};
 

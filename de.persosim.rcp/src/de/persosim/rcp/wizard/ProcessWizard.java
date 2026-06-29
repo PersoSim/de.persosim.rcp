@@ -422,18 +422,24 @@ public class ProcessWizard {
 		setStartSimulationText(STOP_SIMULATION);
 
 		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
-		if (PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)) {
+		boolean isRemoteIfd = PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType);
+		boolean isVirtualPcsc = PreferenceConstants.PREF_COMM_TYPE_VIRTUAL.equals(prefLastCommType);
+		if (isRemoteIfd || isVirtualPcsc) {
 			ReaderPart readerPart = getReaderPart();
 			if (ReaderType.STANDARD.equals(PreferencesHelper.getReaderType())) {
-				// Remote IFD + Standard Reader: focus the Simulation password field whenever
-				// the reader requests a password (PIN/CAN/PUK).
-				readerPart.setPasswordRequestListener(this::focusPasswordFieldForRemoteIfd);
+				// Standard Reader (Remote IFD or Virtual PCSC Driver): focus/prefill the
+				// Simulation password field whenever the reader requests a password (PIN/CAN/PUK).
+				readerPart.setPasswordRequestListener(this::handlePasswordRequest);
 			} else {
 				// Any other reader keeps the previous behaviour. The PIN/CAN/PUK entered
 				// on the Simulation page is not used.
 				readerPart.setPasswordRequestListener(null);
 			}
-			readerPart.restartReader();
+			if (isRemoteIfd) {
+				// Remote IFD (re)connects its websocket comm on start. The Virtual PCSC
+				// Driver is already connected from the Technology Selection step.
+				readerPart.restartReader();
+			}
 		}
 		setSimulation("Simulation started"); // TODO: check for success
 
@@ -443,15 +449,17 @@ public class ProcessWizard {
 
 	/**
 	 * Invoked (possibly off the UI thread) when the reader requests a password. For
-	 * Remote IFD with a Standard Reader the Simulation page's prompt is updated to
-	 * the requested type (e.g. "Enter PIN") and the focus is moved to the password
-	 * field so the user can enter the PIN/CAN/PUK there.
+	 * a Standard Reader (Remote IFD or Virtual PCSC Driver) the Simulation page's
+	 * prompt is updated to the requested type (e.g. "Enter PIN") and the focus is
+	 * moved to the password field so the user can enter the PIN/CAN/PUK there.
 	 *
 	 * @param prompt the reader's prompt text, e.g. "Enter PIN" / "Enter CAN" / "Enter PUK"
 	 */
-	private void focusPasswordFieldForRemoteIfd(String prompt) {
+	private void handlePasswordRequest(String prompt) {
 		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
-		if (!PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType) || parent.isDisposed()) {
+		boolean supportedComm = PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType)
+				|| PreferenceConstants.PREF_COMM_TYPE_VIRTUAL.equals(prefLastCommType);
+		if (!supportedComm || parent.isDisposed()) {
 			return;
 		}
 		parent.getDisplay().asyncExec(() -> {

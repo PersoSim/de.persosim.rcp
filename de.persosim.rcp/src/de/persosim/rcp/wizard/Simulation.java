@@ -29,6 +29,7 @@ public class Simulation extends Composite {
 	private Composite leftContainer;
 	private Composite credentialPanel;
 	private Composite autoPasswordPanel;
+	private RetrievedDataPanel retrievedData;
 
 	private Text pinText;
 	private Text pukText;
@@ -56,28 +57,47 @@ public class Simulation extends Composite {
 		topComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
 		GridLayout topLayout = new GridLayout(2, false);
-		topLayout.horizontalSpacing = 40;
+		// Spacing chosen so the Retrieved Data panel lands at the same x as on the
+		// Profile Selection page (margin 20 + left 380 + spacing 20 == 20 + 300 + 100),
+		// so it does not visually jump when switching pages.
+		topLayout.horizontalSpacing = 20;
 		topLayout.marginWidth = 20;
 		topLayout.marginHeight = 20;
 		topComposite.setLayout(topLayout);
 
 		createLeftSide(topComposite);
+		createRightSide(topComposite);
 	}
 
 	private void createLeftSide(Composite parent) {
 		leftContainer = new Composite(parent, SWT.NONE);
 		leftContainer.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 
-		GridLayout leftContainerLayout = new GridLayout(2, false);
+		// Stacked vertically: "Enter Password" / "Automatic Input" on top, the
+		// PIN/PUK/CAN information below it.
+		GridLayout leftContainerLayout = new GridLayout(1, false);
 		leftContainerLayout.marginWidth = 0;
 		leftContainerLayout.marginHeight = 0;
-		leftContainerLayout.horizontalSpacing = 100;
-		leftContainerLayout.verticalSpacing = 0;
+		leftContainerLayout.verticalSpacing = 20;
 		leftContainer.setLayout(leftContainerLayout);
 
 		createAutoPasswordPanel(leftContainer);
 		updateAutoPasswordPanelStatus();
 		createCredentialPanel(leftContainer);
+	}
+
+	/**
+	 * Creates the "Retrieved Data" panel shown right of the password/credential
+	 * panels. It uses the same widget and the same size/position as the Profile
+	 * Selection page so switching between the pages looks seamless.
+	 */
+	private void createRightSide(Composite parent) {
+		retrievedData = new RetrievedDataPanel(parent);
+		GridData rightData = new GridData(SWT.FILL, SWT.FILL, false, false);
+		rightData.widthHint = 560;
+		rightData.heightHint = 350;
+		rightData.minimumHeight = 350;
+		retrievedData.setLayoutData(rightData);
 	}
 
 	private void createAutoPasswordPanel(Composite parent) {
@@ -307,6 +327,11 @@ public class Simulation extends Composite {
 	public void refreshCredentials() {
 		perso = wizard.getSelectedPerso();
 		refreshCredentialRows();
+		if (retrievedData != null && !retrievedData.isDisposed()) {
+			// Keep the Retrieved Data view in sync with the selected profile
+			// (null clears it).
+			retrievedData.update(perso);
+		}
 	}
 
 	/**

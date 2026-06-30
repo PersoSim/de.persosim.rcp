@@ -44,7 +44,7 @@ public class AboutDialog extends Dialog {
 		super(parentShell);
 
 		try {
-			URL url = new URL("platform:/plugin/de.persosim.rcp/icons/persosim.png");
+			URL url = new URL("platform:/plugin/de.persosim.rcp/icons/PersoSim_Logo_48_white-background.png");
 			InputStream inputStream = url.openConnection().getInputStream();
 			image = new Image(Display.getDefault(), inputStream);
 

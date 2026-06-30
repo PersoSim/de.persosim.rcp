@@ -32,12 +32,12 @@
                value="0,280,455,15">
          </property>
          <property
-               name="preferenceCustomization"
-               value="plugin_customization.ini">
-         </property>
-         <property
                name="applicationCSS"
                value="platform:/plugin/de.persosim.rcp/css/default.css">
+         </property>
+         <property
+               name="preferenceCustomization"
+               value="plugin_customization.ini">
          </property>
       </product>
    </extension>

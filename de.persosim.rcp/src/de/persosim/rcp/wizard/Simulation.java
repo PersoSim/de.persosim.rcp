@@ -1,6 +1,7 @@
 package de.persosim.rcp.wizard;
 
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.KeyListener;
 import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -9,6 +10,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.driver.connector.ui.parts.PasswordModelProvider;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.platform.PersonalizationHelper;
@@ -109,6 +111,13 @@ public class Simulation extends Composite {
 		autoPasswordText = new Text(inputRow, SWT.BORDER);
 		autoPasswordText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		autoPasswordText.setToolTipText("Context-related password value (PIN, PUK, or CAN).");
+		// Prefill at start with the password persisted in the preferences (nodePwd/0).
+		String savedPassword = PasswordModelProvider.getInstance().getAutoPassword();
+		if (savedPassword != null) {
+			autoPasswordText.setText(savedPassword);
+		}
+		// Persist the password on every keyboard input, creating/updating nodePwd/0.
+		autoPasswordText.addKeyListener(KeyListener.keyReleasedAdapter(e -> persistAutoPassword()));
 		// Allow confirming with the Enter key as well as the OK button.
 		autoPasswordText.addSelectionListener(SelectionListener.widgetDefaultSelectedAdapter(e -> submitAutoPassword()));
 
@@ -191,7 +200,21 @@ public class Simulation extends Composite {
 		if (value.isEmpty()) {
 			return;
 		}
+		// Persist the password (nodePwd/0) so it is restored on the next start.
+		persistAutoPassword();
 		wizard.submitStandardReaderPassword(value);
+	}
+
+	/**
+	 * Writes the current password field content to the preferences as
+	 * {@code nodePwd/0}, creating the {@code de.persosim.driver.connector.ui.prefs}
+	 * file on first write. Triggered on every keyboard input in the field.
+	 */
+	private void persistAutoPassword() {
+		if (autoPasswordText == null || autoPasswordText.isDisposed()) {
+			return;
+		}
+		PasswordModelProvider.getInstance().saveAutoPassword(autoPasswordText.getText().trim());
 	}
 
 	/**

@@ -529,8 +529,13 @@ public class ProcessWizard {
 			// (WebsocketComm / VirtualDriverComm / CL Verify A / VSmartcard adapter).
 			ReaderPart readerPart = getReaderPart();
 			readerPart.switchReaderType(ReaderType.NONE, null, false);
-			// Only reflect "stopped" once the comm has actually stopped.
-			stopped = !readerPart.isCommRunning();
+			if (isRemoteIfd || isVirtualPcsc) {
+				// WebsocketComm / VirtualDriverComm expose a reliable running flag, so we
+				// can confirm the stop. For CL Verify A / VSmartcard, isCommRunning()
+				// reflects external-hardware reachability (not our run state) and stays
+				// true after stopping, so the synchronous stop above is authoritative.
+				stopped = !readerPart.isCommRunning();
+			}
 		}
 
 		if (stopped) {

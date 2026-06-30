@@ -245,6 +245,8 @@ public class Simulation extends Composite {
 	 * @param prompt the reader's prompt text, e.g. "Enter PIN" / "Enter CAN" / "Enter PUK"
 	 */
 	private void prefillPasswordValue(String prompt) {
+		// Reset any pending automatic answer. It is re-armed below only when applicable.
+		wizard.getReaderPart().setAutomaticPassword(null);
 		if (autoPasswordText == null || autoPasswordText.isDisposed() || perso == null || prompt == null) {
 			return;
 		}
@@ -274,6 +276,9 @@ public class Simulation extends Composite {
 		String value = PersonalizationHelper.getPasswordFromMasterFile(perso, passwordId);
 		if (value != null) {
 			autoPasswordText.setText(value);
+			// Automatic Input + verify: provide the value so getPin() returns it directly,
+			// without the user pressing OK (same behaviour for Remote IFD and Virtual PCSC).
+			wizard.getReaderPart().setAutomaticPassword(value);
 		}
 	}
 

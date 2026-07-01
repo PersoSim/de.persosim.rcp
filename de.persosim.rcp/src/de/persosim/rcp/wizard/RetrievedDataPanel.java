@@ -7,6 +7,7 @@ import java.util.StringJoiner;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
+import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.layout.GridData;
@@ -40,10 +41,11 @@ import de.persosim.simulator.utils.HexString;
  * pages so the two look identical and can be placed at the same position
  * (avoiding visual jumps when switching pages).
  * <p>
- * The whole content is wrapped in a vertically scrolling {@link ScrolledComposite}
- * so all fields stay reachable even when the panel is smaller than the content.
- * In addition, each single value gets its own vertical scrollbar once its content
- * exceeds {@link #MAX_VALUE_HEIGHT}.
+ * The whole content is wrapped in a scrolling {@link ScrolledComposite} so all
+ * fields stay reachable even when the panel is smaller than the content. In
+ * addition, each single value wraps at its width and gets its own vertical
+ * scrollbar once it needs more than {@link #MIN_VISIBLE_LINES} lines (and a
+ * horizontal one only for content that cannot be wrapped).
  */
 public class RetrievedDataPanel extends Composite {
 
@@ -51,8 +53,8 @@ public class RetrievedDataPanel extends Composite {
 	private static final int VALUE_WIDTH = 140;
 	/** Width of a whole field block (header + value). */
 	private static final int FIELD_WIDTH = 180;
-	/** Maximum height of a single value before it gets its own vertical scrollbar. */
-	private static final int MAX_VALUE_HEIGHT = 60;
+	/** Minimum number of text lines that fit before a vertical scrollbar appears. */
+	private static final int MIN_VISIBLE_LINES = 3;
 	/** Reserved thickness for a scrollbar so content is never clipped by it. */
 	private static final int SCROLLBAR_SIZE = 18;
 
@@ -89,10 +91,11 @@ public class RetrievedDataPanel extends Composite {
 		content = new Composite(scroll, SWT.NONE);
 		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridLayout layout = new GridLayout(3, true);
-		layout.horizontalSpacing = 20;
-		layout.verticalSpacing = 18;
-		layout.marginWidth = 10;
-		layout.marginHeight = 12;
+		// Minimal spacing so more fits before scrollbars are needed.
+		layout.horizontalSpacing = 8;
+		layout.verticalSpacing = 6;
+		layout.marginWidth = 6;
+		layout.marginHeight = 6;
 		content.setLayout(layout);
 
 		Label header = new Label(content, SWT.NONE);
@@ -122,7 +125,7 @@ public class RetrievedDataPanel extends Composite {
 		GridLayout fieldLayout = new GridLayout(1, false);
 		fieldLayout.marginWidth = 0;
 		fieldLayout.marginHeight = 0;
-		fieldLayout.verticalSpacing = 12;
+		fieldLayout.verticalSpacing = 3;
 		fieldComposite.setLayout(fieldLayout);
 
 		Label lbl = new Label(fieldComposite, SWT.NONE);
@@ -131,9 +134,9 @@ public class RetrievedDataPanel extends Composite {
 		lbl.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 		lbl.setToolTipText(labelText);
 
-		// Each value sits in its own scroller so it can show a vertical scrollbar once
-		// it grows beyond MAX_VALUE_HEIGHT and a horizontal one once it gets wider than
-		// VALUE_WIDTH, without enlarging the row.
+		// Each value sits in its own scroller: it wraps at VALUE_WIDTH and shows a
+		// vertical scrollbar once it needs more than MIN_VISIBLE_LINES lines. A
+		// horizontal scrollbar only appears for content that cannot be wrapped.
 		ScrolledComposite valueScroll = new ScrolledComposite(fieldComposite, SWT.H_SCROLL | SWT.V_SCROLL);
 		GridData valueScrollData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
 		valueScrollData.widthHint = VALUE_WIDTH;
@@ -179,9 +182,10 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Sets a single field's value and adjusts its scroller: the value grows with
-	 * its content up to {@link #MAX_VALUE_HEIGHT}. Beyond that a vertical scrollbar
-	 * appears and the row stops growing.
+	 * Sets a single field's value and adjusts its scroller: the value wraps at
+	 * VALUE_WIDTH and grows over multiple lines. At least {@link #MIN_VISIBLE_LINES}
+	 * lines are shown before a vertical scrollbar appears. A horizontal scrollbar is
+	 * only used for content that cannot be wrapped (e.g. a single very long token).
 	 */
 	private void setFieldValue(int index, String text) {
 		Label value = valueLabels[index];
@@ -192,19 +196,30 @@ public class RetrievedDataPanel extends Composite {
 		value.setText(text);
 		value.setToolTipText(text.isEmpty() ? null : text);
 
-		// Natural (unconstrained) size of the value. The scroller shows a horizontal
-		// scrollbar when it is wider than VALUE_WIDTH and a vertical one when it is
-		// taller than MAX_VALUE_HEIGHT.
-		Point natural = value.computeSize(SWT.DEFAULT, SWT.DEFAULT);
+		// Wrap the value at VALUE_WIDTH and take the resulting (wrapped) size as natural.
+		Point natural = value.computeSize(VALUE_WIDTH, SWT.DEFAULT);
 		valueScroll.setMinSize(natural);
 
+		int maxHeight = maxVisibleHeight(value);
 		boolean needsHorizontal = natural.x > VALUE_WIDTH;
-		boolean needsVertical = natural.y > MAX_VALUE_HEIGHT;
+		boolean needsVertical = natural.y > maxHeight;
 		GridData gd = (GridData) valueScroll.getLayoutData();
 		// Reserve room for whichever scrollbar appears so the value is never clipped
 		// (the scrollbar sits in the reserved space, next to the full-size content).
 		gd.widthHint = VALUE_WIDTH + (needsVertical ? SCROLLBAR_SIZE : 0);
-		gd.heightHint = Math.min(natural.y, MAX_VALUE_HEIGHT) + (needsHorizontal ? SCROLLBAR_SIZE : 0);
+		gd.heightHint = Math.min(natural.y, maxHeight) + (needsHorizontal ? SCROLLBAR_SIZE : 0);
+	}
+
+	/**
+	 * @return the height that shows {@link #MIN_VISIBLE_LINES} lines of the value's
+	 *         font (plus a little padding), i.e. the point where the vertical
+	 *         scrollbar starts.
+	 */
+	private int maxVisibleHeight(Label value) {
+		GC gc = new GC(value);
+		int lineHeight = gc.getFontMetrics().getHeight();
+		gc.dispose();
+		return lineHeight * MIN_VISIBLE_LINES + 6;
 	}
 
 	/**

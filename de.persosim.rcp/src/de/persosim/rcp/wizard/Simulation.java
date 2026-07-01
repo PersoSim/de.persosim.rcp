@@ -93,8 +93,11 @@ public class Simulation extends Composite {
 	 */
 	private void createRightSide(Composite parent) {
 		retrievedData = new RetrievedDataPanel(parent);
-		GridData rightData = new GridData(SWT.FILL, SWT.FILL, false, false);
-		rightData.widthHint = 560;
+		// Grab the remaining horizontal space so the panel's right edge lines up with
+		// the right side of the Info button in the header above (both use margin 20).
+		// Use minimumWidth (not widthHint) as the floor so grabbing can expand it.
+		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, false);
+		rightData.minimumWidth = 560; // floor width; grabs the rest
 		rightData.heightHint = 350;
 		rightData.minimumHeight = 350;
 		retrievedData.setLayoutData(rightData);

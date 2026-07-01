@@ -6,6 +6,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.StringJoiner;
 
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.ScrolledComposite;
+import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
@@ -36,38 +39,63 @@ import de.persosim.simulator.utils.HexString;
  * personalization profile. Used on both the Profile Selection and Simulation
  * pages so the two look identical and can be placed at the same position
  * (avoiding visual jumps when switching pages).
+ * <p>
+ * The whole content is wrapped in a vertically scrolling {@link ScrolledComposite}
+ * so all fields stay reachable even when the panel is smaller than the content.
+ * In addition, each single value gets its own vertical scrollbar once its content
+ * exceeds {@link #MAX_VALUE_HEIGHT}.
  */
 public class RetrievedDataPanel extends Composite {
 
+	/** Width of a single value block. */
+	private static final int VALUE_WIDTH = 140;
+	/** Width of a whole field block (header + value). */
+	private static final int FIELD_WIDTH = 180;
+	/** Maximum height of a single value before it gets its own vertical scrollbar. */
+	private static final int MAX_VALUE_HEIGHT = 60;
+	/** Reserved thickness for a scrollbar so content is never clipped by it. */
+	private static final int SCROLLBAR_SIZE = 18;
+
 	/** Field label texts paired with the data-group FID they read from. */
 	private static final String[][] FIELDS = {
-			{ "Family Name", OrderedFileList.FID_DG5 },
-			{ "Birth Name", OrderedFileList.FID_DG13 },
-			{ "Given Name(s)", OrderedFileList.FID_DG4 },
-			{ "Academic Title", OrderedFileList.FID_DG7 },
-			{ "Date of Birth", OrderedFileList.FID_DG8 },
-			{ "Place of Birth", OrderedFileList.FID_DG9 },
-			{ "Address", OrderedFileList.FID_DG17 },
-			{ "Document Type", OrderedFileList.FID_DG1 },
-			{ "Nationality", OrderedFileList.FID_DG10 },
-			{ "Religious/\nArtistic Name", OrderedFileList.FID_DG6 },
-			{ "Issuing Country", OrderedFileList.FID_DG2 },
-			{ "Valid until", OrderedFileList.FID_DG3 } };
+			{ "Family Name [DG5]", OrderedFileList.FID_DG5 },
+			{ "Birth Name [DG13]", OrderedFileList.FID_DG13 },
+			{ "Given Name(s) [DG4]", OrderedFileList.FID_DG4 },
+			{ "Academic Title [DG7]", OrderedFileList.FID_DG7 },
+			{ "Date of Birth [DG8]", OrderedFileList.FID_DG8 },
+			{ "Place of Birth [DG9]", OrderedFileList.FID_DG9 },
+			{ "Address [DG17]", OrderedFileList.FID_DG17 },
+			{ "Document Type [DG1]", OrderedFileList.FID_DG1 },
+			{ "Nationality [DG10]", OrderedFileList.FID_DG10 },
+			{ "Religious/\nArtistic Name [DG6]", OrderedFileList.FID_DG6 },
+			{ "Issuing Country [DG2]", OrderedFileList.FID_DG2 },
+			{ "Valid until [DG3]", OrderedFileList.FID_DG3 } };
 
 	private final Label[] valueLabels = new Label[FIELDS.length];
+	private final ScrolledComposite[] valueScrolls = new ScrolledComposite[FIELDS.length];
+
+	private final ScrolledComposite scroll;
+	private final Composite content;
 
 	public RetrievedDataPanel(Composite parent) {
 		super(parent, SWT.BORDER);
 		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		setLayout(new FillLayout());
 
+		scroll = new ScrolledComposite(this, SWT.H_SCROLL | SWT.V_SCROLL);
+		scroll.setExpandHorizontal(true);
+		scroll.setExpandVertical(true);
+
+		content = new Composite(scroll, SWT.NONE);
+		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridLayout layout = new GridLayout(3, true);
 		layout.horizontalSpacing = 20;
 		layout.verticalSpacing = 18;
 		layout.marginWidth = 10;
 		layout.marginHeight = 12;
-		setLayout(layout);
+		content.setLayout(layout);
 
-		Label header = new Label(this, SWT.NONE);
+		Label header = new Label(content, SWT.NONE);
 		header.setText("Retrieved Data");
 		header.setToolTipText("Displayed data read from the selected personalization profile");
 		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
@@ -76,14 +104,19 @@ public class RetrievedDataPanel extends Composite {
 		header.setLayoutData(headerData);
 
 		for (int i = 0; i < FIELDS.length; i++) {
-			valueLabels[i] = createFieldBlock(this, FIELDS[i][0]);
+			createFieldBlock(content, FIELDS[i][0], i);
 		}
+
+		scroll.setContent(content);
+		scroll.addListener(SWT.Resize, e -> refreshScrollMinSize());
+		// Initialise the per-field heights (and the scroll size) for the empty state.
+		clear();
 	}
 
-	private Label createFieldBlock(Composite parent, String labelText) {
+	private void createFieldBlock(Composite parent, String labelText, int index) {
 		Composite fieldComposite = new Composite(parent, SWT.NONE);
 		GridData fieldData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
-		fieldData.widthHint = 180;
+		fieldData.widthHint = FIELD_WIDTH;
 		fieldComposite.setLayoutData(fieldData);
 
 		GridLayout fieldLayout = new GridLayout(1, false);
@@ -98,13 +131,22 @@ public class RetrievedDataPanel extends Composite {
 		lbl.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 		lbl.setToolTipText(labelText);
 
-		Label value = new Label(fieldComposite, SWT.WRAP);
+		// Each value sits in its own scroller so it can show a vertical scrollbar once
+		// it grows beyond MAX_VALUE_HEIGHT and a horizontal one once it gets wider than
+		// VALUE_WIDTH, without enlarging the row.
+		ScrolledComposite valueScroll = new ScrolledComposite(fieldComposite, SWT.H_SCROLL | SWT.V_SCROLL);
+		GridData valueScrollData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
+		valueScrollData.widthHint = VALUE_WIDTH;
+		valueScroll.setLayoutData(valueScrollData);
+		valueScroll.setExpandHorizontal(true);
+		valueScroll.setExpandVertical(true);
+
+		Label value = new Label(valueScroll, SWT.WRAP);
 		value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
-		GridData valueData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
-		valueData.widthHint = 140;
-		valueData.minimumWidth = 140;
-		value.setLayoutData(valueData);
-		return value;
+		valueScroll.setContent(value);
+
+		valueScrolls[index] = valueScroll;
+		valueLabels[index] = value;
 	}
 
 	/**
@@ -121,26 +163,62 @@ public class RetrievedDataPanel extends Composite {
 		DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
 				HexString.toByteArray(DefaultPersonalization.AID_EID));
 		for (int i = 0; i < valueLabels.length; i++) {
-			Label value = valueLabels[i];
-			if (value == null || value.isDisposed()) {
-				continue;
-			}
-			String content = extractValueOrDefault(getDatagroupContent(perso, FIELDS[i][1], dfApplEID), "---");
-			value.setText(content);
-			value.setToolTipText(content);
+			setFieldValue(i, extractValueOrDefault(getDatagroupContent(perso, FIELDS[i][1], dfApplEID), "---"));
 		}
-		layout(true, true);
+		content.layout(true, true);
+		refreshScrollMinSize();
 	}
 
 	/** Clears all value fields. */
 	public void clear() {
-		for (Label value : valueLabels) {
-			if (value != null && !value.isDisposed()) {
-				value.setText("");
-				value.setToolTipText(null);
-			}
+		for (int i = 0; i < valueLabels.length; i++) {
+			setFieldValue(i, "");
 		}
-		layout(true, true);
+		content.layout(true, true);
+		refreshScrollMinSize();
+	}
+
+	/**
+	 * Sets a single field's value and adjusts its scroller: the value grows with
+	 * its content up to {@link #MAX_VALUE_HEIGHT}. Beyond that a vertical scrollbar
+	 * appears and the row stops growing.
+	 */
+	private void setFieldValue(int index, String text) {
+		Label value = valueLabels[index];
+		ScrolledComposite valueScroll = valueScrolls[index];
+		if (value == null || value.isDisposed()) {
+			return;
+		}
+		value.setText(text);
+		value.setToolTipText(text.isEmpty() ? null : text);
+
+		// Natural (unconstrained) size of the value. The scroller shows a horizontal
+		// scrollbar when it is wider than VALUE_WIDTH and a vertical one when it is
+		// taller than MAX_VALUE_HEIGHT.
+		Point natural = value.computeSize(SWT.DEFAULT, SWT.DEFAULT);
+		valueScroll.setMinSize(natural);
+
+		boolean needsHorizontal = natural.x > VALUE_WIDTH;
+		boolean needsVertical = natural.y > MAX_VALUE_HEIGHT;
+		GridData gd = (GridData) valueScroll.getLayoutData();
+		// Reserve room for whichever scrollbar appears so the value is never clipped
+		// (the scrollbar sits in the reserved space, next to the full-size content).
+		gd.widthHint = VALUE_WIDTH + (needsVertical ? SCROLLBAR_SIZE : 0);
+		gd.heightHint = Math.min(natural.y, MAX_VALUE_HEIGHT) + (needsHorizontal ? SCROLLBAR_SIZE : 0);
+	}
+
+	/**
+	 * Recomputes the scrollable content size so the panel-level vertical scrollbar
+	 * appears whenever the content is taller than the visible area.
+	 */
+	private void refreshScrollMinSize() {
+		if (scroll == null || scroll.isDisposed()) {
+			return;
+		}
+		// Use the content's natural size so the panel shows a horizontal and/or vertical
+		// scrollbar whenever the content does not fully fit the visible area. Nothing is
+		// clipped because everything stays reachable by scrolling.
+		scroll.setMinSize(content.computeSize(SWT.DEFAULT, SWT.DEFAULT));
 	}
 
 	private String extractValueOrDefault(String value, String defaultValue) {

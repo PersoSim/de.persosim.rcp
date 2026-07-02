@@ -74,14 +74,23 @@ public class RetrievedDataPanel extends Composite {
 			{ "Valid until [DG3]", OrderedFileList.FID_DG3 },
 			{ "Municipality ID [DG18]", OrderedFileList.FID_DG18 } };
 
+	/** Marker appended to a header when its value has been changed while editing. */
+	private static final String CHANGED_MARKER = " *";
+
 	private final Text[] valueFields = new Text[FIELDS.length];
+	private final Label[] fieldHeaders = new Label[FIELDS.length];
+	/** The last loaded (profile) value per field, used to detect edits. */
+	private final String[] originalValues = new String[FIELDS.length];
 
 	private final ScrolledComposite scroll;
 	private final Composite content;
+	private Label header;
 	private Button editButton;
 	private boolean editing;
 	/** Set while values are updated programmatically to suppress the grow-on-edit listener. */
 	private boolean updating;
+	/** Global edit status: {@code true} once at least one value has been changed. */
+	private boolean dirty;
 
 	/**
 	 * @param parent         the parent composite
@@ -137,7 +146,7 @@ public class RetrievedDataPanel extends Composite {
 		headerLayout.marginHeight = 6;
 		headerBar.setLayout(headerLayout);
 
-		Label header = new Label(headerBar, SWT.NONE);
+		header = new Label(headerBar, SWT.NONE);
 		header.setText("Retrieved Data");
 		header.setToolTipText("Displayed data read from the selected personalization profile");
 		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
@@ -169,6 +178,7 @@ public class RetrievedDataPanel extends Composite {
 		lbl.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 		lbl.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 		lbl.setToolTipText(labelText);
+		fieldHeaders[index] = lbl;
 
 		// Multi-line, wrapping value sized to its content (at least MIN_VISIBLE_LINES
 		// lines). No own scrollbar. The panel scrolls when the fields don't all fit.
@@ -179,10 +189,11 @@ public class RetrievedDataPanel extends Composite {
 		GridData valueData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		valueData.widthHint = VALUE_WIDTH;
 		value.setLayoutData(valueData);
-		// While editing, let the field grow with the typed text.
+		// While editing, let the field grow with the typed text and mark changes.
 		value.addModifyListener(e -> {
 			if (!updating) {
 				applyFieldHeight(index);
+				markChanged(index);
 				content.layout(true, true);
 				refreshScrollMinSize();
 			}
@@ -212,6 +223,7 @@ public class RetrievedDataPanel extends Composite {
 		} finally {
 			updating = false;
 		}
+		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
 	}
@@ -226,8 +238,17 @@ public class RetrievedDataPanel extends Composite {
 		} finally {
 			updating = false;
 		}
+		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
+	}
+
+	/** Resets the global dirty status and the "Retrieved Data" header marker. */
+	private void resetChangeStatus() {
+		dirty = false;
+		if (header != null && !header.isDisposed()) {
+			header.setText("Retrieved Data");
+		}
 	}
 
 	/**
@@ -249,7 +270,7 @@ public class RetrievedDataPanel extends Composite {
 		}
 	}
 
-	/** Sets a single field's value and its height. */
+	/** Sets a single field's value (the change baseline) and its height. */
 	private void setFieldValue(int index, String text) {
 		Text value = valueFields[index];
 		if (value == null || value.isDisposed()) {
@@ -257,7 +278,41 @@ public class RetrievedDataPanel extends Composite {
 		}
 		value.setText(text);
 		value.setToolTipText(text.isEmpty() ? null : text);
+		originalValues[index] = text;
+		if (fieldHeaders[index] != null && !fieldHeaders[index].isDisposed()) {
+			fieldHeaders[index].setText(FIELDS[index][0]); // clear any change marker
+		}
 		applyFieldHeight(index);
+	}
+
+	/**
+	 * Marks (or unmarks) the field's header with a "*" depending on whether its
+	 * value differs from the loaded one, and keeps the global dirty status and the
+	 * "Retrieved Data" header marker in sync.
+	 */
+	private void markChanged(int index) {
+		Label fieldHeader = fieldHeaders[index];
+		if (fieldHeader != null && !fieldHeader.isDisposed()) {
+			boolean changed = !valueFields[index].getText().equals(originalValues[index]);
+			fieldHeader.setText(FIELDS[index][0] + (changed ? CHANGED_MARKER : ""));
+		}
+		dirty = false;
+		for (int i = 0; i < valueFields.length; i++) {
+			if (valueFields[i] != null && !valueFields[i].isDisposed()
+					&& !valueFields[i].getText().equals(originalValues[i])) {
+				dirty = true;
+				break;
+			}
+		}
+		if (header != null && !header.isDisposed()) {
+			header.setText("Retrieved Data" + (dirty ? CHANGED_MARKER : ""));
+			header.getParent().layout(true, true);
+		}
+	}
+
+	/** @return {@code true} if at least one value has been changed since it was loaded. */
+	public boolean isDirty() {
+		return dirty;
 	}
 
 	/** Sizes a field to fit its content, but never below {@link #MIN_VISIBLE_LINES} lines. */

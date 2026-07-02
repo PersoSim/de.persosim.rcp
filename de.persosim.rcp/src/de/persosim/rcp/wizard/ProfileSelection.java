@@ -345,7 +345,7 @@ public class ProfileSelection extends Composite {
 	}
 
 	private void createRightArea(Composite parent) {
-		retrievedData = new RetrievedDataPanel(parent);
+		retrievedData = new RetrievedDataPanel(parent, true);
 		// Grab the remaining horizontal space so the panel's right edge lines up with
 		// the right side of the Info button in the header above (both use margin 20).
 		// Use minimumWidth (not widthHint) as the floor so grabbing can expand it.

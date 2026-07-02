@@ -23,24 +23,15 @@ public class Simulation extends Composite {
 
 	private final ProcessWizard wizard;
 
-	/** Personalization of the currently selected profile, which drives the credential panel. */
+	/**
+	 * Personalization of the currently selected profile, which drives the credential
+	 * panel.
+	 */
 	private Personalization perso;
 
-	private Composite leftContainer;
 	private Composite credentialPanel;
 	private Composite autoPasswordPanel;
 	private RetrievedDataPanel retrievedData;
-
-	private Text pinText;
-	private Text pukText;
-	private Text canText;
-
-	private Text pinRetriesText;
-	private Text pukRetriesText;
-	private Text canRetriesText;
-
-	private Text profileSelectedText;
-	private Text technologySelectedText;
 
 	private Label autoPasswordLabel;
 	private Text autoPasswordText;
@@ -70,6 +61,7 @@ public class Simulation extends Composite {
 	}
 
 	private void createLeftSide(Composite parent) {
+		Composite leftContainer;
 		leftContainer = new Composite(parent, SWT.NONE);
 		leftContainer.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 
@@ -92,7 +84,7 @@ public class Simulation extends Composite {
 	 * Selection page so switching between the pages looks seamless.
 	 */
 	private void createRightSide(Composite parent) {
-		retrievedData = new RetrievedDataPanel(parent);
+		retrievedData = new RetrievedDataPanel(parent, false);
 		// Grab the remaining horizontal space so the panel's right edge lines up with
 		// the right side of the Info button in the header above (both use margin 20).
 		// Use minimumWidth (not widthHint) as the floor so grabbing can expand it.
@@ -142,7 +134,8 @@ public class Simulation extends Composite {
 		// Persist the password on every keyboard input, creating/updating nodePwd/0.
 		autoPasswordText.addKeyListener(KeyListener.keyReleasedAdapter(e -> persistAutoPassword()));
 		// Allow confirming with the Enter key as well as the OK button.
-		autoPasswordText.addSelectionListener(SelectionListener.widgetDefaultSelectedAdapter(e -> submitAutoPassword()));
+		autoPasswordText
+				.addSelectionListener(SelectionListener.widgetDefaultSelectedAdapter(e -> submitAutoPassword()));
 
 		autoPasswordOkButton = new Button(inputRow, SWT.PUSH);
 		autoPasswordOkButton.setText("OK");
@@ -153,7 +146,8 @@ public class Simulation extends Composite {
 		autoPasswordOkButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> submitAutoPassword()));
 
 		autoPasswordCheckbox = new Button(autoPasswordPanel, SWT.CHECK);
-		autoPasswordCheckbox.setText("Automatic Input   "); // SWT-CHECK-Button-Clipping-Bug: do not remove trailing spaces!
+		autoPasswordCheckbox.setText("Automatic Input   "); // SWT-CHECK-Button-Clipping-Bug: do not remove trailing
+															// spaces!
 		autoPasswordCheckbox.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		autoPasswordCheckbox.setToolTipText("Enable automatic input of the appropriate password (PIN, PUK, or CAN).");
 	}
@@ -265,10 +259,12 @@ public class Simulation extends Composite {
 	 * is in progress (the user is dealing with a new PIN, so the stored value must
 	 * never be filled in).
 	 *
-	 * @param prompt the reader's prompt text, e.g. "Enter PIN" / "Enter CAN" / "Enter PUK"
+	 * @param prompt the reader's prompt text, e.g. "Enter PIN" / "Enter CAN" /
+	 *               "Enter PUK"
 	 */
 	private void prefillPasswordValue(String prompt) {
-		// Reset any pending automatic answer. It is re-armed below only when applicable.
+		// Reset any pending automatic answer. It is re-armed below only when
+		// applicable.
 		wizard.getReaderPart().setAutomaticPassword(null);
 		if (autoPasswordText == null || autoPasswordText.isDisposed() || perso == null || prompt == null) {
 			return;
@@ -277,7 +273,8 @@ public class Simulation extends Composite {
 			return;
 		}
 		// Never pre-fill anything during a Change PIN process: the PIN Management CHAT
-		// (current-PIN entry) is detected via the reader, the new-PIN prompts via "NEW".
+		// (current-PIN entry) is detected via the reader, the new-PIN prompts via
+		// "NEW".
 		if (wizard.isPinManagementRequested()) {
 			return;
 		}
@@ -300,7 +297,8 @@ public class Simulation extends Composite {
 		if (value != null) {
 			autoPasswordText.setText(value);
 			// Automatic Input + verify: provide the value so getPin() returns it directly,
-			// without the user pressing OK (same behaviour for Remote IFD and Virtual PCSC).
+			// without the user pressing OK (same behaviour for Remote IFD and Virtual
+			// PCSC).
 			wizard.getReaderPart().setAutomaticPassword(value);
 		}
 	}
@@ -353,9 +351,15 @@ public class Simulation extends Composite {
 			createCredentialRow(credentialPanel, "CAN:", null, null);
 			createCredentialRow(credentialPanel, "PUK:", null, null);
 		} else {
-			createCredentialRow(credentialPanel, "PIN:", PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_PIN), PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_PIN));
-			createCredentialRow(credentialPanel, "CAN:", PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_CAN), PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_CAN));
-			createCredentialRow(credentialPanel, "PUK:", PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_PUK), PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_PUK));
+			createCredentialRow(credentialPanel, "PIN:",
+					PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_PIN),
+					PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_PIN));
+			createCredentialRow(credentialPanel, "CAN:",
+					PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_CAN),
+					PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_CAN));
+			createCredentialRow(credentialPanel, "PUK:",
+					PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_PUK),
+					PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_PUK));
 		}
 		credentialPanel.layout(true, true);
 	}
@@ -418,18 +422,12 @@ public class Simulation extends Composite {
 		if ("PIN:".equals(name)) {
 			retryLabel.setText("Retries left:");
 			retryLabel.setToolTipText("Number of remaining attempts to reset the PIN retry counter.");
-			pinText = valueText;
-			pinRetriesText = retryText;
 		} else if ("CAN:".equals(name)) {
 			retryLabel.setText("Reset Count:");
 			retryLabel.setToolTipText("Number of remaining attempts.");
-			canText = valueText;
-			canRetriesText = retryText;
 		} else if ("PUK:".equals(name)) {
 			retryLabel.setText("Reset Count:");
 			retryLabel.setToolTipText("Number of remaining attempts to reset the PIN retry counter.");
-			pukText = valueText;
-			pukRetriesText = retryText;
 		}
 
 		retryLabel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));

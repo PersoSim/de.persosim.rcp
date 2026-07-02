@@ -7,13 +7,15 @@ import java.util.StringJoiner;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
+import org.eclipse.swt.events.SelectionListener;
+import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Point;
-import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
@@ -41,11 +43,11 @@ import de.persosim.simulator.utils.HexString;
  * pages so the two look identical and can be placed at the same position
  * (avoiding visual jumps when switching pages).
  * <p>
- * The whole content is wrapped in a scrolling {@link ScrolledComposite} so all
- * fields stay reachable even when the panel is smaller than the content. In
- * addition, each single value wraps at its width and gets its own vertical
- * scrollbar once it needs more than {@link #MIN_VISIBLE_LINES} lines (and a
- * horizontal one only for content that cannot be wrapped).
+ * The "Retrieved Data" title stays fixed at the top (it never scrolls) and holds
+ * an "Edit" button on the right. Toggling it makes all value fields editable and
+ * lighter. Only the fields below the title scroll (via the panel-level scrollbar,
+ * shown only when needed). Each value wraps at its width and always shows at least
+ * {@link #MIN_VISIBLE_LINES} lines, growing to fit longer content.
  */
 public class RetrievedDataPanel extends Composite {
 
@@ -53,10 +55,8 @@ public class RetrievedDataPanel extends Composite {
 	private static final int VALUE_WIDTH = 140;
 	/** Width of a whole field block (header + value). */
 	private static final int FIELD_WIDTH = 180;
-	/** Minimum number of text lines that fit before a vertical scrollbar appears. */
+	/** Minimum number of text lines a value field always shows. */
 	private static final int MIN_VISIBLE_LINES = 3;
-	/** Reserved thickness for a scrollbar so content is never clipped by it. */
-	private static final int SCROLLBAR_SIZE = 18;
 
 	/** Field label texts paired with the data-group FID they read from. */
 	private static final String[][] FIELDS = {
@@ -74,18 +74,35 @@ public class RetrievedDataPanel extends Composite {
 			{ "Valid until [DG3]", OrderedFileList.FID_DG3 },
 			{ "Municipality ID [DG18]", OrderedFileList.FID_DG18 } };
 
-	private final Label[] valueLabels = new Label[FIELDS.length];
-	private final ScrolledComposite[] valueScrolls = new ScrolledComposite[FIELDS.length];
+	private final Text[] valueFields = new Text[FIELDS.length];
 
 	private final ScrolledComposite scroll;
 	private final Composite content;
+	private Button editButton;
+	private boolean editing;
+	/** Set while values are updated programmatically to suppress the grow-on-edit listener. */
+	private boolean updating;
 
-	public RetrievedDataPanel(Composite parent) {
+	/**
+	 * @param parent         the parent composite
+	 * @param showEditButton whether the header shows an "Edit" button (making the
+	 *                       fields editable). When {@code false} the panel is
+	 *                       view-only.
+	 */
+	public RetrievedDataPanel(Composite parent, boolean showEditButton) {
 		super(parent, SWT.BORDER);
 		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-		setLayout(new FillLayout());
+
+		GridLayout panelLayout = new GridLayout(1, false);
+		panelLayout.marginWidth = 0;
+		panelLayout.marginHeight = 0;
+		panelLayout.verticalSpacing = 0;
+		setLayout(panelLayout);
+
+		createHeaderBar(this, showEditButton);
 
 		scroll = new ScrolledComposite(this, SWT.H_SCROLL | SWT.V_SCROLL);
+		scroll.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		scroll.setExpandHorizontal(true);
 		scroll.setExpandVertical(true);
 
@@ -99,27 +116,45 @@ public class RetrievedDataPanel extends Composite {
 		layout.marginHeight = 6;
 		content.setLayout(layout);
 
-		Label header = new Label(content, SWT.NONE);
-		header.setText("Retrieved Data");
-		header.setToolTipText("Displayed data read from the selected personalization profile");
-		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
-		GridData headerData = new GridData(SWT.FILL, SWT.CENTER, true, false);
-		headerData.horizontalSpan = 3;
-		header.setLayoutData(headerData);
-
 		for (int i = 0; i < FIELDS.length; i++) {
 			createFieldBlock(content, FIELDS[i][0], i);
 		}
 
 		scroll.setContent(content);
 		scroll.addListener(SWT.Resize, e -> refreshScrollMinSize());
-		// Initialise the per-field heights (and the scroll size) for the empty state.
+		// Initialise the empty state, the field heights and the read-only styling.
 		clear();
+		setEditing(false);
+	}
+
+	/** Fixed title row with the "Retrieved Data" label and (optionally) the "Edit" button. */
+	private void createHeaderBar(Composite parent, boolean showEditButton) {
+		Composite headerBar = new Composite(parent, SWT.NONE);
+		headerBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		headerBar.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		GridLayout headerLayout = new GridLayout(showEditButton ? 2 : 1, false);
+		headerLayout.marginWidth = 6;
+		headerLayout.marginHeight = 6;
+		headerBar.setLayout(headerLayout);
+
+		Label header = new Label(headerBar, SWT.NONE);
+		header.setText("Retrieved Data");
+		header.setToolTipText("Displayed data read from the selected personalization profile");
+		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
+		header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+		if (showEditButton) {
+			editButton = new Button(headerBar, SWT.PUSH);
+			editButton.setText("Edit");
+			editButton.setToolTipText("Make the fields editable");
+			editButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
+			editButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> setEditing(!editing)));
+		}
 	}
 
 	private void createFieldBlock(Composite parent, String labelText, int index) {
 		Composite fieldComposite = new Composite(parent, SWT.NONE);
-		GridData fieldData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
+		GridData fieldData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		fieldData.widthHint = FIELD_WIDTH;
 		fieldComposite.setLayoutData(fieldData);
 
@@ -135,22 +170,25 @@ public class RetrievedDataPanel extends Composite {
 		lbl.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 		lbl.setToolTipText(labelText);
 
-		// Each value sits in its own scroller: it wraps at VALUE_WIDTH and shows a
-		// vertical scrollbar once it needs more than MIN_VISIBLE_LINES lines. A
-		// horizontal scrollbar only appears for content that cannot be wrapped.
-		ScrolledComposite valueScroll = new ScrolledComposite(fieldComposite, SWT.H_SCROLL | SWT.V_SCROLL);
-		GridData valueScrollData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
-		valueScrollData.widthHint = VALUE_WIDTH;
-		valueScroll.setLayoutData(valueScrollData);
-		valueScroll.setExpandHorizontal(true);
-		valueScroll.setExpandVertical(true);
-
-		Label value = new Label(valueScroll, SWT.WRAP);
+		// Multi-line, wrapping value sized to its content (at least MIN_VISIBLE_LINES
+		// lines). No own scrollbar. The panel scrolls when the fields don't all fit.
+		// Read-only until the Edit button is pressed.
+		Text value = new Text(fieldComposite, SWT.MULTI | SWT.WRAP);
+		value.setEditable(false);
 		value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
-		valueScroll.setContent(value);
+		GridData valueData = new GridData(SWT.FILL, SWT.TOP, true, false);
+		valueData.widthHint = VALUE_WIDTH;
+		value.setLayoutData(valueData);
+		// While editing, let the field grow with the typed text.
+		value.addModifyListener(e -> {
+			if (!updating) {
+				applyFieldHeight(index);
+				content.layout(true, true);
+				refreshScrollMinSize();
+			}
+		});
 
-		valueScrolls[index] = valueScroll;
-		valueLabels[index] = value;
+		valueFields[index] = value;
 	}
 
 	/**
@@ -166,8 +204,13 @@ public class RetrievedDataPanel extends Composite {
 		}
 		DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
 				HexString.toByteArray(DefaultPersonalization.AID_EID));
-		for (int i = 0; i < valueLabels.length; i++) {
-			setFieldValue(i, extractValueOrDefault(getDatagroupContent(perso, FIELDS[i][1], dfApplEID), "---"));
+		updating = true;
+		try {
+			for (int i = 0; i < valueFields.length; i++) {
+				setFieldValue(i, extractValueOrDefault(getDatagroupContent(perso, FIELDS[i][1], dfApplEID), "---"));
+			}
+		} finally {
+			updating = false;
 		}
 		content.layout(true, true);
 		refreshScrollMinSize();
@@ -175,65 +218,76 @@ public class RetrievedDataPanel extends Composite {
 
 	/** Clears all value fields. */
 	public void clear() {
-		for (int i = 0; i < valueLabels.length; i++) {
-			setFieldValue(i, "");
+		updating = true;
+		try {
+			for (int i = 0; i < valueFields.length; i++) {
+				setFieldValue(i, "");
+			}
+		} finally {
+			updating = false;
 		}
 		content.layout(true, true);
 		refreshScrollMinSize();
 	}
 
 	/**
-	 * Sets a single field's value and adjusts its scroller: the value wraps at
-	 * VALUE_WIDTH and grows over multiple lines. At least {@link #MIN_VISIBLE_LINES}
-	 * lines are shown before a vertical scrollbar appears. A horizontal scrollbar is
-	 * only used for content that cannot be wrapped (e.g. a single very long token).
+	 * Toggles edit mode: makes every value editable (and lighter) or read-only
+	 * again, and updates the button label accordingly.
 	 */
+	private void setEditing(boolean editing) {
+		this.editing = editing;
+		Color bg = getDisplay().getSystemColor(editing ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND);
+		for (Text value : valueFields) {
+			if (value != null && !value.isDisposed()) {
+				value.setEditable(editing);
+				value.setBackground(bg);
+			}
+		}
+		if (editButton != null && !editButton.isDisposed()) {
+			editButton.setText(editing ? "Done" : "Edit");
+			editButton.setToolTipText(editing ? "Stop editing the fields" : "Make the fields editable");
+		}
+	}
+
+	/** Sets a single field's value and its height. */
 	private void setFieldValue(int index, String text) {
-		Label value = valueLabels[index];
-		ScrolledComposite valueScroll = valueScrolls[index];
+		Text value = valueFields[index];
 		if (value == null || value.isDisposed()) {
 			return;
 		}
 		value.setText(text);
 		value.setToolTipText(text.isEmpty() ? null : text);
+		applyFieldHeight(index);
+	}
 
-		// Wrap the value at VALUE_WIDTH and take the resulting (wrapped) size as natural.
-		Point natural = value.computeSize(VALUE_WIDTH, SWT.DEFAULT);
-		valueScroll.setMinSize(natural);
-
-		int maxHeight = maxVisibleHeight(value);
-		boolean needsHorizontal = natural.x > VALUE_WIDTH;
-		boolean needsVertical = natural.y > maxHeight;
-		GridData gd = (GridData) valueScroll.getLayoutData();
-		// Reserve room for whichever scrollbar appears so the value is never clipped
-		// (the scrollbar sits in the reserved space, next to the full-size content).
-		gd.widthHint = VALUE_WIDTH + (needsVertical ? SCROLLBAR_SIZE : 0);
-		gd.heightHint = Math.min(natural.y, maxHeight) + (needsHorizontal ? SCROLLBAR_SIZE : 0);
+	/** Sizes a field to fit its content, but never below {@link #MIN_VISIBLE_LINES} lines. */
+	private void applyFieldHeight(int index) {
+		Text value = valueFields[index];
+		if (value == null || value.isDisposed()) {
+			return;
+		}
+		int natural = value.computeSize(VALUE_WIDTH, SWT.DEFAULT).y;
+		((GridData) value.getLayoutData()).heightHint = Math.max(natural, minLinesHeight(value));
 	}
 
 	/**
-	 * @return the height that shows {@link #MIN_VISIBLE_LINES} lines of the value's
-	 *         font (plus a little padding), i.e. the point where the vertical
-	 *         scrollbar starts.
+	 * @return the height that fits {@link #MIN_VISIBLE_LINES} lines of the value's font.
 	 */
-	private int maxVisibleHeight(Label value) {
+	private int minLinesHeight(Text value) {
 		GC gc = new GC(value);
 		int lineHeight = gc.getFontMetrics().getHeight();
 		gc.dispose();
-		return lineHeight * MIN_VISIBLE_LINES + 6;
+		return lineHeight * MIN_VISIBLE_LINES + 10;
 	}
 
 	/**
-	 * Recomputes the scrollable content size so the panel-level vertical scrollbar
-	 * appears whenever the content is taller than the visible area.
+	 * Recomputes the scrollable content size so the panel-level scrollbars appear
+	 * whenever the content does not fully fit the visible area.
 	 */
 	private void refreshScrollMinSize() {
 		if (scroll == null || scroll.isDisposed()) {
 			return;
 		}
-		// Use the content's natural size so the panel shows a horizontal and/or vertical
-		// scrollbar whenever the content does not fully fit the visible area. Nothing is
-		// clipped because everything stays reachable by scrolling.
 		scroll.setMinSize(content.computeSize(SWT.DEFAULT, SWT.DEFAULT));
 	}
 

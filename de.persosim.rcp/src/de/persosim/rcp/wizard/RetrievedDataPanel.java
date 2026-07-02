@@ -63,7 +63,7 @@ public class RetrievedDataPanel extends Composite {
 			{ "Family Name [DG5]", OrderedFileList.FID_DG5 },
 			{ "Birth Name [DG13]", OrderedFileList.FID_DG13 },
 			{ "Given Name(s) [DG4]", OrderedFileList.FID_DG4 },
-			{ "Academic Title [DG7]", OrderedFileList.FID_DG7 },
+			{ "Doctoral Degree [DG7]", OrderedFileList.FID_DG7 },
 			{ "Date of Birth [DG8]", OrderedFileList.FID_DG8 },
 			{ "Place of Birth [DG9]", OrderedFileList.FID_DG9 },
 			{ "Address [DG17]", OrderedFileList.FID_DG17 },
@@ -71,7 +71,8 @@ public class RetrievedDataPanel extends Composite {
 			{ "Nationality [DG10]", OrderedFileList.FID_DG10 },
 			{ "Religious/\nArtistic Name [DG6]", OrderedFileList.FID_DG6 },
 			{ "Issuing Country [DG2]", OrderedFileList.FID_DG2 },
-			{ "Valid until [DG3]", OrderedFileList.FID_DG3 } };
+			{ "Valid until [DG3]", OrderedFileList.FID_DG3 },
+			{ "Municipality ID [DG18]", OrderedFileList.FID_DG18 } };
 
 	private final Label[] valueLabels = new Label[FIELDS.length];
 	private final ScrolledComposite[] valueScrolls = new ScrolledComposite[FIELDS.length];
@@ -275,7 +276,17 @@ public class RetrievedDataPanel extends Composite {
 			return new String(tlv.getValueField(), StandardCharsets.US_ASCII);
 		} else if (tlv.getTlvTag().equals(TlvConstants.TAG_UTF8_STRING)) {
 			return new String(tlv.getValueField(), StandardCharsets.UTF_8);
-		}
-		return new String(tlv.getValueField());
+		} else if (tlv.getTlvTag().equals(TlvConstants.TAG_OCTET_STRING)) {
+	        return bytesToHex(tlv.getValueField());
+	    }
+	    return new String(tlv.getValueField());
+	}
+
+	private String bytesToHex(byte[] bytes) {
+	    StringBuilder sb = new StringBuilder(bytes.length * 2);
+	    for (byte b : bytes) {
+	        sb.append(String.format("%02X", b));
+	    }
+	    return sb.toString();
 	}
 }

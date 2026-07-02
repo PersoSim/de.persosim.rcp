@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <application:Application xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:advanced="http://www.eclipse.org/ui/2010/UIModel/application/ui/advanced" xmlns:application="http://www.eclipse.org/ui/2010/UIModel/application" xmlns:basic="http://www.eclipse.org/ui/2010/UIModel/application/ui/basic" xmi:id="_SQlckDjUEeSelJkO-XchnA" elementId="de.persosim.rcp.application" bindingContexts="_SQlcmTjUEeSelJkO-XchnA">
-  <children xsi:type="basic:Window" xmi:id="__TotQEOhEfGo7Men31H4WQ" elementId="de.persosim.rcp.window.persosim" label="PersoSim" width="1200" height="700">
+  <children xsi:type="basic:Window" xmi:id="__TotQEOhEfGo7Men31H4WQ" elementId="de.persosim.rcp.window.persosim" label="PersoSim" iconURI="platform:/plugin/de.persosim.rcp/icons/PersoSim_Logo_48_white-background.png" width="1200" height="700">
     <children xsi:type="advanced:Area" xmi:id="_IQxjMEOpEfGo7Men31H4WQ" elementId="de.persosim.rcp.wizard.area">
       <children xsi:type="basic:Part" xmi:id="_Kl33kFs9EfGrp4HfDIDhrA" elementId="de.persosim.driver.connector.ui.parts.reader" visible="false" contributionURI="bundleclass://de.persosim.driver.connector.ui/de.persosim.driver.connector.ui.parts.ReaderPart"/>
       <children xsi:type="basic:Part" xmi:id="_h5hikD8VEfGNn5-_eE66lg" elementId="de.persosim.rcp.wizard.WizardPart" contributionURI="bundleclass://de.persosim.rcp/de.persosim.rcp.wizard.WizardPart"/>
@@ -18,7 +18,7 @@
   </rootContext>
   <commands xmi:id="_SQlcnDjUEeSelJkO-XchnA" elementId="org.eclipse.ui.file.exit" commandName="Quit Command"/>
   <commands xmi:id="_SQlcpjjUEeSelJkO-XchnA" elementId="org.eclipse.ui.help.aboutAction" commandName="About Command"/>
-  <commands xmi:id="_bnsfgD8SEfGNn5-_eE66lg" elementId="de.persosim.rcp.command.openPersoSimWizard" commandName="Open PersoSim Wizard" commandIconURI="platform:/plugin/de.persosim.rcp/icons/persosim256.png"/>
+  <commands xmi:id="_bnsfgD8SEfGNn5-_eE66lg" elementId="de.persosim.rcp.command.openPersoSimWizard" commandName="Open PersoSim Wizard" commandIconURI="platform:/plugin/de.persosim.rcp/icons/PersoSim_Logo_256_white-background.png"/>
   <addons xmi:id="_SQlckjjUEeSelJkO-XchnA" elementId="org.eclipse.e4.core.commands.service" contributionURI="bundleclass://org.eclipse.e4.core.commands/org.eclipse.e4.core.commands.CommandServiceAddon"/>
   <addons xmi:id="_SQlckzjUEeSelJkO-XchnA" elementId="org.eclipse.e4.ui.contexts.service" contributionURI="bundleclass://org.eclipse.e4.ui.services/org.eclipse.e4.ui.services.ContextServiceAddon"/>
   <addons xmi:id="_SQlclDjUEeSelJkO-XchnA" elementId="org.eclipse.e4.ui.bindings.service" contributionURI="bundleclass://org.eclipse.e4.ui.bindings/org.eclipse.e4.ui.bindings.BindingServiceAddon"/>

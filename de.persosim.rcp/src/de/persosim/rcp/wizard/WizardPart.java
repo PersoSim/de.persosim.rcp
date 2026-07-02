@@ -5,6 +5,7 @@ import org.eclipse.e4.ui.workbench.modeling.EPartService;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.graphics.Image;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
@@ -23,6 +24,17 @@ public class WizardPart {
     @PostConstruct
     public void createUI(Composite parent) {
         Display display = parent.getDisplay();
+        
+        parent.getDisplay().asyncExec(() -> {
+            if (!parent.getShell().isDisposed()) {
+
+                Image image = new Image(display,
+                    getClass().getResourceAsStream(
+                        "/icons/PersoSim_Logo_48_white-background.png"));
+
+                parent.getShell().setImage(image);
+            }
+        });
 
         try {
             FontManager.loadFont(display);

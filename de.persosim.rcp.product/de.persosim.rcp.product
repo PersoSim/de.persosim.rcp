@@ -3,7 +3,6 @@
 
 <product name="PersoSim RCP" uid="de.persosim.rcp.product" id="de.persosim.rcp.product" application="org.eclipse.e4.ui.workbench.swt.E4Application" version="1.6.3.qualifier" type="features" includeLaunchers="true" autoIncludeRequirements="true">
 
-
    <configIni use="default">
    </configIni>
 
@@ -26,7 +25,8 @@
    <launcher name="PersoSim">
       <linux icon="/repos/de.persosim.rcp/de.persosim.rcp/icons/PersoSim_Logo_48_white-background.xpm"/>
       <macosx icon="/repos/de.persosim.rcp/de.persosim.rcp/icons/PersoSim_Logo_48_white-background.icns"/>
-      <win useIco="false">
+      <win useIco="true">
+         <ico path="/de.persosim.rcp/icons/PersoSim_Logo_48_white-background_32bit.ico"/>
          <bmp
             winSmallHigh="/de.persosim.rcp/icons/PersoSim_Logo_16_white-background_32bit.bmp"
             winSmallLow="/de.persosim.rcp/icons/PersoSim_Logo_16_white-background_8bit.bmp"
@@ -37,7 +37,6 @@
             winExtraLargeHigh="/de.persosim.rcp/icons/PersoSim_Logo_256_white-background_32bit.bmp"/>
       </win>
    </launcher>
-
 
    <vm>
    </vm>

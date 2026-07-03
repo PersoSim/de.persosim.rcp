@@ -24,6 +24,7 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
@@ -104,6 +105,7 @@ public class ProfileSelection extends Composite {
 	private DefaultPersonalization selectedPerso;
 
 	private RetrievedDataPanel retrievedData;
+	private Composite leftComposite;
 
 	/** Controls the blinking red highlight border around the "Selected File" field. */
 	private boolean blinkBorderVisible;
@@ -172,7 +174,7 @@ public class ProfileSelection extends Composite {
 	}
 
 	private void createLeftArea(Composite parent) {
-		Composite leftComposite = new Composite(parent, SWT.BORDER);
+		leftComposite = new Composite(parent, SWT.BORDER);
 		GridData leftData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
 		leftData.widthHint = 300;
 		leftComposite.setLayoutData(leftData);
@@ -256,6 +258,9 @@ public class ProfileSelection extends Composite {
 		lblSelectedFile.setLayoutData(fileLabelData);
 
 		profileFile = new Text(leftComposite, SWT.BORDER);
+		// Never editable: it is a display-only field. It stays enabled (see
+		// setProfileSelectionEnabled) so the full path is always visible on hover.
+		profileFile.setEditable(false);
 		GridData fileTextData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		fileTextData.widthHint = INPUT_WIDTH;
 		profileFile.setLayoutData(fileTextData);
@@ -354,6 +359,25 @@ public class ProfileSelection extends Composite {
 		rightData.heightHint = 350;
 		rightData.minimumHeight = 350;
 		retrievedData.setLayoutData(rightData);
+		// While the Retrieved Data is being edited, the profile must not be changed.
+		retrievedData.setEditListener(editing -> setProfileSelectionEnabled(!editing));
+	}
+
+	/**
+	 * Enables or disables the profile-selection controls in the left area, to lock the profile while
+	 * the Retrieved Data is edited. The "Selected File" field stays enabled so its hover tooltip (full
+	 * path) keeps working.
+	 */
+	private void setProfileSelectionEnabled(boolean enabled) {
+		if (leftComposite == null || leftComposite.isDisposed()) {
+			return;
+		}
+		for (Control child : leftComposite.getChildren()) {
+			if (child == profileFile) {
+				continue; // keep enabled so the full-path tooltip still shows on hover
+			}
+			child.setEnabled(enabled);
+		}
 	}
 
 	private void onProfileSelected(String profileName) {

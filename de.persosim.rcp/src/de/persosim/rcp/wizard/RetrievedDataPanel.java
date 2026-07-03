@@ -4,6 +4,7 @@ import static org.globaltester.logging.BasicLogger.logException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.StringJoiner;
+import java.util.function.Consumer;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
@@ -93,6 +94,8 @@ public class RetrievedDataPanel extends Composite {
 	private boolean dirty;
 	/** Profile file name shown in the header while editing. */
 	private String profileName = "";
+	/** Notified with the new edit state whenever edit mode is toggled. */
+	private Consumer<Boolean> editListener;
 
 	/**
 	 * @param parent         the parent composite
@@ -265,6 +268,16 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
+	 * Registers a callback invoked with the new edit state whenever edit mode is
+	 * toggled (e.g. to disable profile selection while editing).
+	 *
+	 * @param listener the callback, or {@code null} to clear it
+	 */
+	public void setEditListener(Consumer<Boolean> listener) {
+		this.editListener = listener;
+	}
+
+	/**
 	 * Updates the title: "Retrieved Data" normally, or "Edit Retrieved Data - &lt;profile&gt;"
 	 * while editing. A trailing "*" is appended whenever a value has been changed.
 	 */
@@ -298,6 +311,9 @@ public class RetrievedDataPanel extends Composite {
 			editButton.setToolTipText(editing ? "Stop editing the fields" : "Make the fields editable");
 		}
 		updateHeaderText();
+		if (editListener != null) {
+			editListener.accept(editing);
+		}
 	}
 
 	/** Sets a single field's value (the change baseline) and its height. */

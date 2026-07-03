@@ -355,8 +355,7 @@ public class Simulation extends Composite {
 					PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_PIN),
 					PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_PIN));
 			createCredentialRow(credentialPanel, "CAN:",
-					PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_CAN),
-					PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_CAN));
+					PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_CAN), null); // CAN has no reset counter
 			createCredentialRow(credentialPanel, "PUK:",
 					PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_PUK),
 					PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_PUK));
@@ -405,31 +404,32 @@ public class Simulation extends Composite {
 		retryLayout.verticalSpacing = 4;
 		retryBox.setLayout(retryLayout);
 
-		Label retryLabel = new Label(retryBox, SWT.NONE);
+		// CAN has no reset counter, so its row shows no retry/reset field. The (empty)
+		// column is kept so the CAN value field has the same width as PIN and PUK.
+		if (!"CAN:".equals(name)) {
+			Label retryLabel = new Label(retryBox, SWT.NONE);
 
-		Text retryText = new Text(retryBox, SWT.BORDER | SWT.READ_ONLY);
-		String retries;
-		if (retryCount == null)
-			retries = "<not set>";
-		else
-			retries = Integer.toString(retryCount);
-		retryText.setText(retries);
-		GridData retryTextData = new GridData(SWT.FILL, SWT.CENTER, true, false);
-		retryTextData.widthHint = 60;
-		retryText.setLayoutData(retryTextData);
-		retryText.setToolTipText("Remaining retries: " + retries);
+			Text retryText = new Text(retryBox, SWT.BORDER | SWT.READ_ONLY);
+			String retries;
+			if (retryCount == null)
+				retries = "<not set>";
+			else
+				retries = Integer.toString(retryCount);
+			retryText.setText(retries);
+			GridData retryTextData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+			retryTextData.widthHint = 60;
+			retryText.setLayoutData(retryTextData);
+			retryText.setToolTipText("Remaining retries: " + retries);
 
-		if ("PIN:".equals(name)) {
-			retryLabel.setText("Retries left:");
-			retryLabel.setToolTipText("Number of remaining attempts to reset the PIN retry counter.");
-		} else if ("CAN:".equals(name)) {
-			retryLabel.setText("Reset Count:");
-			retryLabel.setToolTipText("Number of remaining attempts.");
-		} else if ("PUK:".equals(name)) {
-			retryLabel.setText("Reset Count:");
-			retryLabel.setToolTipText("Number of remaining attempts to reset the PIN retry counter.");
+			if ("PIN:".equals(name)) {
+				retryLabel.setText("Retries left:");
+				retryLabel.setToolTipText("Number of remaining attempts to reset the PIN retry counter.");
+			} else if ("PUK:".equals(name)) {
+				retryLabel.setText("Reset Count:");
+				retryLabel.setToolTipText("Number of remaining attempts to reset the PIN retry counter.");
+			}
+
+			retryLabel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		}
-
-		retryLabel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 	}
 }

@@ -365,6 +365,7 @@ public class ProfileSelection extends Composite {
 		persoEditor.setSelection(false);
 
 		wizard.setProfileSelection(profileName);
+		retrievedData.setProfileName(profileName);
 		if (profileFile != null) {
 			String absolutePath = profileMetadataList.stream().filter(n -> profileName.equals(n.getFileName()))
 					.map(ProfileMetadata::getAbsolutePath).findFirst().orElse("");
@@ -390,6 +391,7 @@ public class ProfileSelection extends Composite {
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
 		wizard.setProfileSelection(null);
+		retrievedData.setProfileName(null);
 		setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);
 		clearRightArea();
 	}
@@ -407,6 +409,7 @@ public class ProfileSelection extends Composite {
 			profileCombo.deselectAll();
 			ProfileMetadata metadata = new ProfileMetadata(filePath.trim().replace("\\", "/"), false);
 			wizard.setProfileSelection(metadata.getFileName());
+			retrievedData.setProfileName(metadata.getFileName());
 			setProfileFileText(filePath); // tooltip = full path
 			// Keep the Retrieved Data in sync with the chosen file.
 			DefaultPersonalization perso = metadata.getPerso();
@@ -424,6 +427,7 @@ public class ProfileSelection extends Composite {
 
 	private void onProfileEditorSelected() {
 		wizard.setProfileSelection(ProcessWizard.PERSO_SIM_EDITOR);
+		retrievedData.setProfileName(ProcessWizard.PERSO_SIM_EDITOR);
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
 		setProfileFileText(ProcessWizard.PERSO_SIM_EDITOR);

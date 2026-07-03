@@ -91,6 +91,8 @@ public class RetrievedDataPanel extends Composite {
 	private boolean updating;
 	/** Global edit status: {@code true} once at least one value has been changed. */
 	private boolean dirty;
+	/** Profile file name shown in the header while editing. */
+	private String profileName = "";
 
 	/**
 	 * @param parent         the parent composite
@@ -243,12 +245,39 @@ public class RetrievedDataPanel extends Composite {
 		refreshScrollMinSize();
 	}
 
-	/** Resets the global dirty status and the "Retrieved Data" header marker. */
+	/** Resets the global dirty status and the header marker. */
 	private void resetChangeStatus() {
 		dirty = false;
-		if (header != null && !header.isDisposed()) {
-			header.setText("Retrieved Data");
+		updateHeaderText();
+	}
+
+	/**
+	 * Sets the profile file name shown in the header while editing (the same name as
+	 * in the flow bar below the pages).
+	 *
+	 * @param name the profile file name, or {@code null}
+	 */
+	public void setProfileName(String name) {
+		this.profileName = name == null ? "" : name;
+		if (editing) {
+			updateHeaderText();
 		}
+	}
+
+	/**
+	 * Updates the title: "Retrieved Data" normally, or "Edit Retrieved Data - &lt;profile&gt;"
+	 * while editing. A trailing "*" is appended whenever a value has been changed.
+	 */
+	private void updateHeaderText() {
+		if (header == null || header.isDisposed()) {
+			return;
+		}
+		String text = editing ? "Edit Retrieved Data - " + profileName : "Retrieved Data";
+		if (dirty) {
+			text += CHANGED_MARKER;
+		}
+		header.setText(text);
+		header.getParent().layout(true, true);
 	}
 
 	/**
@@ -268,6 +297,7 @@ public class RetrievedDataPanel extends Composite {
 			editButton.setText(editing ? "Done" : "Edit");
 			editButton.setToolTipText(editing ? "Stop editing the fields" : "Make the fields editable");
 		}
+		updateHeaderText();
 	}
 
 	/** Sets a single field's value (the change baseline) and its height. */
@@ -304,10 +334,7 @@ public class RetrievedDataPanel extends Composite {
 				break;
 			}
 		}
-		if (header != null && !header.isDisposed()) {
-			header.setText("Retrieved Data" + (dirty ? CHANGED_MARKER : ""));
-			header.getParent().layout(true, true);
-		}
+		updateHeaderText();
 	}
 
 	/** @return {@code true} if at least one value has been changed since it was loaded. */

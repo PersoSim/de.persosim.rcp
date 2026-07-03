@@ -36,6 +36,7 @@ import org.osgi.framework.Bundle;
 import de.persosim.simulator.CommandParser;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.DefaultPersonalization;
+import de.persosim.simulator.perso.PersonalizationFactory;
 
 class ProfileMetadata {
 	private final String absolutePath;
@@ -103,6 +104,9 @@ public class ProfileSelection extends Composite {
 
 	/** The personalization of the currently selected profile, or {@code null} if none is selected. */
 	private DefaultPersonalization selectedPerso;
+
+	/** {@code true} while the Retrieved Data is being edited (Start Simulation stays disabled then). */
+	private boolean editingActive;
 
 	private RetrievedDataPanel retrievedData;
 	private Composite leftComposite;
@@ -337,6 +341,7 @@ public class ProfileSelection extends Composite {
 	private void clearRightArea() {
 		selectedPerso = null;
 		retrievedData.clear();
+		updateStartSimulationEnabled();
 	}
 
 	private void updateRightArea(DefaultPersonalization perso) {
@@ -347,6 +352,15 @@ public class ProfileSelection extends Composite {
 		selectedPerso = perso;
 		retrievedData.update(perso);
 		redraw();
+		updateStartSimulationEnabled();
+	}
+
+	/**
+	 * Enables the "Start Simulation" button only when a profile is selected and the
+	 * Retrieved Data is not being edited, and disables (greys out) it otherwise.
+	 */
+	private void updateStartSimulationEnabled() {
+		wizard.setStartSimulationEnabled(selectedPerso != null && !editingActive);
 	}
 
 	private void createRightArea(Composite parent) {
@@ -359,8 +373,36 @@ public class ProfileSelection extends Composite {
 		rightData.heightHint = 350;
 		rightData.minimumHeight = 350;
 		retrievedData.setLayoutData(rightData);
-		// While the Retrieved Data is being edited, the profile must not be changed.
-		retrievedData.setEditListener(editing -> setProfileSelectionEnabled(!editing));
+		// While the Retrieved Data is being edited, the profile must not be changed and
+		// the simulation must not be started.
+		retrievedData.setEditListener(editing -> {
+			editingActive = editing;
+			setProfileSelectionEnabled(!editing);
+			updateStartSimulationEnabled();
+		});
+		// When the user confirms saving on "Done", write the profile to the chosen file.
+		retrievedData.setSaveHandler(this::saveSelectedPersoTo);
+	}
+
+	/**
+	 * Serializes the currently selected personalization to the given file. Invoked when
+	 * the user confirms saving the edited Retrieved Data via the panel's "Done" button.
+	 *
+	 * @param targetPath the file path chosen in the save dialog
+	 */
+	private void saveSelectedPersoTo(String targetPath) {
+		if (selectedPerso == null) {
+			MessageDialog.openWarning(getShell(), "Nothing to save", "No profile is currently selected.");
+			return;
+		}
+		try {
+			PersonalizationFactory.marshal(selectedPerso, targetPath);
+		} catch (Exception ex) {
+			logException(ex.getMessage(), ex, LogLevel.ERROR,
+					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+			MessageDialog.openError(getShell(), "Save failed",
+					"Could not save the profile to '" + targetPath + "':\n" + ex.getMessage());
+		}
 	}
 
 	/**

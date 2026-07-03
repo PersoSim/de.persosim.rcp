@@ -638,6 +638,18 @@ public class ProcessWizard {
 	}
 
 	/**
+	 * Enables or disables the "Start Simulation" button. Used to grey it out while the
+	 * Retrieved Data is being edited and re-enable it once edit mode ends.
+	 *
+	 * @param enabled {@code true} to enable the button, {@code false} to disable it
+	 */
+	public void setStartSimulationEnabled(boolean enabled) {
+		if (btnStartSimulation != null && !btnStartSimulation.isDisposed()) {
+			btnStartSimulation.setEnabled(enabled);
+		}
+	}
+
+	/**
 	 * Submits the password entered/confirmed on the Simulation page to the running
 	 * reader process. For a Standard Reader the value is delivered to the blocked
 	 * PIN/CAN/PUK request so the simulation can continue.

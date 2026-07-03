@@ -3,9 +3,12 @@ package de.persosim.rcp.wizard;
 import static org.globaltester.logging.BasicLogger.logException;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
 
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
 import org.eclipse.swt.events.SelectionListener;
@@ -15,6 +18,7 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
@@ -36,6 +40,7 @@ import de.persosim.simulator.tlv.PrimitiveTlvDataObject;
 import de.persosim.simulator.tlv.TlvConstants;
 import de.persosim.simulator.tlv.TlvDataObject;
 import de.persosim.simulator.tlv.TlvDataObjectFactory;
+import de.persosim.simulator.tlv.TlvTag;
 import de.persosim.simulator.utils.HexString;
 
 /**
@@ -96,6 +101,10 @@ public class RetrievedDataPanel extends Composite {
 	private String profileName = "";
 	/** Notified with the new edit state whenever edit mode is toggled. */
 	private Consumer<Boolean> editListener;
+	/** Invoked with the chosen target path when the user confirms saving on "Done". */
+	private Consumer<String> saveHandler;
+	/** The personalization currently displayed (the same instance held by the caller), or {@code null}. */
+	private Personalization currentPerso;
 
 	/**
 	 * @param parent         the parent composite
@@ -162,7 +171,7 @@ public class RetrievedDataPanel extends Composite {
 			editButton.setText("Edit");
 			editButton.setToolTipText("Make the fields editable");
 			editButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
-			editButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> setEditing(!editing)));
+			editButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleEditButton()));
 		}
 	}
 
@@ -218,6 +227,8 @@ public class RetrievedDataPanel extends Composite {
 			clear();
 			return;
 		}
+		currentPerso = perso;
+		updateEditButtonEnabled();
 		DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
 				HexString.toByteArray(DefaultPersonalization.AID_EID));
 		updating = true;
@@ -235,6 +246,8 @@ public class RetrievedDataPanel extends Composite {
 
 	/** Clears all value fields. */
 	public void clear() {
+		currentPerso = null;
+		updateEditButtonEnabled();
 		updating = true;
 		try {
 			for (int i = 0; i < valueFields.length; i++) {
@@ -278,6 +291,198 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
+	 * Registers a callback invoked with the chosen target path when the user confirms
+	 * saving the changed data on "Done".
+	 *
+	 * @param handler the callback, or {@code null} to clear it
+	 */
+	public void setSaveHandler(Consumer<String> handler) {
+		this.saveHandler = handler;
+	}
+
+	/**
+	 * Handles the Edit/Done button. Entering edit mode simply makes the fields editable.
+	 * Pressing "Done" with unsaved changes asks whether to save. On confirmation a
+	 * "Save As" file dialog is shown and, if a file is chosen, the registered save
+	 * handler is invoked. Cancelling the save question discards the unsaved edits and
+	 * finishes edit mode, while cancelling the file dialog keeps edit mode active so the user
+	 * can retry.
+	 */
+	private void handleEditButton() {
+		if (!editing) {
+			setEditing(true);
+			return;
+		}
+		// "Done" pressed.
+		if (!dirty) {
+			setEditing(false);
+			return;
+		}
+		boolean confirmed = MessageDialog.openConfirm(getShell(), "Save changes",
+				"The retrieved data has been changed.\n\nDo you want to save it to a file?");
+		if (!confirmed) {
+			// Cancel: discard the unsaved edits and finish edit mode.
+			revertChanges();
+			setEditing(false);
+			return;
+		}
+		String targetPath = openSaveFileDialog();
+		if (targetPath == null || targetPath.trim().isEmpty()) {
+			return; // Save dialog cancelled: stay in edit mode.
+		}
+		List<String> skipped = applyChangesToPerso();
+		if (saveHandler != null) {
+			saveHandler.accept(targetPath);
+		}
+		if (!skipped.isEmpty()) {
+			MessageDialog.openWarning(getShell(), "Some fields not saved",
+					"The following fields could not be written back to the profile and were saved unchanged:\n\n"
+							+ String.join("\n", skipped));
+		}
+		rebaseline();
+		setEditing(false);
+	}
+
+	/**
+	 * Writes every changed field value back into the corresponding data group of the
+	 * currently displayed personalization (the same instance the save handler then
+	 * serializes). Mirrors the read path in {@link #getDatagroupContent}: the data
+	 * group's TLV is re-parsed and its primitive values are replaced in the same order
+	 * they were joined for display.
+	 *
+	 * @return the (human-readable) labels of fields that could not be written back and
+	 *         were therefore left unchanged (empty if all changes were applied)
+	 */
+	private List<String> applyChangesToPerso() {
+		List<String> skipped = new ArrayList<>();
+		if (currentPerso == null) {
+			return skipped;
+		}
+		DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
+				HexString.toByteArray(DefaultPersonalization.AID_EID));
+		for (int i = 0; i < valueFields.length; i++) {
+			if (valueFields[i] == null || valueFields[i].isDisposed()) {
+				continue;
+			}
+			String current = valueFields[i].getText();
+			if (current.equals(originalValues[i])) {
+				continue; // unchanged
+			}
+			if (!writeBackField(i, current, dfApplEID)) {
+				skipped.add(FIELDS[i][0].replace("\n", " "));
+			}
+		}
+		return skipped;
+	}
+
+	/**
+	 * Applies one field's edited value to its data group. The data group content is
+	 * re-parsed, its primitive value fields are replaced in DFS order with the
+	 * comma-separated tokens of the new value (reversing the display encoding), and the
+	 * re-encoded content is stored back into the {@link ElementaryFile}.
+	 *
+	 * @return {@code true} if the value was written back; {@code false} if it was
+	 *         skipped (no such file, structure mismatch, or access denied) and the data
+	 *         group left unchanged, so the caller can report it
+	 */
+	private boolean writeBackField(int index, String newValue, CardObjectIdentifier dfParent) {
+		try {
+			ElementaryFile ef = PersonalizationHelper.getElementaryFileFromPerso(currentPerso,
+					new FileIdentifier(HexString.toByteArray(FIELDS[index][1])).getFileIdentifier(), dfParent);
+			if (ef == null) {
+				return false;
+			}
+			TlvDataObject obj = TlvDataObjectFactory.createTLVDataObject(ef.getContent());
+			List<PrimitiveTlvDataObject> primitives = new ArrayList<>();
+			collectPrimitives(primitives, obj);
+			String[] tokens = newValue.split(", ", -1);
+			if (primitives.isEmpty() || primitives.size() != tokens.length) {
+				// The value is not a simple 1:1 list of the data group's primitives
+				// (e.g. it contains ", " itself, or primitives were added/removed).
+				// Skip it to avoid writing a malformed data group.
+				return false;
+			}
+			for (int p = 0; p < primitives.size(); p++) {
+				primitives.get(p).setValue(encodeStringForTlv(primitives.get(p), tokens[p]));
+			}
+			ef.setContent(obj.toByteArray());
+			return true;
+		} catch (AccessDeniedException | RuntimeException e) {
+			logException(e.getMessage(), e, LogLevel.WARN,
+					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+			return false;
+		}
+	}
+
+	/** Collects the primitive TLV objects in depth-first order (mirrors {@link #extractPrimitiveStrings}). */
+	private void collectPrimitives(List<PrimitiveTlvDataObject> out, TlvDataObject data) {
+		if (data instanceof PrimitiveTlvDataObject primitiveData) {
+			out.add(primitiveData);
+		} else if (data instanceof ConstructedTlvDataObject constructedData) {
+			for (TlvDataObject current : constructedData.getTlvDataObjectContainer().getTlvObjects()) {
+				collectPrimitives(out, current);
+			}
+		}
+	}
+
+	/** Encodes a display string back to a primitive's value bytes (reverse of {@link #getStringFromTlv}). */
+	private byte[] encodeStringForTlv(PrimitiveTlvDataObject tlv, String value) {
+		TlvTag tag = tlv.getTlvTag();
+		if (tag.equals(TlvConstants.TAG_IA5_STRING) || tag.equals(TlvConstants.TAG_PRINTABLE_STRING)
+				|| tag.equals(TlvConstants.TAG_NUMERIC_STRING)) {
+			return value.getBytes(StandardCharsets.US_ASCII);
+		} else if (tag.equals(TlvConstants.TAG_UTF8_STRING)) {
+			return value.getBytes(StandardCharsets.UTF_8);
+		} else if (tag.equals(TlvConstants.TAG_OCTET_STRING)) {
+			return HexString.toByteArray(value);
+		}
+		return value.getBytes();
+	}
+
+	/** Opens a standard "Save As" file dialog for the profile and returns the chosen path (or {@code null}). */
+	private String openSaveFileDialog() {
+		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
+		fileDialog.setText("Save profile file");
+		fileDialog.setFilterExtensions(new String[] { "*.perso", "*.*" });
+		fileDialog.setFilterNames(new String[] { "Perso files (*.perso)", "All files (*.*)" });
+		if (!profileName.isEmpty()) {
+			fileDialog.setFileName(profileName);
+		}
+		fileDialog.setOverwrite(true);
+		return fileDialog.open();
+	}
+
+	/** Restores every field to its last loaded value and clears all change markers (discards unsaved edits). */
+	private void revertChanges() {
+		updating = true;
+		try {
+			for (int i = 0; i < valueFields.length; i++) {
+				if (valueFields[i] != null && !valueFields[i].isDisposed()) {
+					setFieldValue(i, originalValues[i]);
+				}
+			}
+		} finally {
+			updating = false;
+		}
+		resetChangeStatus();
+		content.layout(true, true);
+		refreshScrollMinSize();
+	}
+
+	/** Adopts the current field values as the new change baseline and clears all change markers. */
+	private void rebaseline() {
+		for (int i = 0; i < valueFields.length; i++) {
+			if (valueFields[i] != null && !valueFields[i].isDisposed()) {
+				originalValues[i] = valueFields[i].getText();
+			}
+			if (fieldHeaders[i] != null && !fieldHeaders[i].isDisposed()) {
+				fieldHeaders[i].setText(FIELDS[i][0]);
+			}
+		}
+		resetChangeStatus();
+	}
+
+	/**
 	 * Updates the title: "Retrieved Data" normally, or "Edit Retrieved Data - &lt;profile&gt;"
 	 * while editing. A trailing "*" is appended whenever a value has been changed.
 	 */
@@ -313,6 +518,13 @@ public class RetrievedDataPanel extends Composite {
 		updateHeaderText();
 		if (editListener != null) {
 			editListener.accept(editing);
+		}
+	}
+
+	/** Enables the "Edit" button only when a profile is loaded, and disables (greys out) it otherwise. */
+	private void updateEditButtonEnabled() {
+		if (editButton != null && !editButton.isDisposed()) {
+			editButton.setEnabled(currentPerso != null);
 		}
 	}
 

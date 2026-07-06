@@ -25,6 +25,15 @@ import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
 
+import de.persosim.rcp.checkers.AndChecker;
+import de.persosim.rcp.checkers.FieldCheckResult;
+import de.persosim.rcp.checkers.HexChecker;
+import de.persosim.rcp.checkers.IcaoDateChecker;
+import de.persosim.rcp.checkers.IcaoStringChecker;
+import de.persosim.rcp.checkers.LengthChecker;
+import de.persosim.rcp.checkers.MultiLengthChecker;
+import de.persosim.rcp.checkers.TextFieldChecker;
+import de.persosim.rcp.checkers.UpperCaseTextFieldChecker;
 import de.persosim.simulator.cardobjects.CardObjectIdentifier;
 import de.persosim.simulator.cardobjects.DedicatedFileIdentifier;
 import de.persosim.simulator.cardobjects.ElementaryFile;
@@ -85,6 +94,10 @@ public class RetrievedDataPanel extends Composite {
 
 	private final Text[] valueFields = new Text[FIELDS.length];
 	private final Label[] fieldHeaders = new Label[FIELDS.length];
+	/** Per-field warning shown below the value while editing when its checker rejects the input. */
+	private final Label[] fieldWarnings = new Label[FIELDS.length];
+	/** Per-field value checker; {@code null} means no validation. */
+	private final TextFieldChecker[] checkers = new TextFieldChecker[FIELDS.length];
 	/** The last loaded (profile) value per field, used to detect edits. */
 	private final String[] originalValues = new String[FIELDS.length];
 
@@ -141,6 +154,7 @@ public class RetrievedDataPanel extends Composite {
 
 		for (int i = 0; i < FIELDS.length; i++) {
 			createFieldBlock(content, FIELDS[i][0], i);
+			checkers[i] = createCheckerForFid(FIELDS[i][1]);
 		}
 
 		scroll.setContent(content);
@@ -208,12 +222,25 @@ public class RetrievedDataPanel extends Composite {
 			if (!updating) {
 				applyFieldHeight(index);
 				markChanged(index);
+				if (editing) {
+					validateField(index);
+				}
 				content.layout(true, true);
 				refreshScrollMinSize();
 			}
 		});
 
 		valueFields[index] = value;
+
+		// Validation message, shown below the value only while a checker rejects the input.
+		Label warning = new Label(fieldComposite, SWT.WRAP);
+		warning.setForeground(getDisplay().getSystemColor(SWT.COLOR_RED));
+		GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
+		warningData.widthHint = VALUE_WIDTH;
+		warningData.exclude = true;
+		warning.setLayoutData(warningData);
+		warning.setVisible(false);
+		fieldWarnings[index] = warning;
 	}
 
 	/**
@@ -313,12 +340,30 @@ public class RetrievedDataPanel extends Composite {
 			setEditing(true);
 			return;
 		}
-		// "Done" pressed.
-		if (!dirty) {
+		// "Done" pressed. validateAll() marks fields (yellow = warning, red = error) and returns
+		// false if at least one field is invalid (warning or error). Warnings are saved as
+		// entered. Errors are not written back, and the field's previous value is kept.
+		boolean hasInvalid = !validateAll();
+		if (hasInvalid) {
+			MessageDialog dialog = new MessageDialog(getShell(), "Invalid data", null,
+					"Some fields contain invalid values.\n\n"
+							+ "Fields marked yellow (warnings) will be saved as entered.\n"
+							+ "Fields marked red (errors) will be saved with their previous value.\n\n"
+							+ "Do you want to continue?",
+					MessageDialog.WARNING, new String[] { "Save", "Cancel" }, 1);
+			if (dialog.open() != 0) {
+				// "Cancel" (or dialog closed): stay in edit mode so the user can fix the marked fields.
+				return;
+			}
+			// "Save": restore the previous value for every field in error, so it is saved unchanged.
+			// Skip the "Save changes" confirmation below (the user already confirmed here).
+			revertInvalidFields();
+		}
+		if (!hasInvalid && !dirty) {
 			setEditing(false);
 			return;
 		}
-		boolean confirmed = MessageDialog.openConfirm(getShell(), "Save changes",
+		boolean confirmed = hasInvalid || MessageDialog.openConfirm(getShell(), "Save changes",
 				"The retrieved data has been changed.\n\nDo you want to save it to a file?");
 		if (!confirmed) {
 			// Cancel: discard the unsaved edits and finish edit mode.
@@ -505,10 +550,17 @@ public class RetrievedDataPanel extends Composite {
 	private void setEditing(boolean editing) {
 		this.editing = editing;
 		Color bg = getDisplay().getSystemColor(editing ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND);
-		for (Text value : valueFields) {
+		for (int i = 0; i < valueFields.length; i++) {
+			Text value = valueFields[i];
 			if (value != null && !value.isDisposed()) {
 				value.setEditable(editing);
 				value.setBackground(bg);
+			}
+			// Entering edit mode validates the current values, and leaving it clears any validation feedback.
+			if (editing) {
+				validateField(i);
+			} else {
+				clearWarning(i);
 			}
 		}
 		if (editButton != null && !editButton.isDisposed()) {
@@ -568,6 +620,130 @@ public class RetrievedDataPanel extends Composite {
 	/** @return {@code true} if at least one value has been changed since it was loaded. */
 	public boolean isDirty() {
 		return dirty;
+	}
+
+	/**
+	 * Returns the value checker for a data-group field. Names (DG4 to DG7, DG13) and the Place
+	 * of Birth (DG9) use {@link UpperCaseTextFieldChecker}. DG9 is validated as its
+	 * {@code ", "}-joined place string as a whole. Dates (DG3, DG8) require a valid ICAO date, country codes
+	 * (DG2, DG10) a valid ICAO string of allowed length, and the Document Type (DG1) a two-character
+	 * ICAO string. The Municipality ID (DG18) is validated as the hex encoding of its octet string.
+	 * The Address (DG17), a set of structured places with no single value field, is left unchecked
+	 * ({@code null}).
+	 *
+	 * @param fid the data group's file identifier (an {@code OrderedFileList.FID_DGnn} constant)
+	 * @return the checker to apply, or {@code null} for no validation
+	 */
+	private TextFieldChecker createCheckerForFid(String fid) {
+		if (OrderedFileList.FID_DG1.equals(fid)) {
+			return new AndChecker(new LengthChecker(2, 2), new IcaoStringChecker());
+		} else if (OrderedFileList.FID_DG2.equals(fid) || OrderedFileList.FID_DG10.equals(fid)) {
+			return new AndChecker(new MultiLengthChecker(1, 3), new IcaoStringChecker());
+		} else if (OrderedFileList.FID_DG3.equals(fid) || OrderedFileList.FID_DG8.equals(fid)) {
+			return new AndChecker(new LengthChecker(8, 8), new IcaoDateChecker(true));
+		} else if (OrderedFileList.FID_DG4.equals(fid) || OrderedFileList.FID_DG5.equals(fid)
+				|| OrderedFileList.FID_DG6.equals(fid) || OrderedFileList.FID_DG7.equals(fid)
+				|| OrderedFileList.FID_DG9.equals(fid) || OrderedFileList.FID_DG13.equals(fid)) {
+			// DG9 (Place of Birth) is validated as its joined place string.
+			return new UpperCaseTextFieldChecker();
+		} else if (OrderedFileList.FID_DG18.equals(fid)) {
+			return new HexChecker();
+		}
+		return null; // DG17: set of structured places, no single value field to check
+	}
+
+	/**
+	 * Runs the field's {@link TextFieldChecker} (if any) against its current value,
+	 * highlighting the field and showing the reason on failure (red = error, yellow = warning).
+	 *
+	 * @return the field's {@link FieldCheckResult}; {@link FieldCheckResult#OK} when the field
+	 *         has no checker or cannot be checked
+	 */
+	private FieldCheckResult validateField(int index) {
+		Text value = valueFields[index];
+		TextFieldChecker checker = checkers[index];
+		if (value == null || value.isDisposed() || checker == null) {
+			return FieldCheckResult.OK; // no validation configured for this field
+		}
+		FieldCheckResult result = checker.check(value);
+		Label warning = fieldWarnings[index];
+		if (warning != null && !warning.isDisposed()) {
+			String reason = result.getReason();
+			boolean show = !reason.isEmpty();
+			warning.setText(reason);
+			warning.setToolTipText(show ? reason : null);
+			warning.setVisible(show);
+			((GridData) warning.getLayoutData()).exclude = !show;
+			warning.getParent().requestLayout();
+		}
+		switch (result.getState()) {
+		case ERROR:
+			value.setBackground(getDisplay().getSystemColor(SWT.COLOR_RED));
+			break;
+		case WARNING:
+			value.setBackground(getDisplay().getSystemColor(SWT.COLOR_YELLOW));
+			break;
+		case OK:
+		default:
+			value.setBackground(getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
+			break;
+		}
+		return result;
+	}
+
+	/** Validates every field and relayouts. Returns {@code false} if at least one is a warning or error. */
+	private boolean validateAll() {
+		boolean allValid = true;
+		for (int i = 0; i < valueFields.length; i++) {
+			if (validateField(i).getState() != FieldCheckResult.State.OK) {
+				allValid = false;
+			}
+		}
+		content.layout(true, true);
+		refreshScrollMinSize();
+		return allValid;
+	}
+
+	/** Hides and clears a field's validation message (used when leaving edit mode). */
+	private void clearWarning(int index) {
+		Label warning = fieldWarnings[index];
+		if (warning != null && !warning.isDisposed()) {
+			warning.setText("");
+			warning.setToolTipText(null);
+			warning.setVisible(false);
+			((GridData) warning.getLayoutData()).exclude = true;
+		}
+	}
+
+	/** @return {@code true} if the field has a checker that currently reports an ERROR (red). */
+	private boolean isFieldInError(int index) {
+		Text value = valueFields[index];
+		TextFieldChecker checker = checkers[index];
+		if (value == null || value.isDisposed() || checker == null) {
+			return false;
+		}
+		return checker.check(value).getState() == FieldCheckResult.State.ERROR;
+	}
+
+	/**
+	 * Restores every field currently in error (red) to its previously loaded value, so that on
+	 * save the previous value is kept and the invalid entry is dropped. Warning (yellow) fields are
+	 * left as entered. Runs with the modify listener suppressed. The red highlight is cleared when
+	 * edit mode ends.
+	 */
+	private void revertInvalidFields() {
+		updating = true;
+		try {
+			for (int i = 0; i < valueFields.length; i++) {
+				if (isFieldInError(i)) {
+					setFieldValue(i, originalValues[i]);
+				}
+			}
+		} finally {
+			updating = false;
+		}
+		content.layout(true, true);
+		refreshScrollMinSize();
 	}
 
 	/** Sizes a field to fit its content, but never below {@link #MIN_VISIBLE_LINES} lines. */

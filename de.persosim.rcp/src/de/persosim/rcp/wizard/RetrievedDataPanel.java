@@ -352,7 +352,10 @@ public class RetrievedDataPanel extends Composite {
 							+ "Do you want to continue?",
 					MessageDialog.WARNING, new String[] { "Save", "Cancel" }, 1);
 			if (dialog.open() != 0) {
-				// "Cancel" (or dialog closed): stay in edit mode so the user can fix the marked fields.
+				// "Cancel" (or dialog closed): no further checks. Discard the unsaved edits and
+				// finish edit mode.
+				revertChanges();
+				setEditing(false);
 				return;
 			}
 			// "Save": restore the previous value for every field in error, so it is saved unchanged.

@@ -32,7 +32,6 @@ public class ProcessWizard {
 	private static final String STOP_SIMULATION = "Stop Simulation";
 
 	public static final String NO_PROFILE_SELECTED = "<No profile selected>";
-	public static final String PERSO_SIM_EDITOR = "<PersoSimEditor>";
 
 	/** Index of the "Profile Selection" page within {@link #pages}. */
 	private static final int PROFILE_SELECTION_PAGE_INDEX = 0;

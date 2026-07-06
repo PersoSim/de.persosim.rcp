@@ -89,14 +89,18 @@ public class ProfileSelection extends Composite {
 	public static final String DE_PERSOSIM_SIMULATOR_BUNDLE = "de.persosim.simulator";
 	public static final String PERSO_PATH = "personalization/profiles/";
 
+	/** Predefined profiles whose file name starts with this prefix are offered under the "UB" template. */
+	private static final String UB_PROFILE_PREFIX = "ProfileUB";
+
 	private static final int INPUT_WIDTH = 240;
 
 	private Combo profileCombo;
+	private Combo ubProfileCombo;
 	private Text profileFile;
 
 	private Button predefinedPersoTemplate;
+	private Button predefinedUbPersoTemplate;
 	private Button persoFromFile;
-	private Button persoEditor;
 
 	private final ProcessWizard wizard;
 
@@ -213,20 +217,62 @@ public class ProfileSelection extends Composite {
 
 		populateProfileList();
 
+		// Split the predefined profiles: the "UB" profiles get their own radio + dropdown below,
+		// and are removed from this (default) template's dropdown.
+		String[] nonUbProfiles = profileMetadataList.stream().map(ProfileMetadata::getFileName)
+				.filter(name -> !name.startsWith(UB_PROFILE_PREFIX)).toArray(String[]::new);
+		String[] ubProfiles = profileMetadataList.stream().map(ProfileMetadata::getFileName)
+				.filter(name -> name.startsWith(UB_PROFILE_PREFIX)).toArray(String[]::new);
+
 		profileCombo = new Combo(leftComposite, SWT.DROP_DOWN | SWT.READ_ONLY);
-		profileCombo.setItems(profileMetadataList.stream().map(p -> p.getFileName()).toArray(String[]::new));
-		if (profileMetadataList.size() > 1) {
+		profileCombo.setItems(nonUbProfiles);
+		if (nonUbProfiles.length > 1) {
 			profileCombo.select(1);
-		} else if (!profileMetadataList.isEmpty()) {
+		} else if (nonUbProfiles.length > 0) {
 			profileCombo.select(0);
 		}
 		GridData comboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		comboData.widthHint = INPUT_WIDTH;
 		profileCombo.setLayoutData(comboData);
-		profileCombo.setToolTipText("Available profiles: "
-				+ String.join(", ", profileMetadataList.stream().map(ProfileMetadata::getFileName).toList()));
+		profileCombo.setToolTipText("Available profiles: " + String.join(", ", nonUbProfiles));
 		profileCombo.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
 			String selected = profileCombo.getText().trim();
+			if (!selected.isEmpty()) {
+				onProfileSelected(selected);
+			}
+		}));
+
+		predefinedUbPersoTemplate = new Button(leftComposite, SWT.RADIO);
+		predefinedUbPersoTemplate.setText("Predefined UB Perso Template");
+		predefinedUbPersoTemplate.setToolTipText("Use a predefined UB personalization template");
+		predefinedUbPersoTemplate.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+			if (predefinedUbPersoTemplate.getSelection()) {
+				String selected = ubProfileCombo.getText().trim();
+				if (!selected.isEmpty()) {
+					onProfileSelected(selected);
+				} else {
+					// UB template chosen but nothing selected in the dropdown.
+					wizard.setProfileSelection(null);
+					clearRightArea();
+				}
+			}
+		}));
+
+		Label lblSelectTheUbProfile = new Label(leftComposite, SWT.NONE);
+		lblSelectTheUbProfile.setText("Select the profile:");
+		lblSelectTheUbProfile.setToolTipText("Choose a UB personalization profile from the list");
+
+		ubProfileCombo = new Combo(leftComposite, SWT.DROP_DOWN | SWT.READ_ONLY);
+		ubProfileCombo.setItems(ubProfiles);
+		if (ubProfiles.length > 0) {
+			ubProfileCombo.select(0);
+		}
+		GridData ubComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+		ubComboData.widthHint = INPUT_WIDTH;
+		ubProfileCombo.setLayoutData(ubComboData);
+		ubProfileCombo.setToolTipText("Available UB profiles: " + String.join(", ", ubProfiles));
+		ubProfileCombo.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+			String selected = ubProfileCombo.getText().trim();
 			if (!selected.isEmpty()) {
 				onProfileSelected(selected);
 			}
@@ -241,16 +287,6 @@ public class ProfileSelection extends Composite {
 				if (persoFromFile.getSelection()) {
 					onProfileFileSelected();
 				}
-			}
-		});
-
-		persoEditor = new Button(leftComposite, SWT.RADIO);
-		persoEditor.setText("PersoSim Editor");
-		persoEditor.setToolTipText("Edit a personalization interactively in the PersoSim Editor");
-		persoEditor.addSelectionListener(new SelectionAdapter() {
-			@Override
-			public void widgetSelected(SelectionEvent e) {
-				onProfileEditorSelected();
 			}
 		});
 
@@ -423,12 +459,20 @@ public class ProfileSelection extends Composite {
 	}
 
 	private void onProfileSelected(String profileName) {
-		// Selecting a profile from the dropdown implies the "Predefined Perso
-		// Template" source. Switch the radio group accordingly (SWT does not
+		// Selecting a profile from a dropdown implies one of the predefined-template sources;
+		// UB profiles belong to the "Predefined UB Perso Template" radio, all others to the
+		// "Predefined Perso Template" radio. Switch the radio group accordingly (SWT does not
 		// deselect sibling radios on programmatic setSelection, so do it manually).
-		predefinedPersoTemplate.setSelection(true);
+		boolean isUbProfile = profileName.startsWith(UB_PROFILE_PREFIX);
+		predefinedPersoTemplate.setSelection(!isUbProfile);
+		predefinedUbPersoTemplate.setSelection(isUbProfile);
 		persoFromFile.setSelection(false);
-		persoEditor.setSelection(false);
+		// Keep the non-active template's dropdown from showing a competing selection.
+		if (isUbProfile) {
+			profileCombo.deselectAll();
+		} else {
+			ubProfileCombo.deselectAll();
+		}
 
 		wizard.setProfileSelection(profileName);
 		retrievedData.setProfileName(profileName);
@@ -453,9 +497,16 @@ public class ProfileSelection extends Composite {
 		updateRightArea(perso);
 	}
 
-	private void handleNoProfileSelected() {
+	/** Clears the selection in both predefined-template dropdowns. */
+	private void clearProfileCombos() {
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
+		ubProfileCombo.clearSelection();
+		ubProfileCombo.deselectAll();
+	}
+
+	private void handleNoProfileSelected() {
+		clearProfileCombos();
 		wizard.setProfileSelection(null);
 		retrievedData.setProfileName(null);
 		setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);
@@ -471,8 +522,7 @@ public class ProfileSelection extends Composite {
 
 		String filePath = fileDialog.open();
 		if (filePath != null && !filePath.trim().isEmpty()) {
-			profileCombo.clearSelection();
-			profileCombo.deselectAll();
+			clearProfileCombos();
 			ProfileMetadata metadata = new ProfileMetadata(filePath.trim().replace("\\", "/"), false);
 			wizard.setProfileSelection(metadata.getFileName());
 			retrievedData.setProfileName(metadata.getFileName());
@@ -489,14 +539,5 @@ public class ProfileSelection extends Composite {
 			// File dialog cancelled with no file chosen: no profile is selected.
 			handleNoProfileSelected();
 		}
-	}
-
-	private void onProfileEditorSelected() {
-		wizard.setProfileSelection(ProcessWizard.PERSO_SIM_EDITOR);
-		retrievedData.setProfileName(ProcessWizard.PERSO_SIM_EDITOR);
-		profileCombo.clearSelection();
-		profileCombo.deselectAll();
-		setProfileFileText(ProcessWizard.PERSO_SIM_EDITOR);
-		clearRightArea(); // no file loaded in editor mode
 	}
 }

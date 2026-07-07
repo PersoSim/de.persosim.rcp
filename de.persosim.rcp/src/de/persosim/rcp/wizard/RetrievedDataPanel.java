@@ -118,6 +118,12 @@ public class RetrievedDataPanel extends Composite {
 	private Consumer<String> saveHandler;
 	/** The personalization currently displayed (the same instance held by the caller), or {@code null}. */
 	private Personalization currentPerso;
+	/** Own structured editing area for the Address (DG17), shown only while editing. */
+	private PlaceEditPanel placePanel;
+	/** The generic (comma-separated) Address (DG17) field block, shown while not editing. */
+	private Composite placeTextComposite;
+	/** Index of the Address (DG17) field in {@link #FIELDS}. */
+	private int placeFieldIndex = -1;
 
 	/**
 	 * @param parent         the parent composite
@@ -153,7 +159,12 @@ public class RetrievedDataPanel extends Composite {
 		content.setLayout(layout);
 
 		for (int i = 0; i < FIELDS.length; i++) {
-			createFieldBlock(content, FIELDS[i][0], i);
+			Composite fieldBlock = createFieldBlock(content, FIELDS[i][0], i);
+			if (OrderedFileList.FID_DG17.equals(FIELDS[i][1])) {
+				placeFieldIndex = i;
+				placeTextComposite = fieldBlock;
+				createPlaceBlock(content, FIELDS[i][0]);
+			}
 			checkers[i] = createCheckerForFid(FIELDS[i][1]);
 		}
 
@@ -189,7 +200,7 @@ public class RetrievedDataPanel extends Composite {
 		}
 	}
 
-	private void createFieldBlock(Composite parent, String labelText, int index) {
+	private Composite createFieldBlock(Composite parent, String labelText, int index) {
 		Composite fieldComposite = new Composite(parent, SWT.NONE);
 		GridData fieldData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		fieldData.widthHint = FIELD_WIDTH;
@@ -241,6 +252,41 @@ public class RetrievedDataPanel extends Composite {
 		warning.setLayoutData(warningData);
 		warning.setVisible(false);
 		fieldWarnings[index] = warning;
+		return fieldComposite;
+	}
+
+	/**
+	 * Creates the structured {@link PlaceEditPanel} for the Address (DG17), spanning the full
+	 * panel width. It is hidden (excluded from the layout) by default and only shown in place
+	 * of the generic comma-separated Address field while editing (see {@link #setEditing}).
+	 */
+	private void createPlaceBlock(Composite parent, String labelText) {
+		placePanel = new PlaceEditPanel(parent, labelText);
+		GridData gd = new GridData(SWT.FILL, SWT.TOP, true, false);
+		gd.horizontalSpan = 3;
+		gd.exclude = true;
+		placePanel.setLayoutData(gd);
+		placePanel.setVisible(false);
+		placePanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		placePanel.setChangeListener(this::onPlaceChanged);
+	}
+
+	/** Recomputes the dirty state after the place panel changed and re-layouts the content. */
+	private void onPlaceChanged() {
+		dirty = false;
+		for (int i = 0; i < valueFields.length; i++) {
+			if (valueFields[i] != null && !valueFields[i].isDisposed()
+					&& !valueFields[i].getText().equals(originalValues[i])) {
+				dirty = true;
+				break;
+			}
+		}
+		if (!dirty && placePanel != null && placePanel.isDirty()) {
+			dirty = true;
+		}
+		updateHeaderText();
+		content.layout(true, true);
+		refreshScrollMinSize();
 	}
 
 	/**
@@ -282,6 +328,9 @@ public class RetrievedDataPanel extends Composite {
 			}
 		} finally {
 			updating = false;
+		}
+		if (placePanel != null && !placePanel.isDisposed()) {
+			placePanel.clear();
 		}
 		resetChangeStatus();
 		content.layout(true, true);
@@ -409,6 +458,12 @@ public class RetrievedDataPanel extends Composite {
 		DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
 				HexString.toByteArray(DefaultPersonalization.AID_EID));
 		for (int i = 0; i < valueFields.length; i++) {
+			if (i == placeFieldIndex) {
+				if (placePanel != null && placePanel.isDirty() && !writeBackPlace(dfApplEID)) {
+					skipped.add(FIELDS[i][0].replace("\n", " "));
+				}
+				continue;
+			}
 			if (valueFields[i] == null || valueFields[i].isDisposed()) {
 				continue;
 			}
@@ -454,6 +509,51 @@ public class RetrievedDataPanel extends Composite {
 				primitives.get(p).setValue(encodeStringForTlv(primitives.get(p), tokens[p]));
 			}
 			ef.setContent(obj.toByteArray());
+			return true;
+		} catch (AccessDeniedException | RuntimeException e) {
+			logException(e.getMessage(), e, LogLevel.WARN,
+					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+			return false;
+		}
+	}
+
+	/** Loads the Address (DG17) content of the given personalization into the place panel. */
+	private void loadPlace(Personalization perso, CardObjectIdentifier dfParent) {
+		if (placePanel == null || placePanel.isDisposed()) {
+			return;
+		}
+		byte[] content = null;
+		try {
+			ElementaryFile ef = PersonalizationHelper.getElementaryFileFromPerso(perso,
+					new FileIdentifier(HexString.toByteArray(OrderedFileList.FID_DG17)).getFileIdentifier(), dfParent);
+			if (ef != null) {
+				content = ef.getContent();
+			}
+		} catch (AccessDeniedException | RuntimeException e) {
+			logException(e.getMessage(), e, LogLevel.WARN,
+					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+		}
+		placePanel.load(content);
+	}
+
+	/**
+	 * Writes the place panel's current content back into the Address (DG17) elementary file.
+	 *
+	 * @return {@code true} if the content was written; {@code false} if it was skipped (no such
+	 *         file or access denied) so the caller can report it
+	 */
+	private boolean writeBackPlace(CardObjectIdentifier dfParent) {
+		try {
+			ElementaryFile ef = PersonalizationHelper.getElementaryFileFromPerso(currentPerso,
+					new FileIdentifier(HexString.toByteArray(OrderedFileList.FID_DG17)).getFileIdentifier(), dfParent);
+			if (ef == null) {
+				return false;
+			}
+			byte[] content = placePanel.getContent();
+			if (content == null) {
+				return false;
+			}
+			ef.setContent(content);
 			return true;
 		} catch (AccessDeniedException | RuntimeException e) {
 			logException(e.getMessage(), e, LogLevel.WARN,
@@ -512,6 +612,9 @@ public class RetrievedDataPanel extends Composite {
 		} finally {
 			updating = false;
 		}
+		if (placePanel != null && !placePanel.isDisposed()) {
+			placePanel.revert();
+		}
 		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
@@ -526,6 +629,9 @@ public class RetrievedDataPanel extends Composite {
 			if (fieldHeaders[i] != null && !fieldHeaders[i].isDisposed()) {
 				fieldHeaders[i].setText(FIELDS[i][0]);
 			}
+		}
+		if (placePanel != null && !placePanel.isDisposed()) {
+			placePanel.rebaseline();
 		}
 		resetChangeStatus();
 	}
@@ -566,13 +672,66 @@ public class RetrievedDataPanel extends Composite {
 				clearWarning(i);
 			}
 		}
+		updatePlaceEditing(editing);
 		if (editButton != null && !editButton.isDisposed()) {
 			editButton.setText(editing ? "Done" : "Edit");
 			editButton.setToolTipText(editing ? "Stop editing the fields" : "Make the fields editable");
 		}
 		updateHeaderText();
+		content.layout(true, true);
+		refreshScrollMinSize();
 		if (editListener != null) {
 			editListener.accept(editing);
+		}
+	}
+
+	/**
+	 * Switches the Address (DG17) cell between the generic comma-separated text field (shown
+	 * while not editing) and the structured {@link PlaceEditPanel} (shown while editing).
+	 * Entering edit mode loads the panel from the current personalization, and leaving it refreshes
+	 * the comma-separated field so it reflects any changes made in the panel.
+	 */
+	private void updatePlaceEditing(boolean editing) {
+		if (placePanel == null || placePanel.isDisposed()) {
+			return;
+		}
+		if (editing) {
+			DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
+					HexString.toByteArray(DefaultPersonalization.AID_EID));
+			loadPlace(currentPerso, dfApplEID);
+			placePanel.setEditable(true);
+		}
+		setCellVisible(placePanel, editing);
+		setCellVisible(placeTextComposite, !editing);
+		if (!editing) {
+			refreshPlaceText();
+		}
+	}
+
+	/** Shows or hides a cell composite by toggling its visibility and grid exclusion. */
+	private void setCellVisible(Composite cell, boolean visible) {
+		if (cell == null || cell.isDisposed()) {
+			return;
+		}
+		cell.setVisible(visible);
+		if (cell.getLayoutData() instanceof GridData gd) {
+			gd.exclude = !visible;
+		}
+	}
+
+	/** Re-reads the Address (DG17) into the comma-separated text field from the current personalization. */
+	private void refreshPlaceText() {
+		if (currentPerso == null || placeFieldIndex < 0) {
+			return;
+		}
+		DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
+				HexString.toByteArray(DefaultPersonalization.AID_EID));
+		updating = true;
+		try {
+			setFieldValue(placeFieldIndex, extractValueOrDefault(
+					getDatagroupContent(currentPerso, FIELDS[placeFieldIndex][1], dfApplEID), "---"));
+		} finally {
+			updating = false;
 		}
 	}
 
@@ -616,6 +775,9 @@ public class RetrievedDataPanel extends Composite {
 				dirty = true;
 				break;
 			}
+		}
+		if (!dirty && placePanel != null && placePanel.isDirty()) {
+			dirty = true;
 		}
 		updateHeaderText();
 	}

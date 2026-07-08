@@ -668,6 +668,14 @@ public class ProcessWizard {
 	}
 
 	/**
+	 * @return the file name of the profile currently selected on the Profile Selection page (as
+	 *         shown in the flow bar), or {@code null} if none is selected.
+	 */
+	public String getSelectedProfileName() {
+		return profileSelected ? flowLabels[0].getText() : null;
+	}
+
+	/**
 	 * @return {@code true} while a Change PIN process is in progress (the reader's
 	 *         CHAT requests PIN Management), in which case no value must be
 	 *         pre-filled into the Simulation page's password field.

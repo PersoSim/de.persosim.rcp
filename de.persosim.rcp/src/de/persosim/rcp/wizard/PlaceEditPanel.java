@@ -17,7 +17,6 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 
-import de.persosim.rcp.checkers.AndChecker;
 import de.persosim.rcp.checkers.FieldCheckResult;
 import de.persosim.rcp.checkers.LengthChecker;
 import de.persosim.rcp.checkers.OrChecker;

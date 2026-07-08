@@ -344,16 +344,15 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Sets the profile file name shown in the header while editing (the same name as
-	 * in the flow bar below the pages).
+	 * Sets the profile file name shown in the header (the same name as in the flow bar below the
+	 * pages). It is appended to the title in both view and edit mode. A {@code null} or empty name
+	 * hides the suffix.
 	 *
 	 * @param name the profile file name, or {@code null}
 	 */
 	public void setProfileName(String name) {
 		this.profileName = name == null ? "" : name;
-		if (editing) {
-			updateHeaderText();
-		}
+		updateHeaderText();
 	}
 
 	/**
@@ -637,14 +636,17 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Updates the title: "Retrieved Data" normally, or "Edit Retrieved Data - &lt;profile&gt;"
-	 * while editing. A trailing "*" is appended whenever a value has been changed.
+	 * Updates the title: "Retrieved Data - &lt;profile&gt;" normally, or
+	 * "Edit Retrieved Data - &lt;profile&gt;" while editing. The " - &lt;profile&gt;" suffix is
+	 * omitted while no profile name is set. A trailing "*" is appended whenever a value has been
+	 * changed.
 	 */
 	private void updateHeaderText() {
 		if (header == null || header.isDisposed()) {
 			return;
 		}
-		String text = editing ? "Edit Retrieved Data - " + profileName : "Retrieved Data";
+		String base = editing ? "Edit Retrieved Data" : "Retrieved Data";
+		String text = profileName.isEmpty() ? base : base + " - " + profileName;
 		if (dirty) {
 			text += CHANGED_MARKER;
 		}

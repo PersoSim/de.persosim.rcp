@@ -330,8 +330,9 @@ public class Simulation extends Composite {
 		refreshCredentialRows();
 		if (retrievedData != null && !retrievedData.isDisposed()) {
 			// Keep the Retrieved Data view in sync with the selected profile
-			// (null clears it).
+			// (null clears it), including the profile name shown in its header.
 			retrievedData.update(perso);
+			retrievedData.setProfileName(perso == null ? null : wizard.getSelectedProfileName());
 		}
 	}
 

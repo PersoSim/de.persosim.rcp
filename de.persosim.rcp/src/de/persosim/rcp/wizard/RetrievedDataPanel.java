@@ -307,7 +307,7 @@ public class RetrievedDataPanel extends Composite {
 		updating = true;
 		try {
 			for (int i = 0; i < valueFields.length; i++) {
-				setFieldValue(i, extractValueOrDefault(getDatagroupContent(perso, FIELDS[i][1], dfApplEID), "---"));
+				setFieldValue(i, extractValueOrDefault(getDatagroupContent(perso, FIELDS[i][1], dfApplEID), ""));
 			}
 		} finally {
 			updating = false;
@@ -729,7 +729,7 @@ public class RetrievedDataPanel extends Composite {
 		updating = true;
 		try {
 			setFieldValue(placeFieldIndex, extractValueOrDefault(
-					getDatagroupContent(currentPerso, FIELDS[placeFieldIndex][1], dfApplEID), "---"));
+					getDatagroupContent(currentPerso, FIELDS[placeFieldIndex][1], dfApplEID), ""));
 		} finally {
 			updating = false;
 		}
@@ -794,7 +794,7 @@ public class RetrievedDataPanel extends Composite {
 	 * (DG2, DG10) a valid ICAO string of allowed length, and the Document Type (DG1) a two-character
 	 * ICAO string. The Municipality ID (DG18) is validated as the hex encoding of its octet string.
 	 * The Address (DG17), a set of structured places with no single value field, is left unchecked
-	 * ({@code null}).
+	 * ({@code null}) here and validated per sub-field inside {@link PlaceEditPanel}.
 	 *
 	 * @param fid the data group's file identifier (an {@code OrderedFileList.FID_DGnn} constant)
 	 * @return the checker to apply, or {@code null} for no validation
@@ -809,7 +809,7 @@ public class RetrievedDataPanel extends Composite {
 		} else if (OrderedFileList.FID_DG4.equals(fid) || OrderedFileList.FID_DG5.equals(fid)
 				|| OrderedFileList.FID_DG6.equals(fid) || OrderedFileList.FID_DG7.equals(fid)
 				|| OrderedFileList.FID_DG9.equals(fid) || OrderedFileList.FID_DG13.equals(fid)) {
-			// DG9 (Place of Birth) is validated as its joined place string.
+			// DG9 (Place of Birth, a GeneralPlace) is validated as its joined place string
 			return new UpperCaseTextFieldChecker();
 		} else if (OrderedFileList.FID_DG18.equals(fid)) {
 			return new HexChecker();

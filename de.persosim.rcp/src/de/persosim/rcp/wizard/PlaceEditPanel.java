@@ -17,6 +17,12 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.rcp.checkers.AndChecker;
+import de.persosim.rcp.checkers.FieldCheckResult;
+import de.persosim.rcp.checkers.LengthChecker;
+import de.persosim.rcp.checkers.OrChecker;
+import de.persosim.rcp.checkers.TextFieldChecker;
+import de.persosim.rcp.checkers.UpperCaseTextFieldChecker;
 import de.persosim.simulator.tlv.ConstructedTlvDataObject;
 import de.persosim.simulator.tlv.PrimitiveTlvDataObject;
 import de.persosim.simulator.tlv.TlvConstants;
@@ -107,6 +113,22 @@ public class PlaceEditPanel extends Composite {
 	 */
 	private final String[] structuredMemento = { "", "", "", "", "" };
 
+	/** The input fields that carry a {@link TextFieldChecker}, with their warning label. */
+	private final List<ValidatedField> validatedFields = new ArrayList<>();
+
+	/** An input field together with the checker that validates it and the label showing the reason. */
+	private static final class ValidatedField {
+		private final Text field;
+		private final TextFieldChecker checker;
+		private final Label warning;
+
+		private ValidatedField(Text field, TextFieldChecker checker, Label warning) {
+			this.field = field;
+			this.checker = checker;
+			this.warning = warning;
+		}
+	}
+
 	/**
 	 * @param parent    the parent composite
 	 * @param labelText the block header shown above the place inputs
@@ -158,11 +180,14 @@ public class PlaceEditPanel extends Composite {
 		structuredRow.setLayout(structuredLayout);
 		structuredRow.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
-		streetField = createField(structuredRow, "Street", FIELD_WIDTH, true);
-		cityField = createField(structuredRow, "City", FIELD_WIDTH, true);
-		regionField = createField(structuredRow, "State or Region", FIELD_WIDTH, true);
-		countryField = createField(structuredRow, "Country Code", SHORT_FIELD_WIDTH, false);
-		zipField = createField(structuredRow, "ZIP Code", SHORT_FIELD_WIDTH, false);
+		streetField = createField(structuredRow, "Street", FIELD_WIDTH, true, new UpperCaseTextFieldChecker());
+		cityField = createField(structuredRow, "City", FIELD_WIDTH, true, new UpperCaseTextFieldChecker());
+		regionField = createField(structuredRow, "State or Region", FIELD_WIDTH, true, new UpperCaseTextFieldChecker());
+		// Country code: a 1- or 3-character code, uppercase
+		countryField = createField(structuredRow, "Country Code", SHORT_FIELD_WIDTH, false,
+				new OrChecker(new UpperCaseTextFieldChecker(), new LengthChecker(1, 1), new LengthChecker(3, 3)
+						));
+		zipField = createField(structuredRow, "ZIP Code", SHORT_FIELD_WIDTH, false, new UpperCaseTextFieldChecker());
 
 		freeTextRow = new Composite(this, SWT.NONE);
 		freeTextRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
@@ -175,11 +200,14 @@ public class PlaceEditPanel extends Composite {
 		freeTextRow.setLayoutData(freeTextRowData);
 		freeTextRow.setVisible(false);
 
-		freeTextField = createField(freeTextRow, "Free Text", 3 * FIELD_WIDTH, true);
+		freeTextField = createField(freeTextRow, "Free Text", 3 * FIELD_WIDTH, true, new UpperCaseTextFieldChecker());
 	}
 
-	/** Creates a labelled text field (label above the input) inside the given row. */
-	private Text createField(Composite parent, String labelText, int width, boolean grab) {
+	/**
+	 * Creates a labelled text field (label above the input) inside the given row, with a validation
+	 * message below it driven by the given {@link TextFieldChecker}
+	 */
+	private Text createField(Composite parent, String labelText, int width, boolean grab, TextFieldChecker checker) {
 		Composite cell = new Composite(parent, SWT.NONE);
 		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridLayout cellLayout = new GridLayout(1, false);
@@ -201,6 +229,18 @@ public class PlaceEditPanel extends Composite {
 		fieldData.widthHint = width;
 		field.setLayoutData(fieldData);
 		field.addListener(SWT.Modify, e -> onUserEdit());
+
+		// Validation message, shown below the field only while its checker rejects the input.
+		Label warning = new Label(cell, SWT.WRAP);
+		warning.setForeground(getDisplay().getSystemColor(SWT.COLOR_RED));
+		GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
+		warningData.widthHint = width;
+		warningData.exclude = true;
+		warning.setLayoutData(warningData);
+		warning.setVisible(false);
+		if (checker != null) {
+			validatedFields.add(new ValidatedField(field, checker, warning));
+		}
 		return field;
 	}
 
@@ -607,6 +647,8 @@ public class PlaceEditPanel extends Composite {
 		}
 		modified = true;
 		updateHeader();
+		revalidateFields();
+		requestLayout();
 		if (changeListener != null) {
 			changeListener.run();
 		}
@@ -628,9 +670,58 @@ public class PlaceEditPanel extends Composite {
 		setEditableStyle(zipField, structuredEnabled);
 		setEditableStyle(freeTextField, editable && free);
 
+		revalidateFields();
+
 		showRow(structuredRow, !free);
 		showRow(freeTextRow, free);
 		requestLayout();
+	}
+
+	/** Re-runs each field's checker (only for the currently active inputs) and updates its warning + colour. */
+	private void revalidateFields() {
+		for (ValidatedField validated : validatedFields) {
+			applyValidation(validated);
+		}
+	}
+
+	/**
+	 * Applies a field's checker result: a yellow (warning) or red (error) highlight plus the reason
+	 * for an active input, or the plain read-only look with no message when the input is disabled
+	 * (wrong variant or not in edit mode). Mirrors the validation feedback of {@link RetrievedDataPanel}.
+	 */
+	private void applyValidation(ValidatedField validated) {
+		Text field = validated.field;
+		if (field == null || field.isDisposed()) {
+			return;
+		}
+		boolean active = field.getEditable();
+		FieldCheckResult result = active ? validated.checker.check(field) : FieldCheckResult.OK;
+		String reason = result.getReason();
+		boolean show = active && !reason.isEmpty();
+		Label warning = validated.warning;
+		if (warning != null && !warning.isDisposed()) {
+			warning.setText(show ? reason : "");
+			warning.setToolTipText(show ? reason : null);
+			warning.setVisible(show);
+			if (warning.getLayoutData() instanceof GridData gd) {
+				gd.exclude = !show;
+			}
+		}
+		if (!active) {
+			return; // keep the read-only background applied by setEditableStyle
+		}
+		switch (result.getState()) {
+		case WARNING:
+			field.setBackground(getDisplay().getSystemColor(SWT.COLOR_YELLOW));
+			break;
+		case ERROR:
+			field.setBackground(getDisplay().getSystemColor(SWT.COLOR_RED));
+			break;
+		case OK:
+		default:
+			field.setBackground(getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
+			break;
+		}
 	}
 
 	private void setEditableStyle(Text field, boolean fieldEditable) {

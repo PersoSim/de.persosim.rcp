@@ -3,6 +3,7 @@ package de.persosim.rcp.wizard;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.eclipse.jface.dialogs.MessageDialog;
@@ -55,8 +56,8 @@ public class PlaceEditPanel extends Composite {
 
 	/** DG17 elementary-file wrapper tag (0x60 + 17). */
 	private static final TlvTag TAG_DG17 = new TlvTag((byte) 0x71);
-	/** Fixed marker string used for the {@code A2} "no place info" variant. */
-	private static final String NO_PLACE_INFO_MARKER = "NO PLACE INFO";
+	/** Fixed text written into the {@code A2} "no place info" variant when persisted to a file. */
+	private static final String NO_PLACE_INFO_MARKER = "keine Wohnung in Deutschland";
 
 	private static final int FIELD_WIDTH = 110;
 	private static final int SHORT_FIELD_WIDTH = 60;
@@ -79,12 +80,14 @@ public class PlaceEditPanel extends Composite {
 
 	/** Suppresses change notifications while values are set programmatically. */
 	private boolean updating;
-	/** {@code true} once the user changed anything since the last load/rebaseline. */
-	private boolean modified;
 	/** {@code true} once the panel is in edit mode (fields editable). */
 	private boolean editable;
 
-	/** The DG17 content as last loaded (the change baseline), or {@code null}. */
+	/**
+	 * The place content as it was when the profile was loaded (normalised via {@link #getContent()}),
+	 * or {@code null} before the first load. Dirtiness is judged by comparing the current content
+	 * against this start state.
+	 */
 	private byte[] baselineContent;
 	/** Whether the loaded DG17 wrapped a {@code SET OF} places. */
 	private boolean isSet;
@@ -260,7 +263,6 @@ public class PlaceEditPanel extends Composite {
 	 * @param content the raw DG17 EF content, or {@code null}
 	 */
 	public void load(byte[] content) {
-		baselineContent = content == null ? null : content.clone();
 		isSet = false;
 		otherSetPlaces.clear();
 
@@ -328,7 +330,8 @@ public class PlaceEditPanel extends Composite {
 			updating = false;
 		}
 		copyInto(structuredMemento, readStructured());
-		modified = false;
+		// Remember the just-loaded state (normalised via getContent) as the change baseline.
+		baselineContent = getContent();
 		updateHeader();
 		updateEnablement();
 	}
@@ -349,9 +352,13 @@ public class PlaceEditPanel extends Composite {
 		updateEnablement();
 	}
 
-	/** @return {@code true} if the user changed the place since it was loaded. */
+	/**
+	 * @return {@code true} if the current place content differs from the state loaded last (the
+	 *         start state remembered in {@link #load(byte[])}). Toggling a checkbox and returning to
+	 *         the original variant therefore reports {@code false}.
+	 */
 	public boolean isDirty() {
-		return modified;
+		return baselineContent != null && !Arrays.equals(getContent(), baselineContent);
 	}
 
 	/** Restores the fields to the last loaded value and discards unsaved edits. */
@@ -362,7 +369,6 @@ public class PlaceEditPanel extends Composite {
 	/** Adopts the current field values as the new change baseline. */
 	public void rebaseline() {
 		baselineContent = getContent();
-		modified = false;
 		updateHeader();
 	}
 
@@ -640,11 +646,16 @@ public class PlaceEditPanel extends Composite {
 		return allEmpty ? "" : String.join(FREE_TEXT_SEPARATOR, values);
 	}
 
+	/**
+	 * Reacts to any state change (a field edit or a variant checkbox toggle): re-validates,
+	 * re-layouts and notifies the change listener. It keeps no sticky modified flag. The dirty
+	 * state is derived from {@link #isDirty()} (current content vs. the loaded start state), so a
+	 * toggle counts as a change only if it actually changes the content relative to the start.
+	 */
 	private void onUserEdit() {
 		if (updating) {
 			return;
 		}
-		modified = true;
 		updateHeader();
 		revalidateFields();
 		requestLayout();
@@ -748,7 +759,7 @@ public class PlaceEditPanel extends Composite {
 		if (header == null || header.isDisposed()) {
 			return;
 		}
-		header.setText(modified ? headerText + " *" : headerText);
+		header.setText(isDirty() ? headerText + " *" : headerText);
 		header.getParent().requestLayout();
 	}
 }

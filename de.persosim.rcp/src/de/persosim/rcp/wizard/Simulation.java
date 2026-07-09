@@ -17,7 +17,7 @@ public class Simulation extends Composite {
 	 */
 	private Personalization perso;
 
-	private CredentialPanel credentialPanel;
+	private CredentialStatusPanel credentialStatusPanel;
 	private AutoPasswordPanel autoPasswordPanel;
 	private RetrievedDataPanel retrievedData;
 
@@ -62,11 +62,11 @@ public class Simulation extends Composite {
 		autoPasswordData.widthHint = 380;
 		autoPasswordPanel.setLayoutData(autoPasswordData);
 
-		// PIN/CAN/PUK panel, at the same place as before (below the password panel).
-		credentialPanel = new CredentialPanel(leftContainer, SWT.BORDER);
+		// Live PIN/CAN/PUK counter status of the running simulation (below the password panel).
+		credentialStatusPanel = new CredentialStatusPanel(leftContainer, SWT.BORDER);
 		GridData credentialData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		credentialData.widthHint = 380;
-		credentialPanel.setLayoutData(credentialData);
+		credentialStatusPanel.setLayoutData(credentialData);
 	}
 
 	/**
@@ -116,14 +116,14 @@ public class Simulation extends Composite {
 	}
 
 	/**
-	 * Pulls the currently selected personalization from the Profile Selection page
-	 * and rebuilds the credential panel so the displayed PIN/CAN/PUK values and
-	 * retry counters always reflect the selected profile.
+	 * Refreshes the live credential-counter status of the running simulation and keeps the Retrieved
+	 * Data view in sync with the selected profile.
 	 */
 	public void refreshCredentials() {
 		perso = wizard.getSelectedPerso();
-		if (credentialPanel != null && !credentialPanel.isDisposed()) {
-			credentialPanel.update(perso);
+		if (credentialStatusPanel != null && !credentialStatusPanel.isDisposed()) {
+			credentialStatusPanel.setProfileName(wizard.getSelectedProfileName());
+			credentialStatusPanel.refresh();
 		}
 		if (retrievedData != null && !retrievedData.isDisposed()) {
 			// Keep the Retrieved Data view in sync with the selected profile

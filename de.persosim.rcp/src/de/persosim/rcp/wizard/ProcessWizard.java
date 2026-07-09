@@ -21,6 +21,7 @@ import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.rcp.utils.PreferencesHelper;
+import de.persosim.simulator.PersoSim;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.preferences.PreferenceConstants;
 import de.persosim.simulator.preferences.PreferenceConstants.ReaderType;
@@ -439,6 +440,11 @@ public class ProcessWizard {
 			return;
 		}
 
+		// Load the selected profile into the running simulator so the simulation and the live
+		// credential-status view reflect the chosen profile (fresh card state), not the
+		// default profile loaded at startup.
+		loadSelectedPersoIntoSimulator();
+
 //		// When the Standard Reader is selected, a password is mandatory. Block the
 //		// start, show a warning, and put the focus on the (now visible) password
 //		// field so the user can enter one. The simulation is not started.
@@ -489,6 +495,23 @@ public class ProcessWizard {
 			// Start failed / nothing started: stay in the stopped state.
 			setStartSimulationText(START_SIMULATION);
 			setSimulation("Simulation stopped");
+		}
+	}
+
+	/**
+	 * Loads the profile selected on the Profile Selection page into the running in-process simulator
+	 * ({@code de.persosim.simulator.Activator.getSim()}), so the simulation and the live credential
+	 * status reflect the chosen profile. No-op if no profile is selected or the simulator is absent.
+	 */
+	private void loadSelectedPersoIntoSimulator() {
+		Personalization perso = getSelectedPerso();
+		if (perso == null) {
+			return;
+		}
+		de.persosim.simulator.Activator simulatorActivator = de.persosim.simulator.Activator.getDefault();
+		PersoSim sim = simulatorActivator == null ? null : simulatorActivator.getSim();
+		if (sim != null) {
+			sim.loadPersonalization(perso);
 		}
 	}
 

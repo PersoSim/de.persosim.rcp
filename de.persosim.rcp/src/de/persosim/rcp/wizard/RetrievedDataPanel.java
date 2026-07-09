@@ -11,7 +11,6 @@ import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
-import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
@@ -21,8 +20,9 @@ import de.persosim.simulator.perso.Personalization;
 /**
  * Container used on the Profile Selection and Simulation pages. It owns a single fixed header bar
  * (the "Retrieved Data" title plus the Edit/Done button) that never scrolls, and below it a shared
- * {@link ScrolledComposite} holding the stacked sections: the {@link EIDPanel} (eID data groups) on
- * top and the {@link CredentialPanel} (PIN/CAN/PUK) below, separated by a black divider line.
+ * {@link ScrolledComposite} holding the stacked sections: the {@link EIDPanel} (eID data groups,
+ * framed as an "eID" group) on top and the {@link CredentialPanel} (PIN/CAN/PUK, framed as a
+ * "Credentials" group) below.
  * <p>
  * The Edit/Done button drives editing across all contained {@link ProfileSectionPanel} sections
  * (and any future ones): entering edit mode makes every section editable; "Done" validates, offers
@@ -91,17 +91,6 @@ public class RetrievedDataPanel extends Composite {
 		// changes, refresh the header's change marker.
 		eidPanel.setLayoutListener(this::refreshScrollMinSize);
 		eidPanel.setChangeListener(this::updateHeaderText);
-
-		// Black horizontal line separating the two panels. A Canvas with an explicit paint keeps it
-		// black regardless of the active e4 CSS theme.
-		Canvas divider = new Canvas(content, SWT.NONE);
-		GridData dividerData = new GridData(SWT.FILL, SWT.TOP, true, false);
-		dividerData.heightHint = 2;
-		divider.setLayoutData(dividerData);
-		divider.addPaintListener(e -> {
-			e.gc.setBackground(e.display.getSystemColor(SWT.COLOR_BLACK));
-			e.gc.fillRectangle(divider.getClientArea());
-		});
 
 		credentialPanel = new CredentialPanel(content, SWT.NONE);
 		credentialPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));

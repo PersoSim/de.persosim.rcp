@@ -4,6 +4,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
@@ -12,22 +13,22 @@ import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.protocols.Tr03110;
 
 /**
- * Panel showing the PIN / CAN / PUK values and their retry/reset counters of the currently selected
- * personalization. It is rebuilt via {@link #update(Personalization)} whenever the selected profile
- * changes. With no profile selected the rows show "&lt;not set&gt;".
+ * Framed panel showing the PIN / CAN / PUK values and their retry/reset counters of the currently
+ * selected personalization. The frame is an SWT {@link Group} titled "Credentials" (SWT forbids
+ * subclassing {@code Group}, so this stays a {@link Composite} wrapping one). It is rebuilt via
+ * {@link #update(Personalization)} whenever the selected profile changes. With no profile selected
+ * the rows show "&lt;not set&gt;".
  * <p>
- * Its header, colours, fonts and styles mirror the {@link EIDPanel} (same e4 CSS classes:
- * {@code headerTable} for the title, {@code fieldHeader} for the labels, {@code fieldValue} for the
- * values, {@code rightPanel} for the backgrounds), so that when both are stacked inside a
- * {@link RetrievedDataPanel} they read as one uniform panel.
+ * The row labels and values use the same e4 CSS classes as the {@link EIDPanel} ({@code fieldHeader}
+ * / {@code fieldValue}), so both read consistently when stacked inside a {@link RetrievedDataPanel}.
  */
 public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 	/** Personalization whose PIN/CAN/PUK values are shown, or {@code null} for none. */
 	private Personalization perso;
 
-	/** Holds the credential rows. Rebuilt on {@link #refreshRows()} while the header stays. */
-	private Composite rowsComposite;
+	/** The titled frame holding the credential rows. */
+	private Group frame;
 
 	/**
 	 * @param parent the parent composite
@@ -37,41 +38,23 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		super(parent, style);
 		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
-		GridLayout layout = new GridLayout(1, false);
-		layout.marginWidth = 0;
-		layout.marginHeight = 0;
-		layout.verticalSpacing = 0;
-		setLayout(layout);
+		GridLayout outerLayout = new GridLayout(1, false);
+		outerLayout.marginWidth = 0;
+		outerLayout.marginHeight = 0;
+		setLayout(outerLayout);
 
-		createHeaderBar();
-
-		rowsComposite = new Composite(this, SWT.NONE);
-		rowsComposite.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-		rowsComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		GridLayout rowsLayout = new GridLayout(1, false);
-		rowsLayout.marginWidth = 6;
-		rowsLayout.marginHeight = 6;
-		rowsLayout.verticalSpacing = 10;
-		rowsComposite.setLayout(rowsLayout);
+		frame = new Group(this, SWT.NONE);
+		frame.setText("Credentials");
+		frame.setToolTipText("PIN / CAN / PUK values and their retry counters of the selected profile");
+		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "credentialsTitle");
+		frame.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+		GridLayout frameLayout = new GridLayout(1, false);
+		frameLayout.marginWidth = 6;
+		frameLayout.marginHeight = 6;
+		frameLayout.verticalSpacing = 10;
+		frame.setLayout(frameLayout);
 
 		refreshRows();
-	}
-
-	/** Fixed title row styled like the {@link EIDPanel} header. */
-	private void createHeaderBar() {
-		Composite headerBar = new Composite(this, SWT.NONE);
-		headerBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		headerBar.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-		GridLayout headerLayout = new GridLayout(1, false);
-		headerLayout.marginWidth = 6;
-		headerLayout.marginHeight = 6;
-		headerBar.setLayout(headerLayout);
-
-		Label header = new Label(headerBar, SWT.NONE);
-		header.setText("Credentials");
-		header.setToolTipText("PIN / CAN / PUK values and their retry counters of the selected profile");
-		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
-		header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 	}
 
 	/**
@@ -79,6 +62,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	 *
 	 * @param perso the personalization, or {@code null} to show empty rows
 	 */
+	@Override
 	public void update(Personalization perso) {
 		this.perso = perso;
 		refreshRows();
@@ -89,10 +73,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	 * selected ({@code perso == null}) the rows show "&lt;not set&gt;".
 	 */
 	private void refreshRows() {
-		if (rowsComposite == null || rowsComposite.isDisposed()) {
+		if (frame == null || frame.isDisposed()) {
 			return;
 		}
-		for (var child : rowsComposite.getChildren()) {
+		for (var child : frame.getChildren()) {
 			child.dispose();
 		}
 		if (perso == null) {
@@ -109,11 +93,12 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 					PersonalizationHelper.getPasswordFromMasterFile(perso, Tr03110.ID_PUK),
 					PersonalizationHelper.getRetryCounterFromMasterFile(perso, Tr03110.ID_PUK));
 		}
+		frame.layout(true, true);
 		layout(true, true);
 	}
 
 	private void createCredentialRow(String name, String value, Integer retryCount) {
-		Composite row = new Composite(rowsComposite, SWT.NONE);
+		Composite row = new Composite(frame, SWT.NONE);
 		row.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		row.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 

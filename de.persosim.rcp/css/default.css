@@ -32,6 +32,13 @@ Label.headerTable {
     font-size: 12px;
 }
 
+Group.eidTitle, Group.credentialsTitle {
+    background-color: #f8f8fb;
+    color: #195bac;
+    font-weight: bold;
+    font-size: 12px;
+}
+
 Label.fieldHeader {
     color: #195bac;
     font-weight: bold;

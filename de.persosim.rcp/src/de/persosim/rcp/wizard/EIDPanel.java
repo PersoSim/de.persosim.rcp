@@ -13,6 +13,7 @@ import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
@@ -125,18 +126,28 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		panelLayout.verticalSpacing = 0;
 		setLayout(panelLayout);
 
-		// The title bar with the Edit/Done button lives in the enclosing RetrievedDataPanel (fixed,
-		// non-scrolling). The fields lay out at their natural height. That container also provides the
-		// shared scrollbar, so this panel does not scroll on its own.
-		content = new Composite(this, SWT.NONE);
+		// The overall title bar with the Edit/Done button lives in the enclosing RetrievedDataPanel
+		// (fixed, non-scrolling). Here the eID data groups sit inside a titled "eID" frame (an SWT
+		// Group, which cannot be subclassed, so it is nested). The fields lay out at their natural
+		// height. The container provides the shared scrollbar.
+		Group frame = new Group(this, SWT.NONE);
+		frame.setText("eID");
+		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "eidTitle");
+		frame.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		GridLayout frameLayout = new GridLayout(1, false);
+		frameLayout.marginWidth = 6;
+		frameLayout.marginHeight = 6;
+		frame.setLayout(frameLayout);
+
+		content = new Composite(frame, SWT.NONE);
 		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		content.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		GridLayout layout = new GridLayout(3, true);
 		// Minimal spacing so more fits before scrollbars are needed.
 		layout.horizontalSpacing = 8;
 		layout.verticalSpacing = 6;
-		layout.marginWidth = 6;
-		layout.marginHeight = 6;
+		layout.marginWidth = 0;
+		layout.marginHeight = 0;
 		content.setLayout(layout);
 
 		for (int i = 0; i < FIELDS.length; i++) {

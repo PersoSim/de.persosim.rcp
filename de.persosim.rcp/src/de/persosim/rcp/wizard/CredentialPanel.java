@@ -8,6 +8,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
@@ -15,7 +16,10 @@ import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 
+import de.persosim.rcp.checkers.AndChecker;
 import de.persosim.rcp.checkers.FieldCheckResult;
+import de.persosim.rcp.checkers.FieldCheckResult.State;
+import de.persosim.rcp.checkers.LengthChecker;
 import de.persosim.rcp.checkers.NumberChecker;
 import de.persosim.rcp.checkers.TextFieldChecker;
 import de.persosim.simulator.exception.AccessDeniedException;
@@ -39,6 +43,16 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 	/** Placeholder shown for a password/counter that is not present in the profile. */
 	private static final String NOT_SET = "";
+
+	/** PIN length while the "T-PIN" (transport PIN) checkbox is set. */
+	private static final int PIN_TRANSPORT_LENGTH = 5;
+	/** Regular (non-transport) PIN length. */
+	private static final int PIN_DEFAULT_LENGTH = 6;
+
+	/** Fixed width of the "T-PIN" checkbox column (and its spacer on other rows). */
+	private static final int T_PIN_COLUMN_WIDTH = 60;
+	/** Fixed width of the retry/reset counter column (and its spacer on CAN). */
+	private static final int COUNTER_COLUMN_WIDTH = 100;
 
 	/** An editable field: either a PIN/CAN/PUK password or its default retry/reset counter. */
 	private static final class CredentialField {
@@ -67,6 +81,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	private Group frame;
 	/** The editable fields (PIN/CAN/PUK values and PIN/PUK default counters). */
 	private final List<CredentialField> fields = new ArrayList<>();
+	/** "Transport PIN" checkbox (PIN row only): when set, the PIN must have 5 digits, otherwise 6. */
+	private Button tPinCheckbox;
+	/** The PIN value field, whose length constraint depends on {@link #tPinCheckbox}. */
+	private CredentialField pinField;
 
 	private boolean editing;
 	/** Set while values are updated programmatically to suppress the change listener. */
@@ -100,11 +118,11 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		frameLayout.verticalSpacing = 10;
 		frame.setLayout(frameLayout);
 
-		// Build the three rows once. Values are (re)filled by update(). Every editable field carries a
-		// NumberChecker (digit-only) for now.
-		createCredentialRow(Tr03110.ID_PIN, "PIN:", "Retries left:");
-		createCredentialRow(Tr03110.ID_CAN, "CAN:", null); // CAN has no reset counter
-		createCredentialRow(Tr03110.ID_PUK, "PUK:", "Reset Count:");
+		// Build the three rows once. Values are (re)filled by update(). Value fields must be digits of an
+		// exact length (PIN/CAN 6, PUK 10, wrong length = error). Counter fields are digit-only.
+		createCredentialRow(Tr03110.ID_PIN, "PIN", PIN_DEFAULT_LENGTH, "Retries left");
+		createCredentialRow(Tr03110.ID_CAN, "CAN", 6, null); // CAN has no reset counter
+		createCredentialRow(Tr03110.ID_PUK, "PUK", 10, "Reset Count");
 
 		update(null);
 		setEditing(false);
@@ -140,6 +158,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 				field.value.setToolTipText(text);
 				field.original = text;
 			}
+			// Reflect the loaded PIN length: a 5-digit PIN is a transport PIN (checkbox set), else 6.
+			if (tPinCheckbox != null && !tPinCheckbox.isDisposed()) {
+				tPinCheckbox.setSelection(pinField != null && pinField.value.getText().length() == PIN_TRANSPORT_LENGTH);
+			}
 		} finally {
 			updating = false;
 		}
@@ -160,6 +182,9 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 			} else {
 				clearWarning(field);
 			}
+		}
+		if (tPinCheckbox != null && !tPinCheckbox.isDisposed()) {
+			tPinCheckbox.setEnabled(editing);
 		}
 		frame.layout(true, true);
 		layout(true, true);
@@ -236,6 +261,11 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 			if (field.counter) {
 				return PersonalizationHelper.setDefaultRetryCounterInMasterFile(perso, field.passwordId,
 						Integer.parseInt(current.trim()));
+			}
+			if (Tr03110.ID_PIN == field.passwordId) {
+				// Accept both the 5-digit transport PIN and the 6-digit PIN when saving.
+				PersonalizationHelper.setPasswordLengthInMasterFile(perso, field.passwordId, PIN_TRANSPORT_LENGTH,
+						PIN_DEFAULT_LENGTH);
 			}
 			return PersonalizationHelper.setPasswordInMasterFile(perso, field.passwordId,
 					current.getBytes(StandardCharsets.UTF_8));
@@ -329,33 +359,106 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	/**
-	 * Builds one credential row: label + editable value field + warning, plus an optional editable
-	 * default retry/reset counter column. Both editable fields are registered.
+	 * Builds one credential row with three columns: the editable value field (label + value +
+	 * warning), a middle column (the "T-PIN" checkbox for the PIN row, an empty spacer otherwise), and
+	 * the optional editable default retry/reset counter column (an empty spacer when absent). The
+	 * fixed middle/counter columns keep the grabbing value fields identically sized across all rows.
 	 */
-	private void createCredentialRow(byte passwordId, String name, String retryLabelText) {
+	private void createCredentialRow(byte passwordId, String name, int valueLength, String retryLabelText) {
 		Composite row = new Composite(frame, SWT.NONE);
 		row.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		row.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
-		GridLayout rowLayout = new GridLayout(2, false);
+		GridLayout rowLayout = new GridLayout(3, false);
 		rowLayout.horizontalSpacing = 20;
 		rowLayout.marginWidth = 0;
 		rowLayout.marginHeight = 0;
 		row.setLayout(rowLayout);
 
-		createField(row, passwordId, name, false, true);
-
-		// CAN has no reset counter, so its row shows no retry/reset field. The (empty) column is kept
-		// so the CAN value field has the same width as PIN and PUK.
-		if (retryLabelText != null) {
-			createField(row, passwordId, retryLabelText, true, false);
+		// Column 1: the password value. Digits only (warning) and an exact length (wrong length =
+		// error). For the PIN the required length depends on the "T-PIN" checkbox (5 if set, else 6).
+		TextFieldChecker valueChecker;
+		if (Tr03110.ID_PIN == passwordId) {
+			int normalLength = valueLength;
+			valueChecker = field -> new AndChecker(new NumberChecker(),
+					new LengthChecker(tPinLength(normalLength), tPinLength(normalLength), State.ERROR)).check(field);
 		} else {
-			Composite spacer = new Composite(row, SWT.NONE);
-			spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-			GridData spacerData = new GridData(SWT.LEFT, SWT.TOP, false, false);
-			spacerData.widthHint = 100;
-			spacer.setLayoutData(spacerData);
+			valueChecker = new AndChecker(new NumberChecker(),
+					new LengthChecker(valueLength, valueLength, State.ERROR));
 		}
+		CredentialField valueField = createField(row, passwordId, name, false, true, valueChecker);
+		if (Tr03110.ID_PIN == passwordId) {
+			pinField = valueField;
+		}
+
+		// Column 2: the "T-PIN" (Transport PIN) checkbox, PIN row only. A spacer keeps other rows aligned.
+		if (Tr03110.ID_PIN == passwordId) {
+			createTPinCell(row);
+		} else {
+			createSpacer(row, T_PIN_COLUMN_WIDTH);
+		}
+
+		// Column 3: the default retry/reset counter (digits only, non-digits = error). CAN has none.
+		if (retryLabelText != null) {
+			createField(row, passwordId, retryLabelText, true, false, new NumberChecker(State.ERROR));
+		} else {
+			createSpacer(row, COUNTER_COLUMN_WIDTH);
+		}
+	}
+
+	/** @return the required PIN length: 5 while the "T-PIN" checkbox is set, {@code normalLength} otherwise. */
+	private int tPinLength(int normalLength) {
+		return tPinCheckbox != null && !tPinCheckbox.isDisposed() && tPinCheckbox.getSelection()
+				? PIN_TRANSPORT_LENGTH
+				: normalLength;
+	}
+
+	/** Builds the "T-PIN" column: a "T-PIN" header (aligned with the value labels) over a checkbox. */
+	private void createTPinCell(Composite row) {
+		Composite cell = new Composite(row, SWT.NONE);
+		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		GridData cellData = new GridData(SWT.LEFT, SWT.TOP, false, false);
+		cellData.widthHint = T_PIN_COLUMN_WIDTH;
+		cell.setLayoutData(cellData);
+		GridLayout cellLayout = new GridLayout(1, false);
+		cellLayout.marginWidth = 0;
+		cellLayout.marginHeight = 0;
+		cellLayout.verticalSpacing = 4;
+		cell.setLayout(cellLayout);
+
+		Label header = new Label(cell, SWT.NONE);
+		header.setText("T-PIN");
+		header.setToolTipText("Transport PIN: when set, the PIN must be 5 digits instead of 6.");
+		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
+		header.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+
+		tPinCheckbox = new Button(cell, SWT.CHECK);
+		tPinCheckbox.setToolTipText("Transport PIN: when set, the PIN must be 5 digits instead of 6.");
+		tPinCheckbox.setEnabled(false); // enabled only in edit mode (see setEditing)
+		tPinCheckbox.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
+		tPinCheckbox.addListener(SWT.Selection, e -> onTPinToggled());
+	}
+
+	/** Builds a fixed-width empty spacer cell, keeping the value columns aligned across rows. */
+	private void createSpacer(Composite row, int width) {
+		Composite spacer = new Composite(row, SWT.NONE);
+		spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		GridData spacerData = new GridData(SWT.LEFT, SWT.TOP, false, false);
+		spacerData.widthHint = width;
+		spacer.setLayoutData(spacerData);
+	}
+
+	/** Re-validates the PIN value against the (now changed) required length when the T-PIN checkbox toggles. */
+	private void onTPinToggled() {
+		if (updating) {
+			return;
+		}
+		if (editing && pinField != null) {
+			validateField(pinField);
+		}
+		frame.layout(true, true);
+		layout(true, true);
+		notifyChange();
 	}
 
 	/**
@@ -363,12 +466,13 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	 * registers it. {@code grab == true} makes the value field grab the horizontal space, while counter
 	 * fields use a fixed narrow width.
 	 */
-	private void createField(Composite row, byte passwordId, String label, boolean counter, boolean grab) {
+	private CredentialField createField(Composite row, byte passwordId, String label, boolean counter, boolean grab,
+			TextFieldChecker checker) {
 		Composite cell = new Composite(row, SWT.NONE);
 		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridData cellData = grab ? new GridData(SWT.FILL, SWT.TOP, true, false) : new GridData(SWT.LEFT, SWT.TOP, false, false);
 		if (!grab) {
-			cellData.widthHint = 100;
+			cellData.widthHint = COUNTER_COLUMN_WIDTH;
 		}
 		cell.setLayoutData(cellData);
 		GridLayout cellLayout = new GridLayout(1, false);
@@ -399,8 +503,9 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		warning.setLayoutData(warningData);
 		warning.setVisible(false);
 
-		CredentialField field = new CredentialField(passwordId, label, counter, valueText, warning, new NumberChecker());
+		CredentialField field = new CredentialField(passwordId, label, counter, valueText, warning, checker);
 		fields.add(field);
 		valueText.addListener(SWT.Modify, e -> onValueEdit(field));
+		return field;
 	}
 }

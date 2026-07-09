@@ -12,17 +12,22 @@ import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.protocols.Tr03110;
 
 /**
- * Panel on the Simulation page showing the PIN / CAN / PUK values and their retry/reset counters of
- * the currently selected personalization. It is rebuilt via {@link #update(Personalization)}
- * whenever the selected profile changes. With no profile selected the rows show "&lt;not set&gt;".
+ * Panel showing the PIN / CAN / PUK values and their retry/reset counters of the currently selected
+ * personalization. It is rebuilt via {@link #update(Personalization)} whenever the selected profile
+ * changes. With no profile selected the rows show "&lt;not set&gt;".
  * <p>
- * Extracted from {@code Simulation} into its own widget. It is created and positioned by
- * {@code Simulation} at the same place (below the password panel on the left side).
+ * Its header, colours, fonts and styles mirror the {@link EIDPanel} (same e4 CSS classes:
+ * {@code headerTable} for the title, {@code fieldHeader} for the labels, {@code fieldValue} for the
+ * values, {@code rightPanel} for the backgrounds), so that when both are stacked inside a
+ * {@link RetrievedDataPanel} they read as one uniform panel.
  */
 public class CredentialPanel extends Composite {
 
 	/** Personalization whose PIN/CAN/PUK values are shown, or {@code null} for none. */
 	private Personalization perso;
+
+	/** Holds the credential rows. Rebuilt on {@link #refreshRows()} while the header stays. */
+	private Composite rowsComposite;
 
 	/**
 	 * @param parent the parent composite
@@ -30,15 +35,43 @@ public class CredentialPanel extends Composite {
 	 */
 	public CredentialPanel(Composite parent, int style) {
 		super(parent, style);
-		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "leftPanel");
+		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
 		GridLayout layout = new GridLayout(1, false);
-		layout.verticalSpacing = 20;
-		layout.marginWidth = 15;
-		layout.marginHeight = 15;
+		layout.marginWidth = 0;
+		layout.marginHeight = 0;
+		layout.verticalSpacing = 0;
 		setLayout(layout);
 
+		createHeaderBar();
+
+		rowsComposite = new Composite(this, SWT.NONE);
+		rowsComposite.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		rowsComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		GridLayout rowsLayout = new GridLayout(1, false);
+		rowsLayout.marginWidth = 6;
+		rowsLayout.marginHeight = 6;
+		rowsLayout.verticalSpacing = 10;
+		rowsComposite.setLayout(rowsLayout);
+
 		refreshRows();
+	}
+
+	/** Fixed title row styled like the {@link EIDPanel} header. */
+	private void createHeaderBar() {
+		Composite headerBar = new Composite(this, SWT.NONE);
+		headerBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		headerBar.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		GridLayout headerLayout = new GridLayout(1, false);
+		headerLayout.marginWidth = 6;
+		headerLayout.marginHeight = 6;
+		headerBar.setLayout(headerLayout);
+
+		Label header = new Label(headerBar, SWT.NONE);
+		header.setText("Credentials");
+		header.setToolTipText("PIN / CAN / PUK values and their retry counters of the selected profile");
+		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
+		header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 	}
 
 	/**
@@ -56,10 +89,10 @@ public class CredentialPanel extends Composite {
 	 * selected ({@code perso == null}) the rows show "&lt;not set&gt;".
 	 */
 	private void refreshRows() {
-		if (isDisposed()) {
+		if (rowsComposite == null || rowsComposite.isDisposed()) {
 			return;
 		}
-		for (var child : getChildren()) {
+		for (var child : rowsComposite.getChildren()) {
 			child.dispose();
 		}
 		if (perso == null) {
@@ -80,7 +113,8 @@ public class CredentialPanel extends Composite {
 	}
 
 	private void createCredentialRow(String name, String value, Integer retryCount) {
-		Composite row = new Composite(this, SWT.NONE);
+		Composite row = new Composite(rowsComposite, SWT.NONE);
+		row.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		row.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		GridLayout rowLayout = new GridLayout(2, false);
@@ -90,6 +124,7 @@ public class CredentialPanel extends Composite {
 		row.setLayout(rowLayout);
 
 		Composite valueBox = new Composite(row, SWT.NONE);
+		valueBox.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		valueBox.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		GridLayout valueLayout = new GridLayout(1, false);
@@ -101,15 +136,18 @@ public class CredentialPanel extends Composite {
 		Label valueLabel = new Label(valueBox, SWT.NONE);
 		valueLabel.setText(name);
 		valueLabel.setToolTipText(name + " value.");
+		valueLabel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 
-		Text valueText = new Text(valueBox, SWT.BORDER | SWT.READ_ONLY);
+		Text valueText = new Text(valueBox, SWT.READ_ONLY);
 		if (value == null)
 			value = "<not set>";
 		valueText.setText(value);
+		valueText.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 		valueText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		valueText.setToolTipText(name + " value: " + value);
 
 		Composite retryBox = new Composite(row, SWT.NONE);
+		retryBox.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridData retryBoxData = new GridData(SWT.LEFT, SWT.TOP, false, false);
 		retryBoxData.widthHint = 100;
 		retryBox.setLayoutData(retryBoxData);
@@ -124,14 +162,16 @@ public class CredentialPanel extends Composite {
 		// column is kept so the CAN value field has the same width as PIN and PUK.
 		if (!"CAN:".equals(name)) {
 			Label retryLabel = new Label(retryBox, SWT.NONE);
+			retryLabel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 
-			Text retryText = new Text(retryBox, SWT.BORDER | SWT.READ_ONLY);
+			Text retryText = new Text(retryBox, SWT.READ_ONLY);
 			String retries;
 			if (retryCount == null)
 				retries = "<not set>";
 			else
 				retries = Integer.toString(retryCount);
 			retryText.setText(retries);
+			retryText.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 			GridData retryTextData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 			retryTextData.widthHint = 60;
 			retryText.setLayoutData(retryTextData);

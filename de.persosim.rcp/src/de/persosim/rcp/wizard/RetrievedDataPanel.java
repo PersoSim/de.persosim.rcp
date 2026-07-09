@@ -6,6 +6,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 
 import de.persosim.simulator.perso.Personalization;
@@ -63,10 +64,19 @@ public class RetrievedDataPanel extends Composite {
 		// re-layout the shared content and recompute the scrollbar.
 		eidPanel.setLayoutListener(this::refreshScrollMinSize);
 
+		// Black horizontal line separating the two panels. A Canvas with an explicit paint keeps it
+		// black regardless of the active e4 CSS theme.
+		Canvas divider = new Canvas(content, SWT.NONE);
+		GridData dividerData = new GridData(SWT.FILL, SWT.TOP, true, false);
+		dividerData.heightHint = 2;
+		divider.setLayoutData(dividerData);
+		divider.addPaintListener(e -> {
+			e.gc.setBackground(e.display.getSystemColor(SWT.COLOR_BLACK));
+			e.gc.fillRectangle(divider.getClientArea());
+		});
+
 		credentialPanel = new CredentialPanel(content, SWT.NONE);
 		credentialPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		// Match the eID content background so the two stacked panels read as one large panel.
-		credentialPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
 		scroll.setContent(content);
 		scroll.addListener(SWT.Resize, e -> refreshScrollMinSize());

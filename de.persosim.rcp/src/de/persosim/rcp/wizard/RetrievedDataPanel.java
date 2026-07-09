@@ -94,6 +94,10 @@ public class RetrievedDataPanel extends Composite {
 
 		credentialPanel = new CredentialPanel(content, SWT.NONE);
 		credentialPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		credentialPanel.setChangeListener(() -> {
+			updateHeaderText();
+			refreshScrollMinSize();
+		});
 
 		sections = List.of(eidPanel, credentialPanel);
 

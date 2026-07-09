@@ -438,7 +438,30 @@ public class ProfileSelection extends Composite {
 					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
 			MessageDialog.openError(getShell(), "Save failed",
 					"Could not save the profile to '" + targetPath + "':\n" + ex.getMessage());
+			return;
 		}
+		// The just-saved file is now the selected profile source: switch to "Perso from file",
+		// show its path under "Selected File" and its name in the flow bar / Retrieved Data header.
+		selectSavedFile(targetPath);
+	}
+
+	/**
+	 * Switches the profile source to "Perso from file" pointing at the just-saved file: selects the
+	 * radio, fills the "Selected File" field, and sets the file name in the flow bar and the Retrieved
+	 * Data header. The Retrieved Data already shows the adapted (edited) profile, so it is not
+	 * reloaded here.
+	 *
+	 * @param targetPath the file the profile was saved to
+	 */
+	private void selectSavedFile(String targetPath) {
+		ProfileMetadata metadata = new ProfileMetadata(targetPath.trim().replace("\\", "/"), false);
+		clearProfileCombos();
+		predefinedPersoTemplate.setSelection(false);
+		predefinedUbPersoTemplate.setSelection(false);
+		persoFromFile.setSelection(true);
+		wizard.setProfileSelection(metadata.getFileName());
+		retrievedData.setProfileName(metadata.getFileName());
+		setProfileFileText(targetPath);
 	}
 
 	/**

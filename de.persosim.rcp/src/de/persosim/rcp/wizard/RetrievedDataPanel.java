@@ -1,36 +1,61 @@
 package de.persosim.rcp.wizard;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
+import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.FileDialog;
+import org.eclipse.swt.widgets.Label;
 
 import de.persosim.simulator.perso.Personalization;
 
 /**
- * Container used on the Profile Selection and Simulation pages. It stacks the {@link EIDPanel}
- * (the eID data groups read from a personalization) on top and the {@link CredentialPanel}
- * (PIN/CAN/PUK values and retry counters) below it.
+ * Container used on the Profile Selection and Simulation pages. It owns a single fixed header bar
+ * (the "Retrieved Data" title plus the Edit/Done button) that never scrolls, and below it a shared
+ * {@link ScrolledComposite} holding the stacked sections: the {@link EIDPanel} (eID data groups) on
+ * top and the {@link CredentialPanel} (PIN/CAN/PUK) below, separated by a black divider line.
  * <p>
- * Both panels live inside a single {@link ScrolledComposite}, so one shared vertical scrollbar
- * covers all elements of both panels and they appear as one large panel. The public API delegates
- * to the embedded {@link EIDPanel}; {@link #update(Personalization)} and {@link #clear()}
- * additionally refresh/clear the credential panel so both always reflect the same profile.
+ * The Edit/Done button drives editing across all contained {@link ProfileSectionPanel} sections
+ * (and any future ones): entering edit mode makes every section editable; "Done" validates, offers
+ * to save the changes of all sections into one profile file, and leaves edit mode. One shared
+ * vertical scrollbar covers all elements of all sections.
  */
 public class RetrievedDataPanel extends Composite {
+
+	/** Marker appended to the header title when any section has an unsaved change. */
+	private static final String CHANGED_MARKER = " *";
 
 	private final ScrolledComposite scroll;
 	private final Composite content;
 	private final EIDPanel eidPanel;
 	private final CredentialPanel credentialPanel;
+	/** All editable sections the Edit/Done button acts on (top to bottom). */
+	private final List<ProfileSectionPanel> sections;
+
+	private Label header;
+	private Button editButton;
+	private boolean editing;
+	/** Profile file name shown in the header and pre-filled in the save dialog. */
+	private String profileName = "";
+	/** The personalization currently displayed (shared by all sections), or {@code null}. */
+	private Personalization currentPerso;
+	/** Notified with the new edit state whenever edit mode is toggled. */
+	private Consumer<Boolean> editListener;
+	/** Invoked with the chosen target path when the user confirms saving on "Done". */
+	private Consumer<String> saveHandler;
 
 	/**
 	 * @param parent         the parent composite
-	 * @param showEditButton whether the eID panel shows an "Edit" button (making the fields
+	 * @param showEditButton whether the header shows an "Edit" button (making the sections
 	 *                       editable). When {@code false} the panel is view-only.
 	 */
 	public RetrievedDataPanel(Composite parent, boolean showEditButton) {
@@ -43,13 +68,15 @@ public class RetrievedDataPanel extends Composite {
 		panelLayout.verticalSpacing = 0;
 		setLayout(panelLayout);
 
+		// Fixed title bar (with the Edit/Done button). It stays above the scroll area and never scrolls.
+		createHeaderBar(showEditButton);
+
 		scroll = new ScrolledComposite(this, SWT.H_SCROLL | SWT.V_SCROLL);
 		scroll.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		scroll.setExpandHorizontal(true);
 		scroll.setExpandVertical(true);
 
-		// Shared scroll content: the eID panel on top, the credential panel below, both without
-		// their own scrollbar, so the single scrollbar of this container governs all elements.
+		// Shared scroll content: the sections stacked vertically, all governed by the single scrollbar.
 		content = new Composite(scroll, SWT.NONE);
 		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridLayout contentLayout = new GridLayout(1, false);
@@ -58,11 +85,12 @@ public class RetrievedDataPanel extends Composite {
 		contentLayout.verticalSpacing = 6;
 		content.setLayout(contentLayout);
 
-		eidPanel = new EIDPanel(content, showEditButton);
+		eidPanel = new EIDPanel(content);
 		eidPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		// When the eID panel's height changes (edit mode, growing fields, warnings, place panel),
-		// re-layout the shared content and recompute the scrollbar.
+		// When a section's height changes, recompute the shared scrollbar. When its dirty state
+		// changes, refresh the header's change marker.
 		eidPanel.setLayoutListener(this::refreshScrollMinSize);
+		eidPanel.setChangeListener(this::updateHeaderText);
 
 		// Black horizontal line separating the two panels. A Canvas with an explicit paint keeps it
 		// black regardless of the active e4 CSS theme.
@@ -78,9 +106,38 @@ public class RetrievedDataPanel extends Composite {
 		credentialPanel = new CredentialPanel(content, SWT.NONE);
 		credentialPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
+		sections = List.of(eidPanel, credentialPanel);
+
 		scroll.setContent(content);
 		scroll.addListener(SWT.Resize, e -> refreshScrollMinSize());
 		refreshScrollMinSize();
+		updateHeaderText();
+		updateEditButtonEnabled();
+	}
+
+	/** Fixed title row with the "Retrieved Data" label and (optionally) the "Edit" button. */
+	private void createHeaderBar(boolean showEditButton) {
+		Composite headerBar = new Composite(this, SWT.NONE);
+		headerBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		headerBar.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		GridLayout headerLayout = new GridLayout(showEditButton ? 2 : 1, false);
+		headerLayout.marginWidth = 6;
+		headerLayout.marginHeight = 6;
+		headerBar.setLayout(headerLayout);
+
+		header = new Label(headerBar, SWT.NONE);
+		header.setText("Retrieved Data");
+		header.setToolTipText("Displayed data read from the selected personalization profile");
+		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
+		header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+		if (showEditButton) {
+			editButton = new Button(headerBar, SWT.PUSH);
+			editButton.setText("Edit");
+			editButton.setToolTipText("Make the fields editable");
+			editButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
+			editButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleEditButton()));
+		}
 	}
 
 	/**
@@ -96,40 +153,44 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Fills the eID data groups and the credential panel with the data of the given
-	 * personalization. A {@code null} personalization clears both.
+	 * Fills all sections with the data of the given personalization. A {@code null} personalization
+	 * clears them.
 	 *
 	 * @param perso the personalization to display, or {@code null}
 	 */
 	public void update(Personalization perso) {
-		eidPanel.update(perso);
-		credentialPanel.update(perso);
+		currentPerso = perso;
+		for (ProfileSectionPanel section : sections) {
+			section.update(perso);
+		}
+		updateEditButtonEnabled();
+		updateHeaderText();
 		refreshScrollMinSize();
 	}
 
-	/** Clears the eID data groups and the credential panel. */
+	/** Clears all sections. */
 	public void clear() {
-		eidPanel.clear();
-		credentialPanel.update(null);
-		refreshScrollMinSize();
+		update(null);
 	}
 
 	/**
-	 * Sets the profile file name shown in the eID panel's header.
+	 * Sets the profile file name shown in the header and pre-filled in the save dialog.
 	 *
 	 * @param name the profile file name, or {@code null}
 	 */
 	public void setProfileName(String name) {
-		eidPanel.setProfileName(name);
+		this.profileName = name == null ? "" : name;
+		updateHeaderText();
 	}
 
 	/**
-	 * Registers a callback invoked with the new edit state whenever edit mode is toggled.
+	 * Registers a callback invoked with the new edit state whenever edit mode is toggled (e.g. to
+	 * disable profile selection while editing).
 	 *
 	 * @param listener the callback, or {@code null} to clear it
 	 */
 	public void setEditListener(Consumer<Boolean> listener) {
-		eidPanel.setEditListener(listener);
+		this.editListener = listener;
 	}
 
 	/**
@@ -139,11 +200,166 @@ public class RetrievedDataPanel extends Composite {
 	 * @param handler the callback, or {@code null} to clear it
 	 */
 	public void setSaveHandler(Consumer<String> handler) {
-		eidPanel.setSaveHandler(handler);
+		this.saveHandler = handler;
 	}
 
-	/** @return {@code true} if at least one eID value has been changed since it was loaded. */
+	/** @return {@code true} if any section has an unsaved change. */
 	public boolean isDirty() {
-		return eidPanel.isDirty();
+		for (ProfileSectionPanel section : sections) {
+			if (section.isDirty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Handles the Edit/Done button across all sections. Entering edit mode simply makes the sections
+	 * editable. Pressing "Done" validates every section (a yellow warning is saved as entered, a red
+	 * error is saved with the previous value). With unsaved changes it asks whether to save and, on a
+	 * chosen file, applies the changes of all sections into the shared personalization and invokes
+	 * the save handler. Cancelling the save question discards the edits and finishes edit mode, while
+	 * cancelling the file dialog keeps edit mode active so the user can retry.
+	 */
+	private void handleEditButton() {
+		if (!editing) {
+			setEditing(true);
+			return;
+		}
+		boolean hasInvalid = !validateSections();
+		if (hasInvalid) {
+			MessageDialog dialog = new MessageDialog(getShell(), "Invalid data", null,
+					"Some fields contain invalid values.\n\n"
+							+ "Fields marked yellow (warnings) will be saved as entered.\n"
+							+ "Fields marked red (errors) will be saved with their previous value.\n\n"
+							+ "Do you want to continue?",
+					MessageDialog.WARNING, new String[] { "Save", "Cancel" }, 1);
+			if (dialog.open() != 0) {
+				// "Cancel" (or dialog closed): discard the unsaved edits and finish edit mode.
+				revertSections();
+				setEditing(false);
+				return;
+			}
+			// "Save": restore the previous value for every field in error, so it is saved unchanged.
+			revertInvalidSectionFields();
+		}
+		if (!hasInvalid && !isDirty()) {
+			setEditing(false);
+			return;
+		}
+		boolean confirmed = hasInvalid || MessageDialog.openConfirm(getShell(), "Save changes",
+				"The retrieved data has been changed.\n\nDo you want to save it to a file?");
+		if (!confirmed) {
+			revertSections();
+			setEditing(false);
+			return;
+		}
+		String targetPath = openSaveFileDialog();
+		if (targetPath == null || targetPath.trim().isEmpty()) {
+			return; // Save dialog cancelled: stay in edit mode.
+		}
+		List<String> skipped = applySectionChanges();
+		if (saveHandler != null) {
+			saveHandler.accept(targetPath);
+		}
+		if (!skipped.isEmpty()) {
+			MessageDialog.openWarning(getShell(), "Some fields not saved",
+					"The following fields could not be written back to the profile and were saved unchanged:\n\n"
+							+ String.join("\n", skipped));
+		}
+		rebaselineSections();
+		setEditing(false);
+	}
+
+	/** Toggles edit mode for all sections and updates the button label, header and edit listener. */
+	private void setEditing(boolean editing) {
+		this.editing = editing;
+		for (ProfileSectionPanel section : sections) {
+			section.setEditing(editing);
+		}
+		if (editButton != null && !editButton.isDisposed()) {
+			editButton.setText(editing ? "Done" : "Edit");
+			editButton.setToolTipText(editing ? "Stop editing the fields" : "Make the fields editable");
+		}
+		updateHeaderText();
+		refreshScrollMinSize();
+		if (editListener != null) {
+			editListener.accept(editing);
+		}
+	}
+
+	/** Validates every section (marking invalid fields). Returns {@code false} if any is invalid. */
+	private boolean validateSections() {
+		boolean allValid = true;
+		for (ProfileSectionPanel section : sections) {
+			if (!section.validate()) {
+				allValid = false;
+			}
+		}
+		return allValid;
+	}
+
+	private void revertSections() {
+		for (ProfileSectionPanel section : sections) {
+			section.revertChanges();
+		}
+	}
+
+	private void revertInvalidSectionFields() {
+		for (ProfileSectionPanel section : sections) {
+			section.revertInvalidFields();
+		}
+	}
+
+	private List<String> applySectionChanges() {
+		List<String> skipped = new ArrayList<>();
+		for (ProfileSectionPanel section : sections) {
+			skipped.addAll(section.applyChangesToPerso());
+		}
+		return skipped;
+	}
+
+	private void rebaselineSections() {
+		for (ProfileSectionPanel section : sections) {
+			section.rebaseline();
+		}
+	}
+
+	/** Opens a standard "Save As" file dialog for the profile and returns the chosen path (or {@code null}). */
+	private String openSaveFileDialog() {
+		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
+		fileDialog.setText("Save profile file");
+		fileDialog.setFilterExtensions(new String[] { "*.perso", "*.*" });
+		fileDialog.setFilterNames(new String[] { "Perso files (*.perso)", "All files (*.*)" });
+		if (!profileName.isEmpty()) {
+			fileDialog.setFileName(profileName);
+		}
+		fileDialog.setOverwrite(true);
+		return fileDialog.open();
+	}
+
+	/**
+	 * Updates the title: "Retrieved Data - &lt;profile&gt;" normally, or
+	 * "Edit Retrieved Data - &lt;profile&gt;" while editing. The " - &lt;profile&gt;" suffix is omitted
+	 * while no profile name is set. A trailing "*" is appended whenever any section has a change.
+	 */
+	private void updateHeaderText() {
+		if (header == null || header.isDisposed()) {
+			return;
+		}
+		String base = editing ? "Edit Retrieved Data" : "Retrieved Data";
+		String text = profileName.isEmpty() ? base : base + " - " + profileName;
+		if (isDirty()) {
+			text += CHANGED_MARKER;
+		}
+		header.setText(text);
+		header.getParent().layout(true, true);
+	}
+
+	/** Enables the "Edit" button only when a profile is loaded, and disables (greys out) it otherwise. */
+	private void updateEditButtonEnabled() {
+		if (editButton != null && !editButton.isDisposed()) {
+			editButton.setEnabled(currentPerso != null);
+		}
 	}
 }

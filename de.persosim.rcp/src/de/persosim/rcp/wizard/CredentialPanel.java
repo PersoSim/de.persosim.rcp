@@ -21,7 +21,7 @@ import de.persosim.simulator.protocols.Tr03110;
  * values, {@code rightPanel} for the backgrounds), so that when both are stacked inside a
  * {@link RetrievedDataPanel} they read as one uniform panel.
  */
-public class CredentialPanel extends Composite {
+public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 	/** Personalization whose PIN/CAN/PUK values are shown, or {@code null} for none. */
 	private Personalization perso;

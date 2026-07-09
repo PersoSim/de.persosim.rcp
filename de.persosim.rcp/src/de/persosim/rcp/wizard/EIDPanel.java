@@ -6,18 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.StringJoiner;
-import java.util.function.Consumer;
 
-import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
-import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
@@ -61,7 +56,7 @@ import de.persosim.simulator.utils.HexString;
  * editable and lighter. Each value wraps at its width and always shows at least
  * {@link #MIN_VISIBLE_LINES} lines, growing to fit longer content.
  */
-public class EIDPanel extends Composite {
+public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** Width of a single value block. */
 	private static final int VALUE_WIDTH = 140;
@@ -99,19 +94,13 @@ public class EIDPanel extends Composite {
 	private final String[] originalValues = new String[FIELDS.length];
 
 	private final Composite content;
-	private Label header;
-	private Button editButton;
 	private boolean editing;
 	/** Set while values are updated programmatically to suppress the grow-on-edit listener. */
 	private boolean updating;
 	/** Global edit status: {@code true} once at least one value has been changed. */
 	private boolean dirty;
-	/** Profile file name shown in the header while editing. */
-	private String profileName = "";
-	/** Notified with the new edit state whenever edit mode is toggled. */
-	private Consumer<Boolean> editListener;
-	/** Invoked with the chosen target path when the user confirms saving on "Done". */
-	private Consumer<String> saveHandler;
+	/** Notified when this section's dirty state may have changed (so the container updates its header). */
+	private Runnable changeListener;
 	/** The personalization currently displayed (the same instance held by the caller), or {@code null}. */
 	private Personalization currentPerso;
 	/** Own structured editing area for the Address (DG17), shown only while editing. */
@@ -124,12 +113,9 @@ public class EIDPanel extends Composite {
 	private Runnable layoutListener;
 
 	/**
-	 * @param parent         the parent composite
-	 * @param showEditButton whether the header shows an "Edit" button (making the
-	 *                       fields editable). When {@code false} the panel is
-	 *                       view-only.
+	 * @param parent the parent composite
 	 */
-	public EIDPanel(Composite parent, boolean showEditButton) {
+	public EIDPanel(Composite parent) {
 		super(parent, SWT.NONE);
 		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
@@ -139,10 +125,9 @@ public class EIDPanel extends Composite {
 		panelLayout.verticalSpacing = 0;
 		setLayout(panelLayout);
 
-		createHeaderBar(this, showEditButton);
-
-		// The fields lay out at their natural height. The enclosing RetrievedDataPanel provides the
-		// (shared) scrollbar, so this panel does not scroll on its own.
+		// The title bar with the Edit/Done button lives in the enclosing RetrievedDataPanel (fixed,
+		// non-scrolling). The fields lay out at their natural height. That container also provides the
+		// shared scrollbar, so this panel does not scroll on its own.
 		content = new Composite(this, SWT.NONE);
 		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		content.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
@@ -170,30 +155,6 @@ public class EIDPanel extends Composite {
 	}
 
 	/** Fixed title row with the "Retrieved Data" label and (optionally) the "Edit" button. */
-	private void createHeaderBar(Composite parent, boolean showEditButton) {
-		Composite headerBar = new Composite(parent, SWT.NONE);
-		headerBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		headerBar.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-		GridLayout headerLayout = new GridLayout(showEditButton ? 2 : 1, false);
-		headerLayout.marginWidth = 6;
-		headerLayout.marginHeight = 6;
-		headerBar.setLayout(headerLayout);
-
-		header = new Label(headerBar, SWT.NONE);
-		header.setText("Retrieved Data");
-		header.setToolTipText("Displayed data read from the selected personalization profile");
-		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
-		header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-
-		if (showEditButton) {
-			editButton = new Button(headerBar, SWT.PUSH);
-			editButton.setText("Edit");
-			editButton.setToolTipText("Make the fields editable");
-			editButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
-			editButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleEditButton()));
-		}
-	}
-
 	private Composite createFieldBlock(Composite parent, String labelText, int index) {
 		Composite fieldComposite = new Composite(parent, SWT.NONE);
 		GridData fieldData = new GridData(SWT.FILL, SWT.TOP, true, false);
@@ -278,7 +239,7 @@ public class EIDPanel extends Composite {
 		if (!dirty && placePanel != null && placePanel.isDirty()) {
 			dirty = true;
 		}
-		updateHeaderText();
+		notifyChange();
 		content.layout(true, true);
 		refreshScrollMinSize();
 	}
@@ -289,13 +250,13 @@ public class EIDPanel extends Composite {
 	 *
 	 * @param perso the personalization to display, or {@code null}
 	 */
+	@Override
 	public void update(Personalization perso) {
 		if (perso == null) {
 			clear();
 			return;
 		}
 		currentPerso = perso;
-		updateEditButtonEnabled();
 		DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
 				HexString.toByteArray(DefaultPersonalization.AID_EID));
 		updating = true;
@@ -314,7 +275,6 @@ public class EIDPanel extends Composite {
 	/** Clears all value fields. */
 	public void clear() {
 		currentPerso = null;
-		updateEditButtonEnabled();
 		updating = true;
 		try {
 			for (int i = 0; i < valueFields.length; i++) {
@@ -331,106 +291,26 @@ public class EIDPanel extends Composite {
 		refreshScrollMinSize();
 	}
 
-	/** Resets the global dirty status and the header marker. */
+	/** Resets the dirty status and notifies the container (so it clears its header marker). */
 	private void resetChangeStatus() {
 		dirty = false;
-		updateHeaderText();
+		notifyChange();
 	}
 
 	/**
-	 * Sets the profile file name shown in the header (the same name as in the flow bar below the
-	 * pages). It is appended to the title in both view and edit mode. A {@code null} or empty name
-	 * hides the suffix.
-	 *
-	 * @param name the profile file name, or {@code null}
-	 */
-	public void setProfileName(String name) {
-		this.profileName = name == null ? "" : name;
-		updateHeaderText();
-	}
-
-	/**
-	 * Registers a callback invoked with the new edit state whenever edit mode is
-	 * toggled (e.g. to disable profile selection while editing).
+	 * Registers a callback invoked whenever this section's dirty state may have changed, so the
+	 * enclosing {@link RetrievedDataPanel} can refresh its header's change marker.
 	 *
 	 * @param listener the callback, or {@code null} to clear it
 	 */
-	public void setEditListener(Consumer<Boolean> listener) {
-		this.editListener = listener;
+	public void setChangeListener(Runnable listener) {
+		this.changeListener = listener;
 	}
 
-	/**
-	 * Registers a callback invoked with the chosen target path when the user confirms
-	 * saving the changed data on "Done".
-	 *
-	 * @param handler the callback, or {@code null} to clear it
-	 */
-	public void setSaveHandler(Consumer<String> handler) {
-		this.saveHandler = handler;
-	}
-
-	/**
-	 * Handles the Edit/Done button. Entering edit mode simply makes the fields editable.
-	 * Pressing "Done" with unsaved changes asks whether to save. On confirmation a
-	 * "Save As" file dialog is shown and, if a file is chosen, the registered save
-	 * handler is invoked. Cancelling the save question discards the unsaved edits and
-	 * finishes edit mode. Cancelling the file dialog keeps edit mode active so the user
-	 * can retry.
-	 */
-	private void handleEditButton() {
-		if (!editing) {
-			setEditing(true);
-			return;
+	private void notifyChange() {
+		if (changeListener != null) {
+			changeListener.run();
 		}
-		// "Done" pressed. validateAll() marks fields (yellow = warning, red = error) and returns
-		// false if at least one field is invalid (warning or error). Warnings are saveable as
-		// entered. Errors are not written back, and the field's previous value is kept.
-		boolean hasInvalid = !validateAll();
-		if (hasInvalid) {
-			MessageDialog dialog = new MessageDialog(getShell(), "Invalid data", null,
-					"Some fields contain invalid values.\n\n"
-							+ "Fields marked yellow (warnings) will be saved as entered.\n"
-							+ "Fields marked red (errors) will be saved with their previous value.\n\n"
-							+ "Do you want to continue?",
-					MessageDialog.WARNING, new String[] { "Save", "Cancel" }, 1);
-			if (dialog.open() != 0) {
-				// "Cancel" (or dialog closed): no further checks. Discard the unsaved edits and
-				// finish edit mode.
-				revertChanges();
-				setEditing(false);
-				return;
-			}
-			// "Save": restore the previous value for every field in error, so it is saved unchanged.
-			// Skip the "Save changes" confirmation below (the user already confirmed here).
-			revertInvalidFields();
-		}
-		if (!hasInvalid && !dirty) {
-			setEditing(false);
-			return;
-		}
-		boolean confirmed = hasInvalid || MessageDialog.openConfirm(getShell(), "Save changes",
-				"The retrieved data has been changed.\n\nDo you want to save it to a file?");
-		if (!confirmed) {
-			// Cancel: discard the unsaved edits and finish edit mode.
-			revertChanges();
-			setEditing(false);
-			return;
-		}
-		String targetPath = openSaveFileDialog();
-		if (targetPath == null || targetPath.trim().isEmpty()) {
-			return; // Save dialog cancelled: stay in edit mode.
-		}
-		List<String> skipped = applyChangesToPerso();
-		if (saveHandler != null) {
-			saveHandler.accept(targetPath);
-		}
-		if (!skipped.isEmpty()) {
-			MessageDialog.openWarning(getShell(), "Some fields not saved",
-					"The following fields could not be written back to the profile and were saved unchanged:\n\n"
-							+ String.join("\n", skipped));
-		}
-		rebaseline();
-		setEditing(false);
 	}
 
 	/**
@@ -443,7 +323,8 @@ public class EIDPanel extends Composite {
 	 * @return the (human-readable) labels of fields that could not be written back and
 	 *         were therefore left unchanged (empty if all changes were applied)
 	 */
-	private List<String> applyChangesToPerso() {
+	@Override
+	public List<String> applyChangesToPerso() {
 		List<String> skipped = new ArrayList<>();
 		if (currentPerso == null) {
 			return skipped;
@@ -580,21 +461,9 @@ public class EIDPanel extends Composite {
 		return value.getBytes();
 	}
 
-	/** Opens a standard "Save As" file dialog for the profile and returns the chosen path (or {@code null}). */
-	private String openSaveFileDialog() {
-		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
-		fileDialog.setText("Save profile file");
-		fileDialog.setFilterExtensions(new String[] { "*.perso", "*.*" });
-		fileDialog.setFilterNames(new String[] { "Perso files (*.perso)", "All files (*.*)" });
-		if (!profileName.isEmpty()) {
-			fileDialog.setFileName(profileName);
-		}
-		fileDialog.setOverwrite(true);
-		return fileDialog.open();
-	}
-
 	/** Restores every field to its last loaded value and clears all change markers (discards unsaved edits). */
-	private void revertChanges() {
+	@Override
+	public void revertChanges() {
 		updating = true;
 		try {
 			for (int i = 0; i < valueFields.length; i++) {
@@ -614,7 +483,8 @@ public class EIDPanel extends Composite {
 	}
 
 	/** Adopts the current field values as the new change baseline and clears all change markers. */
-	private void rebaseline() {
+	@Override
+	public void rebaseline() {
 		for (int i = 0; i < valueFields.length; i++) {
 			if (valueFields[i] != null && !valueFields[i].isDisposed()) {
 				originalValues[i] = valueFields[i].getText();
@@ -630,29 +500,12 @@ public class EIDPanel extends Composite {
 	}
 
 	/**
-	 * Updates the title: "Retrieved Data - &lt;profile&gt;" normally, or
-	 * "Edit Retrieved Data - &lt;profile&gt;" while editing. The " - &lt;profile&gt;" suffix is
-	 * omitted while no profile name is set. A trailing "*" is appended whenever a value has been
-	 * changed.
+	 * Toggles edit mode for this section: makes every value editable (and lighter) or read-only
+	 * again. The Edit/Done button, the title and the edit-listener notification are owned by the
+	 * enclosing {@link RetrievedDataPanel}.
 	 */
-	private void updateHeaderText() {
-		if (header == null || header.isDisposed()) {
-			return;
-		}
-		String base = editing ? "Edit Retrieved Data" : "Retrieved Data";
-		String text = profileName.isEmpty() ? base : base + " - " + profileName;
-		if (dirty) {
-			text += CHANGED_MARKER;
-		}
-		header.setText(text);
-		header.getParent().layout(true, true);
-	}
-
-	/**
-	 * Toggles edit mode: makes every value editable (and lighter) or read-only
-	 * again, and updates the button label accordingly.
-	 */
-	private void setEditing(boolean editing) {
+	@Override
+	public void setEditing(boolean editing) {
 		this.editing = editing;
 		Color bg = getDisplay().getSystemColor(editing ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND);
 		for (int i = 0; i < valueFields.length; i++) {
@@ -669,16 +522,8 @@ public class EIDPanel extends Composite {
 			}
 		}
 		updatePlaceEditing(editing);
-		if (editButton != null && !editButton.isDisposed()) {
-			editButton.setText(editing ? "Done" : "Edit");
-			editButton.setToolTipText(editing ? "Stop editing the fields" : "Make the fields editable");
-		}
-		updateHeaderText();
 		content.layout(true, true);
 		refreshScrollMinSize();
-		if (editListener != null) {
-			editListener.accept(editing);
-		}
 	}
 
 	/**
@@ -731,13 +576,6 @@ public class EIDPanel extends Composite {
 		}
 	}
 
-	/** Enables the "Edit" button only when a profile is loaded, and disables (greys out) it otherwise. */
-	private void updateEditButtonEnabled() {
-		if (editButton != null && !editButton.isDisposed()) {
-			editButton.setEnabled(currentPerso != null);
-		}
-	}
-
 	/** Sets a single field's value (the change baseline) and its height. */
 	private void setFieldValue(int index, String text) {
 		Text value = valueFields[index];
@@ -754,9 +592,9 @@ public class EIDPanel extends Composite {
 	}
 
 	/**
-	 * Marks (or unmarks) the field's header with a "*" depending on whether its
-	 * value differs from the loaded one, and keeps the global dirty status and the
-	 * "Retrieved Data" header marker in sync.
+	 * Marks (or unmarks) the field's header with a "*" depending on whether its value differs from
+	 * the loaded one, recomputes the dirty status and notifies the container (so it keeps its header
+	 * change marker in sync).
 	 */
 	private void markChanged(int index) {
 		Label fieldHeader = fieldHeaders[index];
@@ -775,10 +613,11 @@ public class EIDPanel extends Composite {
 		if (!dirty && placePanel != null && placePanel.isDirty()) {
 			dirty = true;
 		}
-		updateHeaderText();
+		notifyChange();
 	}
 
 	/** @return {@code true} if at least one value has been changed since it was loaded. */
+	@Override
 	public boolean isDirty() {
 		return dirty;
 	}
@@ -853,7 +692,8 @@ public class EIDPanel extends Composite {
 	}
 
 	/** Validates every field and relayouts. Returns {@code false} if at least one is a warning or error. */
-	private boolean validateAll() {
+	@Override
+	public boolean validate() {
 		boolean allValid = true;
 		for (int i = 0; i < valueFields.length; i++) {
 			if (validateField(i).getState() != FieldCheckResult.State.OK) {
@@ -892,7 +732,8 @@ public class EIDPanel extends Composite {
 	 * entered. Runs with the modify listener suppressed. The red highlight is cleared when edit
 	 * mode ends.
 	 */
-	private void revertInvalidFields() {
+	@Override
+	public void revertInvalidFields() {
 		updating = true;
 		try {
 			for (int i = 0; i < valueFields.length; i++) {

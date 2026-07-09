@@ -1,0 +1,306 @@
+package de.persosim.rcp.wizard;
+
+import java.security.GeneralSecurityException;
+import java.security.KeyPair;
+import java.util.Collections;
+import java.util.List;
+
+import org.eclipse.jface.dialogs.MessageDialog;
+import org.eclipse.jface.resource.JFaceResources;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Group;
+import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Text;
+
+import de.persosim.simulator.cardobjects.KeyPairObject;
+import de.persosim.simulator.cardobjects.MasterFile;
+import de.persosim.simulator.exception.AccessDeniedException;
+import de.persosim.simulator.perso.Personalization;
+import de.persosim.simulator.perso.export.OrderedKeyList;
+import de.persosim.simulator.perso.export.ProfileHelper;
+import de.persosim.simulator.platform.PersonalizationHelper;
+
+/**
+ * Section for the two Restricted Identification (RI) key pairs of a profile. The two top toggle
+ * buttons switch which key pair is shown. The public and private key are shown as hex dumps in
+ * read-only text areas. "Generate new material key" replaces both RI key pairs with freshly
+ * generated EC key pairs, and "Persist in &lt;profile&gt;" writes both key pairs into the profile's JSON
+ * overlay.
+ * <p>
+ * As a {@link ProfileSectionPanel} it takes part in the enclosing {@link RetrievedDataPanel}'s
+ * Edit/Done flow: generating is only possible in edit mode, "Cancel"/undo restores the originally
+ * loaded key pairs, and "Done" saves them with the profile (the generated keys are already set on
+ * the perso's key objects). Framed as an SWT {@link Group} titled "RI Key Pairs".
+ */
+public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
+
+	private Personalization perso;
+	private String profileName = "";
+	private KeyPairObject key1;
+	private KeyPairObject key2;
+	/** The key pairs as loaded, used to detect changes and to restore on revert. */
+	private KeyPair baselineKey1;
+	private KeyPair baselineKey2;
+	/** 0 = key pair 1, 1 = key pair 2. */
+	private int selectedIndex;
+	private boolean editing;
+	/** {@code true} once the key material was regenerated since it was loaded/rebaselined. */
+	private boolean dirty;
+	/** Notified when the dirty state may have changed (so the container updates its header/scrollbar). */
+	private Runnable changeListener;
+
+	private final Group frame;
+	private final Button keyButton1;
+	private final Button keyButton2;
+	private final Text publicKeyText;
+	private final Text privateKeyText;
+	private final Button generateButton;
+	private final Button persistButton;
+
+	public RIKeyPairPanel(Composite parent, int style) {
+		super(parent, style);
+		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+
+		GridLayout outerLayout = new GridLayout(1, false);
+		outerLayout.marginWidth = 0;
+		outerLayout.marginHeight = 0;
+		setLayout(outerLayout);
+
+		frame = new Group(this, SWT.NONE);
+		frame.setText("RI Key Pairs");
+		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "riTitle");
+		frame.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+		GridLayout frameLayout = new GridLayout(1, false);
+		frameLayout.marginWidth = 6;
+		frameLayout.marginHeight = 6;
+		frameLayout.verticalSpacing = 8;
+		frame.setLayout(frameLayout);
+
+		// Top row: the two RI-key-pair toggle buttons.
+		Composite selectorRow = new Composite(frame, SWT.NONE);
+		selectorRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		selectorRow.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		GridLayout selectorLayout = new GridLayout(2, false);
+		selectorLayout.marginWidth = 0;
+		selectorLayout.marginHeight = 0;
+		selectorLayout.horizontalSpacing = 10;
+		selectorRow.setLayout(selectorLayout);
+
+		keyButton1 = new Button(selectorRow, SWT.TOGGLE);
+		keyButton1.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
+		keyButton1.addListener(SWT.Selection, e -> selectKey(0));
+
+		keyButton2 = new Button(selectorRow, SWT.TOGGLE);
+		keyButton2.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
+		keyButton2.addListener(SWT.Selection, e -> selectKey(1));
+
+		publicKeyText = createKeySection("Public Key:");
+		privateKeyText = createKeySection("Private Key:");
+
+		// Bottom row: Generate (left) and Persist (right).
+		Composite actionRow = new Composite(frame, SWT.NONE);
+		actionRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		actionRow.setLayoutData(new GridData(SWT.FILL, SWT.BOTTOM, true, false));
+		GridLayout actionLayout = new GridLayout(2, false);
+		actionLayout.marginWidth = 0;
+		actionLayout.marginHeight = 0;
+		actionRow.setLayout(actionLayout);
+
+		generateButton = new Button(actionRow, SWT.PUSH);
+		generateButton.setText("Generate new material key");
+		generateButton.setToolTipText("Generate fresh EC key pairs for both RI key pairs");
+		generateButton.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, true, false));
+		generateButton.addListener(SWT.Selection, e -> onGenerate());
+
+		persistButton = new Button(actionRow, SWT.PUSH);
+		persistButton.setText("Persist");
+		persistButton.setToolTipText("Save both RI key pairs into the profile's overlay");
+		persistButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
+		persistButton.addListener(SWT.Selection, e -> onPersist());
+
+		update(null);
+		setEditing(false);
+	}
+
+	/** Creates a labelled read-only, monospaced hex-dump text area inside the frame and returns the text. */
+	private Text createKeySection(String label) {
+		Label header = new Label(frame, SWT.NONE);
+		header.setText(label);
+		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
+		header.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
+
+		Text text = new Text(frame, SWT.MULTI | SWT.BORDER | SWT.READ_ONLY | SWT.V_SCROLL | SWT.H_SCROLL);
+		text.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		text.setFont(JFaceResources.getTextFont()); // monospaced: keeps the hex-dump columns aligned
+		GridData data = new GridData(SWT.FILL, SWT.FILL, true, true);
+		data.heightHint = 70;
+		text.setLayoutData(data);
+		return text;
+	}
+
+	/**
+	 * Registers a callback invoked when the dirty state may have changed, so the enclosing
+	 * {@link RetrievedDataPanel} can refresh its header marker and scrollbar.
+	 */
+	public void setChangeListener(Runnable listener) {
+		this.changeListener = listener;
+	}
+
+	/**
+	 * Sets the profile name shown on the "Persist in &lt;profile&gt;" button.
+	 *
+	 * @param name the profile name, or {@code null}
+	 */
+	public void setProfileName(String name) {
+		this.profileName = name == null ? "" : name;
+		persistButton.setText(profileName.isBlank() ? "Persist" : "Persist in " + profileName);
+	}
+
+	@Override
+	public void update(Personalization perso) {
+		this.perso = perso;
+		key1 = null;
+		key2 = null;
+		if (perso != null) {
+			try {
+				MasterFile mf = PersonalizationHelper.getMasterFile(perso);
+				key1 = ProfileHelper.findRiKeyPairObject(mf, OrderedKeyList.ID_RI_1_SPERRMERKMAL);
+				key2 = ProfileHelper.findRiKeyPairObject(mf, OrderedKeyList.ID_RI_2_PSEUDONYM);
+			} catch (RuntimeException e) {
+				key1 = null;
+				key2 = null;
+			}
+		}
+		baselineKey1 = key1 == null ? null : key1.getKeyPair();
+		baselineKey2 = key2 == null ? null : key2.getKeyPair();
+		dirty = false;
+		keyButton1.setText("RI Key Pair (keyId" + OrderedKeyList.ID_RI_1_SPERRMERKMAL + ")");
+		keyButton2.setText("RI Key Pair (keyId" + OrderedKeyList.ID_RI_2_PSEUDONYM + ")");
+		selectKey(0);
+		updateEnablement();
+	}
+
+	@Override
+	public void setEditing(boolean editing) {
+		this.editing = editing;
+		updateEnablement();
+	}
+
+	@Override
+	public boolean isDirty() {
+		return dirty;
+	}
+
+	@Override
+	public boolean validate() {
+		return true; // generated EC key pairs are always valid
+	}
+
+	@Override
+	public void revertChanges() {
+		try {
+			if (key1 != null && baselineKey1 != null) {
+				key1.setKeyPair(baselineKey1);
+			}
+			if (key2 != null && baselineKey2 != null) {
+				key2.setKeyPair(baselineKey2);
+			}
+		} catch (AccessDeniedException e) {
+			// leave the current key material if it cannot be restored
+		}
+		dirty = false;
+		refreshDisplay();
+	}
+
+	@Override
+	public void revertInvalidFields() {
+		// nothing can be invalid here
+	}
+
+	@Override
+	public List<String> applyChangesToPerso() {
+		// The generated key pairs are already set on the perso's key objects, so there is nothing to write here.
+		return Collections.emptyList();
+	}
+
+	@Override
+	public void rebaseline() {
+		baselineKey1 = key1 == null ? null : key1.getKeyPair();
+		baselineKey2 = key2 == null ? null : key2.getKeyPair();
+		dirty = false;
+	}
+
+	private void selectKey(int index) {
+		selectedIndex = index;
+		keyButton1.setSelection(index == 0);
+		keyButton2.setSelection(index == 1);
+		refreshDisplay();
+	}
+
+	private KeyPairObject selectedKey() {
+		return selectedIndex == 0 ? key1 : key2;
+	}
+
+	private void refreshDisplay() {
+		KeyPairObject key = selectedKey();
+		if (key == null || key.getKeyPair() == null) {
+			publicKeyText.setText("");
+			privateKeyText.setText("");
+			return;
+		}
+		publicKeyText.setText(ProfileHelper.getDumpPublicKey(key));
+		privateKeyText.setText(ProfileHelper.getDumpPrivateKey(key));
+	}
+
+	private void updateEnablement() {
+		keyButton1.setEnabled(key1 != null);
+		keyButton2.setEnabled(key2 != null);
+		boolean canEdit = editing && perso != null && (key1 != null || key2 != null);
+		generateButton.setEnabled(canEdit);
+		persistButton.setEnabled(canEdit);
+	}
+
+	/** Generates fresh EC key material for both RI key pairs. */
+	private void onGenerate() {
+		try {
+			if (key1 != null) {
+				key1.setKeyPair(ProfileHelper.generateNewECKeyPair());
+			}
+			if (key2 != null) {
+				key2.setKeyPair(ProfileHelper.generateNewECKeyPair());
+			}
+		} catch (AccessDeniedException | GeneralSecurityException e) {
+			MessageDialog.openError(getShell(), "Key generation failed",
+					"Could not generate new key pairs:\n" + e.getMessage());
+			return;
+		}
+		dirty = true;
+		refreshDisplay();
+		notifyChange();
+	}
+
+	private void onPersist() {
+		if (perso == null) {
+			return;
+		}
+		String name = profileName.isBlank() ? "the profile" : "'" + profileName + "'";
+		String overlayPath = ProfileHelper.persistOverlayProfileForPerso(perso);
+		if (overlayPath != null) {
+			MessageDialog.openInformation(getShell(), "Key pairs persisted",
+					"The RI key pairs of " + name + " were saved to the overlay file:\n\n" + overlayPath);
+		} else {
+			MessageDialog.openError(getShell(), "Persist failed",
+					"Could not save the RI key pairs to the overlay of " + name + ".");
+		}
+	}
+
+	private void notifyChange() {
+		if (changeListener != null) {
+			changeListener.run();
+		}
+	}
+}

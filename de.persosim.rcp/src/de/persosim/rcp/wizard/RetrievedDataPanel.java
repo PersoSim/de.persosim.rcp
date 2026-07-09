@@ -20,9 +20,9 @@ import de.persosim.simulator.perso.Personalization;
 /**
  * Container used on the Profile Selection and Simulation pages. It owns a single fixed header bar
  * (the "Retrieved Data" title plus the Edit/Done button) that never scrolls, and below it a shared
- * {@link ScrolledComposite} holding the stacked sections: the {@link EIDPanel} (eID data groups,
- * framed as an "eID" group) on top and the {@link CredentialPanel} (PIN/CAN/PUK, framed as a
- * "Credentials" group) below.
+ * {@link ScrolledComposite} holding the stacked sections, each a framed SWT group: the
+ * {@link EIDPanel} ("eID") on top, the {@link CredentialPanel} ("Credentials") below it, and the
+ * {@link RIKeyPairPanel} ("RI Key Pairs") at the bottom.
  * <p>
  * The Edit/Done button drives editing across all contained {@link ProfileSectionPanel} sections
  * (and any future ones): entering edit mode makes every section editable; "Done" validates, offers
@@ -38,6 +38,7 @@ public class RetrievedDataPanel extends Composite {
 	private final Composite content;
 	private final EIDPanel eidPanel;
 	private final CredentialPanel credentialPanel;
+	private final RIKeyPairPanel riKeyPairPanel;
 	/** All editable sections the Edit/Done button acts on (top to bottom). */
 	private final List<ProfileSectionPanel> sections;
 
@@ -99,7 +100,15 @@ public class RetrievedDataPanel extends Composite {
 			refreshScrollMinSize();
 		});
 
-		sections = List.of(eidPanel, credentialPanel);
+		// RI key pairs below the credentials, part of the same Edit/Done flow.
+		riKeyPairPanel = new RIKeyPairPanel(content, SWT.NONE);
+		riKeyPairPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		riKeyPairPanel.setChangeListener(() -> {
+			updateHeaderText();
+			refreshScrollMinSize();
+		});
+
+		sections = List.of(eidPanel, credentialPanel, riKeyPairPanel);
 
 		scroll.setContent(content);
 		scroll.addListener(SWT.Resize, e -> refreshScrollMinSize());
@@ -173,6 +182,7 @@ public class RetrievedDataPanel extends Composite {
 	 */
 	public void setProfileName(String name) {
 		this.profileName = name == null ? "" : name;
+		riKeyPairPanel.setProfileName(this.profileName);
 		updateHeaderText();
 	}
 

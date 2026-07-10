@@ -33,8 +33,8 @@ public class TechnologySelection extends Composite {
 	private Composite remoteOptionsComposite;
 
 	private ConfigRemoteIfdComposite remoteIfdComposite;
-	private ConfigVSmartcardComposite vSmartcardComposite;
-	private ConfigCLVerifyAComposite clVerifyAComposite;
+
+
 
 	private Button buttonVirtualPCSCDriver;
 	private Button butonRemoteIFD;
@@ -242,21 +242,17 @@ public class TechnologySelection extends Composite {
 	}
 
 	private void updateRightPanel() {
+  ConfigVSmartcardComposite vSmartcardComposite;
+  ConfigCLVerifyAComposite clVerifyAComposite;
 		if (remoteIfdComposite != null && !remoteIfdComposite.isDisposed()) {
 			remoteIfdComposite.disposePairing();
 		}
-		// if (vSmartcardComposite != null && !vSmartcardComposite.isDisposed()) {
-		// }
-//		 if (clVerifyAComposite != null && !clVerifyAComposite.isDisposed()) {
-//		 }
 
 		for (Control child : rightPanel.getChildren()) {
 			child.dispose();
 		}
 
 		remoteIfdComposite = null;
-		vSmartcardComposite = null;
-		clVerifyAComposite = null;
 
 		if (buttonVirtualPCSCDriver.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
@@ -344,10 +340,6 @@ public class TechnologySelection extends Composite {
 		if (remoteIfdComposite != null && !remoteIfdComposite.isDisposed()) {
 			remoteIfdComposite.disposePairing();
 		}
-		// if (vSmartcardComposite != null && !vSmartcardComposite.isDisposed()) {
-		// }
-//		 if (clVerifyAComposite != null && !clVerifyAComposite.isDisposed()) {
-//		 }
 		super.dispose();
 	}
 }

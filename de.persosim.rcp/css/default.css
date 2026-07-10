@@ -32,7 +32,7 @@ Label.headerTable {
     font-size: 12px;
 }
 
-Group.eidTitle, Group.credentialsTitle, Group.riTitle {
+Group {
     background-color: #f8f8fb;
     color: #195bac;
     font-weight: bold;

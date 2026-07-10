@@ -407,18 +407,18 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (placePanel == null || placePanel.isDisposed()) {
 			return;
 		}
-		byte[] content = null;
+		byte[] efContent = null;
 		try {
 			ElementaryFile ef = PersonalizationHelper.getElementaryFileFromPerso(perso,
 					new FileIdentifier(HexString.toByteArray(OrderedFileList.FID_DG17)).getFileIdentifier(), dfParent);
 			if (ef != null) {
-				content = ef.getContent();
+				efContent = ef.getContent();
 			}
 		} catch (AccessDeniedException | RuntimeException e) {
 			logException(e.getMessage(), e, LogLevel.WARN,
 					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
 		}
-		placePanel.load(content);
+		placePanel.load(efContent);
 	}
 
 	/**
@@ -434,11 +434,11 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			if (ef == null) {
 				return false;
 			}
-			byte[] content = placePanel.getContent();
-			if (content == null) {
+			byte[] efContent = placePanel.getContent();
+			if (efContent == null) {
 				return false;
 			}
-			ef.setContent(content);
+			ef.setContent(efContent);
 			return true;
 		} catch (AccessDeniedException | RuntimeException e) {
 			logException(e.getMessage(), e, LogLevel.WARN,

@@ -48,6 +48,8 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	/** 0 = key pair 1, 1 = key pair 2. */
 	private int selectedIndex;
 	private boolean editing;
+	/** Whether the Generate/Persist actions are offered at all (false on the view-only Simulation page). */
+	private boolean actionsAllowed = true;
 	/** {@code true} once the key material was regenerated since it was loaded/rebaselined. */
 	private boolean dirty;
 	/** Notified when the dirty state may have changed (so the container updates its header/scrollbar). */
@@ -58,6 +60,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	private final Button keyButton2;
 	private final Text publicKeyText;
 	private final Text privateKeyText;
+	private final Composite actionRow;
 	private final Button generateButton;
 	private final Button persistButton;
 
@@ -101,19 +104,22 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		publicKeyText = createKeySection("Public Key:");
 		privateKeyText = createKeySection("Private Key:");
 
-		// Bottom row: Generate (left) and Persist (right).
-		Composite actionRow = new Composite(frame, SWT.NONE);
+		// Bottom row: Generate and Persist, both grouped at the right edge with the same spacing as the
+		// two toggle buttons above.
+		actionRow = new Composite(frame, SWT.NONE);
 		actionRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		actionRow.setLayoutData(new GridData(SWT.FILL, SWT.BOTTOM, true, false));
 		GridLayout actionLayout = new GridLayout(2, false);
 		actionLayout.marginWidth = 0;
 		actionLayout.marginHeight = 0;
+		actionLayout.horizontalSpacing = 10;
 		actionRow.setLayout(actionLayout);
 
 		generateButton = new Button(actionRow, SWT.PUSH);
-		generateButton.setText("Generate new material key");
+		generateButton.setText("Generate new key material");
 		generateButton.setToolTipText("Generate fresh EC key pairs for both RI key pairs");
-		generateButton.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, true, false));
+		// Grab the free space in this cell but sit at its right edge, right next to "Persist".
+		generateButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, true, false));
 		generateButton.addListener(SWT.Selection, e -> onGenerate());
 
 		persistButton = new Button(actionRow, SWT.PUSH);
@@ -148,6 +154,29 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	 */
 	public void setChangeListener(Runnable listener) {
 		this.changeListener = listener;
+	}
+
+	/**
+	 * Sets whether the "Generate new key material" / "Persist" action row is offered at all. It is
+	 * turned off on the view-only Simulation page, where those actions make no sense. Even when
+	 * allowed, the row is only shown while in edit mode.
+	 *
+	 * @param visible {@code true} to offer the actions (in edit mode), {@code false} to hide them
+	 */
+	public void setActionsVisible(boolean visible) {
+		this.actionsAllowed = visible;
+		updateActionRowVisibility();
+	}
+
+	/** Shows the Generate/Persist actions only when they are allowed (Profile Selection) and in edit mode. */
+	private void updateActionRowVisibility() {
+		boolean visible = actionsAllowed && editing;
+		actionRow.setVisible(visible);
+		Object layoutData = actionRow.getLayoutData();
+		if (layoutData instanceof GridData) {
+			((GridData) layoutData).exclude = !visible;
+		}
+		frame.layout(true, true);
 	}
 
 	/**
@@ -187,6 +216,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	@Override
 	public void setEditing(boolean editing) {
 		this.editing = editing;
+		updateActionRowVisibility();
 		updateEnablement();
 	}
 

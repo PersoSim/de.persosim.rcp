@@ -29,6 +29,7 @@ import jakarta.inject.Inject;
 
 public class ProcessWizard {
 
+	private static final String SIMULATION_STOPPED = "Simulation stopped";
 	private static final String START_SIMULATION = "Start Simulation";
 	private static final String STOP_SIMULATION = "Stop Simulation";
 
@@ -278,8 +279,7 @@ public class ProcessWizard {
 
 		btnLogging.addListener(SWT.Selection, e -> openLogDialog(parentShell));
 
-		// TODO: Handle Simulation status correctly
-		setSimulation("Simulation stopped");
+		setSimulation(SIMULATION_STOPPED);
 		btnStartSimulation.addListener(SWT.Selection, e -> {
 			if (isSimulationRunning()) {
 				runWithProgress("Stopping…", this::stopSimulation);
@@ -445,17 +445,6 @@ public class ProcessWizard {
 		// default profile loaded at startup.
 		loadSelectedPersoIntoSimulator();
 
-//		// When the Standard Reader is selected, a password is mandatory. Block the
-//		// start, show a warning, and put the focus on the (now visible) password
-//		// field so the user can enter one. The simulation is not started.
-//		if (simulation.isStandardReaderPasswordMissing()) {
-//			switchPage(SIMULATION_PAGE_INDEX);
-//			MessageDialog.openWarning(parent.getShell(), "Password Required",
-//					"The simulation using a Standard Reader can only be started with a valid password.\n\nPlease enter a password first!");
-//			simulation.focusAutoPassword();
-//			return;
-//		}
-
 		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
 		boolean isRemoteIfd = PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType);
 		boolean isVirtualPcsc = PreferenceConstants.PREF_COMM_TYPE_VIRTUAL.equals(prefLastCommType);
@@ -494,7 +483,7 @@ public class ProcessWizard {
 		} else {
 			// Start failed / nothing started: stay in the stopped state.
 			setStartSimulationText(START_SIMULATION);
-			setSimulation("Simulation stopped");
+			setSimulation(SIMULATION_STOPPED);
 		}
 	}
 
@@ -562,7 +551,7 @@ public class ProcessWizard {
 
 		if (stopped) {
 			setStartSimulationText(START_SIMULATION);
-			setSimulation("Simulation stopped");
+			setSimulation(SIMULATION_STOPPED);
 		} else {
 			// Stop failed: keep showing the running state.
 			setStartSimulationText(STOP_SIMULATION);
@@ -708,7 +697,6 @@ public class ProcessWizard {
 	}
 
 	public ReaderPart getReaderPart() {
-		// TODO: correct application model with fragments
 		MPart mPart = partService.findPart("de.persosim.driver.connector.ui.parts.reader");
 		// disable reader while configuring
 		ReaderPart readerPart = null;

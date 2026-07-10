@@ -15,7 +15,7 @@ public class Simulation extends Composite {
 	 * Personalization of the currently selected profile, which drives the credential
 	 * panel.
 	 */
-	private Personalization perso;
+
 
 	private CredentialStatusPanel credentialStatusPanel;
 	private AutoPasswordPanel autoPasswordPanel;
@@ -120,6 +120,7 @@ public class Simulation extends Composite {
 	 * Data view in sync with the selected profile.
 	 */
 	public void refreshCredentials() {
+  Personalization perso;
 		perso = wizard.getSelectedPerso();
 		if (credentialStatusPanel != null && !credentialStatusPanel.isDisposed()) {
 			credentialStatusPanel.setProfileName(wizard.getSelectedProfileName());

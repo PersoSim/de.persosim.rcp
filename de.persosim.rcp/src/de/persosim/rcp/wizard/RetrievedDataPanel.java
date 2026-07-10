@@ -1,5 +1,9 @@
 package de.persosim.rcp.wizard;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -16,13 +20,18 @@ import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 
 import de.persosim.simulator.perso.Personalization;
+import de.persosim.simulator.perso.export.Profile;
+import de.persosim.simulator.perso.export.ProfileHelper;
+import de.persosim.simulator.perso.export.ProfileMapper;
 
 /**
  * Container used on the Profile Selection and Simulation pages. It owns a single fixed header bar
- * (the "Retrieved Data" title plus the Edit/Done button) that never scrolls, and below it a shared
- * {@link ScrolledComposite} holding the stacked sections, each a framed SWT group: the
- * {@link EIDPanel} ("eID") on top, the {@link CredentialPanel} ("Credentials") below it, and the
- * {@link RIKeyPairPanel} ("RI Key Pairs") at the bottom.
+ * (the "Retrieved Data" title plus the Edit/Done button and, on Profile Selection, an "Export to
+ * JSON" button that is active only outside edit mode) that never scrolls, and below it a shared
+ * {@link ScrolledComposite} holding the stacked sections: the {@link EIDPanel} ("eID"), the
+ * {@link CredentialPanel} ("Credentials") and the {@link RIKeyPairPanel} ("RI Key Pairs"), top to
+ * bottom, plus a {@link SignatureSettingsPanel} (re-sign the security EFs) only when the edit button
+ * is shown (Profile Selection), not on the view-only Simulation page.
  * <p>
  * The Edit/Done button drives editing across all contained {@link ProfileSectionPanel} sections
  * (and any future ones): entering edit mode makes every section editable; "Done" validates, offers
@@ -39,11 +48,13 @@ public class RetrievedDataPanel extends Composite {
 	private final EIDPanel eidPanel;
 	private final CredentialPanel credentialPanel;
 	private final RIKeyPairPanel riKeyPairPanel;
+	private final SignatureSettingsPanel signatureSettingsPanel;
 	/** All editable sections the Edit/Done button acts on (top to bottom). */
 	private final List<ProfileSectionPanel> sections;
 
 	private Label header;
 	private Button editButton;
+	private Button exportButton;
 	private boolean editing;
 	/** Profile file name shown in the header and pre-filled in the save dialog. */
 	private String profileName = "";
@@ -100,15 +111,34 @@ public class RetrievedDataPanel extends Composite {
 			refreshScrollMinSize();
 		});
 
-		// RI key pairs below the credentials, part of the same Edit/Done flow.
+		// RI key pairs below the credentials, part of the same Edit/Done flow. On the view-only
+		// Simulation page (no edit button) the Generate/Persist actions make no sense, so hide them.
 		riKeyPairPanel = new RIKeyPairPanel(content, SWT.NONE);
 		riKeyPairPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		riKeyPairPanel.setChangeListener(() -> {
 			updateHeaderText();
 			refreshScrollMinSize();
 		});
+		riKeyPairPanel.setActionsVisible(showEditButton);
 
-		sections = List.of(eidPanel, credentialPanel, riKeyPairPanel);
+		// Signature settings (re-sign the security EFs) below the RI key pairs. Only where editing is
+		// offered (Profile Selection), not on the view-only Simulation page. Even there it is a pure
+		// edit action, so it is shown only while in edit mode.
+		if (showEditButton) {
+			signatureSettingsPanel = new SignatureSettingsPanel(content, SWT.NONE);
+			GridData sigLayout = new GridData(SWT.FILL, SWT.TOP, true, false);
+			sigLayout.exclude = true; // hidden until edit mode
+			signatureSettingsPanel.setLayoutData(sigLayout);
+			signatureSettingsPanel.setVisible(false);
+			signatureSettingsPanel.setChangeListener(() -> {
+				updateHeaderText();
+				refreshScrollMinSize();
+			});
+			sections = List.of(eidPanel, credentialPanel, riKeyPairPanel, signatureSettingsPanel);
+		} else {
+			signatureSettingsPanel = null;
+			sections = List.of(eidPanel, credentialPanel, riKeyPairPanel);
+		}
 
 		scroll.setContent(content);
 		scroll.addListener(SWT.Resize, e -> refreshScrollMinSize());
@@ -122,7 +152,7 @@ public class RetrievedDataPanel extends Composite {
 		Composite headerBar = new Composite(this, SWT.NONE);
 		headerBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		headerBar.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-		GridLayout headerLayout = new GridLayout(showEditButton ? 2 : 1, false);
+		GridLayout headerLayout = new GridLayout(showEditButton ? 3 : 1, false);
 		headerLayout.marginWidth = 6;
 		headerLayout.marginHeight = 6;
 		headerBar.setLayout(headerLayout);
@@ -139,6 +169,13 @@ public class RetrievedDataPanel extends Composite {
 			editButton.setToolTipText("Make the fields editable");
 			editButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
 			editButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleEditButton()));
+
+			// Export the displayed profile to a JSON file (only outside edit mode).
+			exportButton = new Button(headerBar, SWT.PUSH);
+			exportButton.setText("Export to JSON");
+			exportButton.setToolTipText("Export the displayed profile to a JSON file");
+			exportButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
+			exportButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleExportButton()));
 		}
 	}
 
@@ -274,16 +311,68 @@ public class RetrievedDataPanel extends Composite {
 		setEditing(false);
 	}
 
+	/**
+	 * Exports the currently displayed personalization to a JSON file, mirroring the profile editor's
+	 * "File / Export profile to JSON": the perso is mapped to an export {@link Profile} and serialized
+	 * to JSON (pretty-printed according to the {@code pretty_print} overlay preference). Only available
+	 * outside edit mode.
+	 */
+	private void handleExportButton() {
+		if (currentPerso == null || editing) {
+			return;
+		}
+		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
+		fileDialog.setText("Export profile to JSON");
+		fileDialog.setFilterExtensions(new String[] { "*.json", "*.*" });
+		fileDialog.setFilterNames(new String[] { "JSON files (*.json)", "All files (*.*)" });
+		if (!profileName.isEmpty()) {
+			String base = profileName.endsWith(".perso") ? profileName.substring(0, profileName.length() - ".perso".length())
+					: profileName;
+			fileDialog.setFileName(base + ".json");
+		}
+		fileDialog.setOverwrite(true);
+		String targetPath = fileDialog.open();
+		if (targetPath == null || targetPath.trim().isEmpty()) {
+			return;
+		}
+		try {
+			Profile profile = new ProfileMapper().mapPersoToExportProfile(currentPerso);
+			String json = profile.serialize(isPrettyPrintEnabled());
+			Files.write(Paths.get(targetPath), json.getBytes(StandardCharsets.UTF_8));
+			MessageDialog.openInformation(getShell(), "Profile exported",
+					"The profile was exported to JSON:\n\n" + targetPath);
+		} catch (IOException | RuntimeException e) {
+			MessageDialog.openError(getShell(), "Export failed",
+					"Exporting the profile to JSON failed:\n" + e.getMessage());
+		}
+	}
+
+	/** @return whether exported JSON should be pretty-printed, from the {@code pretty_print} overlay preference. */
+	private boolean isPrettyPrintEnabled() {
+		String cfg = ProfileHelper.getPreferenceStoreAccessorInstance()
+				.get(ProfileHelper.OVERLAY_PROFILES_PREF_PRETTY_PRINT);
+		return cfg != null && ("true".equalsIgnoreCase(cfg.trim()) || "yes".equalsIgnoreCase(cfg.trim()));
+	}
+
 	/** Toggles edit mode for all sections and updates the button label, header and edit listener. */
 	private void setEditing(boolean editing) {
 		this.editing = editing;
 		for (ProfileSectionPanel section : sections) {
 			section.setEditing(editing);
 		}
+		// The signature settings are a pure edit action, so show them only while editing.
+		if (signatureSettingsPanel != null && !signatureSettingsPanel.isDisposed()) {
+			signatureSettingsPanel.setVisible(editing);
+			Object layoutData = signatureSettingsPanel.getLayoutData();
+			if (layoutData instanceof GridData gridData) {
+				gridData.exclude = !editing;
+			}
+		}
 		if (editButton != null && !editButton.isDisposed()) {
 			editButton.setText(editing ? "Done" : "Edit");
 			editButton.setToolTipText(editing ? "Stop editing the fields" : "Make the fields editable");
 		}
+		updateEditButtonEnabled();
 		updateHeaderText();
 		refreshScrollMinSize();
 		if (editListener != null) {
@@ -359,10 +448,16 @@ public class RetrievedDataPanel extends Composite {
 		header.getParent().layout(true, true);
 	}
 
-	/** Enables the "Edit" button only when a profile is loaded, and disables (greys out) it otherwise. */
+	/**
+	 * Enables the "Edit" button only when a profile is loaded, and the "Export to JSON" button only
+	 * when a profile is loaded and edit mode is off. Both are greyed out otherwise.
+	 */
 	private void updateEditButtonEnabled() {
 		if (editButton != null && !editButton.isDisposed()) {
 			editButton.setEnabled(currentPerso != null);
+		}
+		if (exportButton != null && !exportButton.isDisposed()) {
+			exportButton.setEnabled(currentPerso != null && !editing);
 		}
 	}
 }

@@ -197,12 +197,35 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		return labelText.replace("\n", " ");
 	}
 
+	/** The Document Type (DG1) tooltip detail lines ("code = description"), built from {@link #DOC_TYPES}. */
+	private static String docTypeTooltipDetail() {
+		StringBuilder sb = new StringBuilder();
+		for (String[] entry : DOC_TYPES) {
+			if (entry[0].isEmpty()) {
+				continue; // skip the empty entry
+			}
+			if (sb.length() > 0) {
+				sb.append('\n');
+			}
+			sb.append(entry[0]).append(" = ").append(entry[1]);
+		}
+		return sb.toString();
+	}
+
 	/** Builds one field as a titled {@link Group} (title = field label) holding the value field and its warning. */
 	private Composite createFieldBlock(Composite parent, String labelText, int index) {
 		// Each field is its own titled Group. The title is the field label (e.g. "Document Type [DG1]").
 		Group fieldGroup = new Group(parent, SWT.NONE);
 		fieldGroup.setText(groupTitle(labelText));
-		fieldGroup.setToolTipText(groupTitle(labelText));
+		// Some fields add explanatory tooltip lines below the title (line 1): the Municipality ID (DG18)
+		// notes its hex encoding, and the Document Type (DG1) lists the document-type codes (as in the editor).
+		String tooltip = groupTitle(labelText);
+		if (OrderedFileList.FID_DG18.equals(FIELDS[index][1])) {
+			tooltip += "\nBinary data as hexadecimal string";
+		} else if (OrderedFileList.FID_DG1.equals(FIELDS[index][1])) {
+			tooltip += "\n" + docTypeTooltipDetail();
+		}
+		fieldGroup.setToolTipText(tooltip);
 		fieldGroup.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "eidTitle");
 		GridData fieldData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		fieldData.widthHint = FIELD_WIDTH;

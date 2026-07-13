@@ -171,8 +171,10 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		algoCombo.setVisibleItemCount(ALGORITHMS.length);
 
 		updateButton = new Button(frame, SWT.PUSH);
-		updateButton.setText("Update");
+		updateButton.setText("Update signed files");
 		updateButton.setToolTipText("Regenerate the selected security files (and sign them with the DS key)");
+		// Let the layout size the button to its full label (after the e4 CSS font is applied), like the
+		// other buttons. A fixed widthHint computed here would use the pre-CSS font and clip the text.
 		updateButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
 		updateButton.addListener(SWT.Selection, e -> onUpdate());
 

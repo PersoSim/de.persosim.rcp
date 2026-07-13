@@ -92,7 +92,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private static final String CHANGED_MARKER = " *";
 
 	private final Text[] valueFields = new Text[FIELDS.length];
-	private final Label[] fieldHeaders = new Label[FIELDS.length];
+	/** Per-field frame. Its title is the field label (with a "*" appended while the value is changed). */
+	private final Group[] fieldGroups = new Group[FIELDS.length];
 	/** Per-field warning shown below the value while editing when its checker rejects the input. */
 	private final Label[] fieldWarnings = new Label[FIELDS.length];
 	/** Per-field value checker; {@code null} means no validation. */
@@ -175,30 +176,34 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		setEditing(false);
 	}
 
-	/** Fixed title row with the "Retrieved Data" label and (optionally) the "Edit" button. */
+	/** The single-line Group title for a field label (any newline used for wrapping collapsed to a space). */
+	private static String groupTitle(String labelText) {
+		return labelText.replace("\n", " ");
+	}
+
+	/** Builds one field as a titled {@link Group} (title = field label) holding the value field and its warning. */
 	private Composite createFieldBlock(Composite parent, String labelText, int index) {
-		Composite fieldComposite = new Composite(parent, SWT.NONE);
+		// Each field is its own titled Group. The title is the field label (e.g. "Document Type [DG1]").
+		Group fieldGroup = new Group(parent, SWT.NONE);
+		fieldGroup.setText(groupTitle(labelText));
+		fieldGroup.setToolTipText(groupTitle(labelText));
+		fieldGroup.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "eidTitle");
 		GridData fieldData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		fieldData.widthHint = FIELD_WIDTH;
-		fieldComposite.setLayoutData(fieldData);
+		fieldGroup.setLayoutData(fieldData);
 
 		GridLayout fieldLayout = new GridLayout(1, false);
-		fieldLayout.marginWidth = 0;
-		fieldLayout.marginHeight = 0;
+		fieldLayout.marginWidth = 6;
+		fieldLayout.marginHeight = 6;
 		fieldLayout.verticalSpacing = 3;
-		fieldComposite.setLayout(fieldLayout);
+		fieldGroup.setLayout(fieldLayout);
 
-		Label lbl = new Label(fieldComposite, SWT.NONE);
-		lbl.setText(labelText);
-		lbl.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
-		lbl.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
-		lbl.setToolTipText(labelText);
-		fieldHeaders[index] = lbl;
+		fieldGroups[index] = fieldGroup;
 
 		// Multi-line, wrapping value sized to its content (at least MIN_VISIBLE_LINES
 		// lines). No own scrollbar. The panel scrolls when the fields don't all fit.
 		// Read-only until the Edit button is pressed.
-		Text value = new Text(fieldComposite, SWT.MULTI | SWT.WRAP);
+		Text value = new Text(fieldGroup, SWT.MULTI | SWT.WRAP);
 		value.setEditable(false);
 		value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 		GridData valueData = new GridData(SWT.FILL, SWT.TOP, true, false);
@@ -220,7 +225,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		valueFields[index] = value;
 
 		// Validation message, shown below the value only while a checker rejects the input.
-		Label warning = new Label(fieldComposite, SWT.WRAP);
+		Label warning = new Label(fieldGroup, SWT.WRAP);
 		warning.setForeground(getDisplay().getSystemColor(SWT.COLOR_RED));
 		GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		warningData.widthHint = VALUE_WIDTH;
@@ -228,7 +233,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		warning.setLayoutData(warningData);
 		warning.setVisible(false);
 		fieldWarnings[index] = warning;
-		return fieldComposite;
+		return fieldGroup;
 	}
 
 	/**
@@ -576,8 +581,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			if (valueFields[i] != null && !valueFields[i].isDisposed()) {
 				originalValues[i] = valueFields[i].getText();
 			}
-			if (fieldHeaders[i] != null && !fieldHeaders[i].isDisposed()) {
-				fieldHeaders[i].setText(FIELDS[i][0]);
+			if (fieldGroups[i] != null && !fieldGroups[i].isDisposed()) {
+				fieldGroups[i].setText(groupTitle(FIELDS[i][0]));
 			}
 		}
 		if (placePanel != null && !placePanel.isDisposed()) {
@@ -674,8 +679,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		value.setText(text);
 		value.setToolTipText(text.isEmpty() ? null : text);
 		originalValues[index] = text;
-		if (fieldHeaders[index] != null && !fieldHeaders[index].isDisposed()) {
-			fieldHeaders[index].setText(FIELDS[index][0]); // clear any change marker
+		if (fieldGroups[index] != null && !fieldGroups[index].isDisposed()) {
+			fieldGroups[index].setText(groupTitle(FIELDS[index][0])); // clear any change marker
 		}
 		applyFieldHeight(index);
 	}
@@ -686,10 +691,10 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 * change marker in sync).
 	 */
 	private void markChanged(int index) {
-		Label fieldHeader = fieldHeaders[index];
-		if (fieldHeader != null && !fieldHeader.isDisposed()) {
+		Group fieldGroup = fieldGroups[index];
+		if (fieldGroup != null && !fieldGroup.isDisposed()) {
 			boolean changed = !valueFields[index].getText().equals(originalValues[index]);
-			fieldHeader.setText(FIELDS[index][0] + (changed ? CHANGED_MARKER : ""));
+			fieldGroup.setText(groupTitle(FIELDS[index][0]) + (changed ? CHANGED_MARKER : ""));
 		}
 		dirty = false;
 		for (int i = 0; i < valueFields.length; i++) {

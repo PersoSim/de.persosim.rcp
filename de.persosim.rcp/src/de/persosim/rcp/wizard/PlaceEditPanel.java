@@ -14,6 +14,7 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
@@ -62,7 +63,8 @@ public class PlaceEditPanel extends Composite {
 	private static final int FIELD_WIDTH = 110;
 	private static final int SHORT_FIELD_WIDTH = 60;
 
-	private Label header;
+	/** The titled frame around the place inputs. Its title is the field label (+ " *" while changed). */
+	private Group frame;
 	private final String headerText;
 
 	private Button freeTextCheck;
@@ -143,18 +145,25 @@ public class PlaceEditPanel extends Composite {
 	}
 
 	private void createContents() {
+		GridLayout outerLayout = new GridLayout(1, false);
+		outerLayout.marginWidth = 0;
+		outerLayout.marginHeight = 0;
+		setLayout(outerLayout);
+
+		// Frame the place inputs as a titled Group (title = field label, e.g. "Address [DG17]"),
+		// consistent with the individual eID field groups.
+		frame = new Group(this, SWT.NONE);
+		frame.setText(headerText.replace("\n", " "));
+		frame.setToolTipText(headerText.replace("\n", " "));
+		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "eidTitle");
+		frame.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		GridLayout layout = new GridLayout(1, false);
-		layout.marginWidth = 0;
-		layout.marginHeight = 0;
+		layout.marginWidth = 6;
+		layout.marginHeight = 6;
 		layout.verticalSpacing = 4;
-		setLayout(layout);
+		frame.setLayout(layout);
 
-		header = new Label(this, SWT.NONE);
-		header.setText(headerText);
-		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
-		header.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
-
-		Composite checkRow = new Composite(this, SWT.NONE);
+		Composite checkRow = new Composite(frame, SWT.NONE);
 		checkRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridLayout checkLayout = new GridLayout(2, false);
 		checkLayout.marginWidth = 0;
@@ -173,7 +182,7 @@ public class PlaceEditPanel extends Composite {
 		noInfoCheck.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 		noInfoCheck.addListener(SWT.Selection, e -> onNoInfoToggled());
 
-		structuredRow = new Composite(this, SWT.NONE);
+		structuredRow = new Composite(frame, SWT.NONE);
 		structuredRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridLayout structuredLayout = new GridLayout(5, false);
 		structuredLayout.marginWidth = 0;
@@ -191,7 +200,7 @@ public class PlaceEditPanel extends Composite {
 						));
 		zipField = createField(structuredRow, "ZIP Code", SHORT_FIELD_WIDTH, false, new UpperCaseTextFieldChecker());
 
-		freeTextRow = new Composite(this, SWT.NONE);
+		freeTextRow = new Composite(frame, SWT.NONE);
 		freeTextRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridLayout freeTextLayout = new GridLayout(1, false);
 		freeTextLayout.marginWidth = 0;
@@ -756,10 +765,11 @@ public class PlaceEditPanel extends Composite {
 	}
 
 	private void updateHeader() {
-		if (header == null || header.isDisposed()) {
+		if (frame == null || frame.isDisposed()) {
 			return;
 		}
-		header.setText(isDirty() ? headerText + " *" : headerText);
-		header.getParent().requestLayout();
+		String title = headerText.replace("\n", " ");
+		frame.setText(isDirty() ? title + " *" : title);
+		frame.requestLayout();
 	}
 }

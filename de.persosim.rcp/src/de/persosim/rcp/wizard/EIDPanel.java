@@ -17,6 +17,7 @@ import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Group;
@@ -88,6 +89,15 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			{ "Valid until [DG3]", OrderedFileList.FID_DG3 },
 			{ "Municipality ID [DG18]", OrderedFileList.FID_DG18 } };
 
+	/** The Document Type (DG1) "Types" dropdown: each entry is {@code {code, description (tooltip)}}. */
+	private static final String[][] DOC_TYPES = {
+			{ "", "" },
+			{ "AR", "Residence Permit" },
+			{ "AS", "Residence Permit" },
+			{ "ID", "nPA" },
+			{ "UB", "eID card for union citizens" },
+			{ "OU", "Smart eID" } };
+
 	/** Marker appended to a header when its value has been changed while editing. */
 	private static final String CHANGED_MARKER = " *";
 
@@ -119,6 +129,12 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private int placeFieldIndex = -1;
 	/** "Browse for Replacement" / "Save data" buttons under the Municipality ID (DG18), shown only while editing. */
 	private Composite municipalityButtons;
+	/** The "Types" dropdown next to the Document Type (DG1) value field, shown only while editing. */
+	private Combo docTypeCombo;
+	/** Index of the Document Type (DG1) field in {@link #FIELDS}, or -1. */
+	private int docTypeFieldIndex = -1;
+	/** Guards against re-entrancy while syncing the DG1 value field and its "Types" dropdown. */
+	private boolean syncingDocType;
 	/** Notified when this panel's content height changes, so the enclosing scroll can update. */
 	private Runnable layoutListener;
 
@@ -200,14 +216,33 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 		fieldGroups[index] = fieldGroup;
 
+		// The Document Type (DG1) value field shares a row with the "Types" dropdown (edit mode only).
+		boolean isDocType = OrderedFileList.FID_DG1.equals(FIELDS[index][1]);
+		Composite valueParent = fieldGroup;
+		if (isDocType) {
+			docTypeFieldIndex = index;
+			valueParent = new Composite(fieldGroup, SWT.NONE);
+			valueParent.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+			valueParent.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+			GridLayout rowLayout = new GridLayout(2, false);
+			rowLayout.marginWidth = 0;
+			rowLayout.marginHeight = 0;
+			rowLayout.horizontalSpacing = 6;
+			valueParent.setLayout(rowLayout);
+		}
+
 		// Multi-line, wrapping value sized to its content (at least MIN_VISIBLE_LINES
 		// lines). No own scrollbar. The panel scrolls when the fields don't all fit.
 		// Read-only until the Edit button is pressed.
-		Text value = new Text(fieldGroup, SWT.MULTI | SWT.WRAP);
+		Text value = new Text(valueParent, SWT.MULTI | SWT.WRAP);
 		value.setEditable(false);
 		value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 		GridData valueData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		valueData.widthHint = VALUE_WIDTH;
+		if (isDocType) {
+			// Full width until edit mode reveals the dropdown next to it (see updateDocTypeEditing).
+			valueData.horizontalSpan = 2;
+		}
 		value.setLayoutData(valueData);
 		// While editing, let the field grow with the typed text and mark changes.
 		value.addModifyListener(e -> {
@@ -217,12 +252,19 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				if (editing) {
 					validateField(index);
 				}
+				if (isDocType && editing && !syncingDocType) {
+					syncDocTypeComboFromText();
+				}
 				content.layout(true, true);
 				refreshScrollMinSize();
 			}
 		});
 
 		valueFields[index] = value;
+
+		if (isDocType) {
+			createDocTypeCombo(valueParent);
+		}
 
 		// Validation message, shown below the value only while a checker rejects the input.
 		Label warning = new Label(fieldGroup, SWT.WRAP);
@@ -315,6 +357,100 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			Files.write(Paths.get(selection), HexString.toByteArray(valueFields[index].getText()));
 		} catch (IOException | RuntimeException e) {
 			MessageDialog.openError(getShell(), "Error", "File could not be written.");
+		}
+	}
+
+	/**
+	 * Creates the "Types" dropdown shown next to the Document Type (DG1) value field while editing.
+	 * The items are the codes ({@link #DOC_TYPES}). The combo's tooltip reflects the selected entry's
+	 * description. Selecting an entry writes its code into the value field (which then marks the field
+	 * changed as usual).
+	 */
+	private void createDocTypeCombo(Composite parent) {
+		docTypeCombo = new Combo(parent, SWT.DROP_DOWN | SWT.READ_ONLY);
+		String[] codes = new String[DOC_TYPES.length];
+		for (int i = 0; i < DOC_TYPES.length; i++) {
+			codes[i] = DOC_TYPES[i][0];
+		}
+		docTypeCombo.setItems(codes);
+		docTypeCombo.setVisibleItemCount(DOC_TYPES.length);
+		docTypeCombo.select(0);
+		GridData comboData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+		comboData.exclude = true; // shown only in edit mode
+		docTypeCombo.setLayoutData(comboData);
+		docTypeCombo.setVisible(false);
+		docTypeCombo.addListener(SWT.Selection, e -> onDocTypeComboSelected());
+	}
+
+	/** Applies the selected "Types" entry's code to the Document Type (DG1) value field. */
+	private void onDocTypeComboSelected() {
+		if (syncingDocType || docTypeFieldIndex < 0) {
+			return;
+		}
+		syncingDocType = true;
+		try {
+			int sel = docTypeCombo.getSelectionIndex();
+			String code = sel >= 0 ? DOC_TYPES[sel][0] : "";
+			// Setting the text fires the modify listener (marks changed, validates, re-layouts).
+			valueFields[docTypeFieldIndex].setText(code);
+			updateDocTypeComboTooltip();
+		} finally {
+			syncingDocType = false;
+		}
+	}
+
+	/** Selects the "Types" entry matching the current Document Type (DG1) value, or the empty entry. */
+	private void syncDocTypeComboFromText() {
+		if (docTypeCombo == null || docTypeCombo.isDisposed() || docTypeFieldIndex < 0) {
+			return;
+		}
+		syncingDocType = true;
+		try {
+			String current = valueFields[docTypeFieldIndex].getText();
+			int match = 0; // the empty entry, used when nothing matches
+			for (int i = 0; i < DOC_TYPES.length; i++) {
+				if (DOC_TYPES[i][0].equals(current)) {
+					match = i;
+					break;
+				}
+			}
+			docTypeCombo.select(match);
+			updateDocTypeComboTooltip();
+		} finally {
+			syncingDocType = false;
+		}
+	}
+
+	/** Sets the "Types" dropdown tooltip to the selected entry's description (empty for the empty entry). */
+	private void updateDocTypeComboTooltip() {
+		if (docTypeCombo == null || docTypeCombo.isDisposed()) {
+			return;
+		}
+		int sel = docTypeCombo.getSelectionIndex();
+		docTypeCombo.setToolTipText(sel >= 0 ? DOC_TYPES[sel][1] : "");
+	}
+
+	/**
+	 * Shows the "Types" dropdown only while editing. The Document Type (DG1) value field is half width
+	 * (dropdown beside it) in edit mode and full width otherwise. On entering edit mode the dropdown is
+	 * synced to the current value.
+	 */
+	private void updateDocTypeEditing(boolean editing) {
+		if (docTypeCombo == null || docTypeCombo.isDisposed() || docTypeFieldIndex < 0) {
+			return;
+		}
+		Text value = valueFields[docTypeFieldIndex];
+		if (value != null && value.getLayoutData() instanceof GridData valueData) {
+			valueData.widthHint = editing ? VALUE_WIDTH / 2 : VALUE_WIDTH;
+			valueData.grabExcessHorizontalSpace = !editing;
+			valueData.horizontalSpan = editing ? 1 : 2;
+		}
+		if (docTypeCombo.getLayoutData() instanceof GridData comboData) {
+			comboData.exclude = !editing;
+		}
+		docTypeCombo.setVisible(editing);
+		if (editing) {
+			syncDocTypeComboFromText();
 		}
 	}
 
@@ -616,6 +752,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		updatePlaceEditing(editing);
 		// The Municipality ID (DG18) file browse/save buttons only make sense while editing.
 		setCellVisible(municipalityButtons, editing);
+		// The Document Type (DG1) "Types" dropdown (and the half-width value field) only in edit mode.
+		updateDocTypeEditing(editing);
 		content.layout(true, true);
 		refreshScrollMinSize();
 	}

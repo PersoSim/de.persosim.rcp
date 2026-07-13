@@ -44,6 +44,11 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	/** Placeholder shown for a password/counter that is not present in the profile. */
 	private static final String NOT_SET = "";
 
+	/** Base title of the credentials frame (a "*" is appended while any value is changed). */
+	private static final String CREDENTIALS_TITLE = "Credentials";
+	/** Marker appended to a field label / the group title while the value(s) differ from the loaded ones. */
+	private static final String CHANGED_MARKER = " *";
+
 	/** PIN length while the "T-PIN" (transport PIN) checkbox is set. */
 	private static final int PIN_TRANSPORT_LENGTH = 5;
 	/** Regular (non-transport) PIN length. */
@@ -59,16 +64,18 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		private final byte passwordId;
 		private final String label;
 		private final boolean counter; // true = default retry/reset counter, false = password value
+		private final Label labelWidget;
 		private final Text value;
 		private final Label warning;
 		private final TextFieldChecker checker;
 		private String original = "";
 
-		private CredentialField(byte passwordId, String label, boolean counter, Text value, Label warning,
-				TextFieldChecker checker) {
+		private CredentialField(byte passwordId, String label, boolean counter, Label labelWidget, Text value,
+				Label warning, TextFieldChecker checker) {
 			this.passwordId = passwordId;
 			this.label = label;
 			this.counter = counter;
+			this.labelWidget = labelWidget;
 			this.value = value;
 			this.warning = warning;
 			this.checker = checker;
@@ -108,7 +115,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		setLayout(outerLayout);
 
 		frame = new Group(this, SWT.NONE);
-		frame.setText("Credentials");
+		frame.setText(CREDENTIALS_TITLE);
 		frame.setToolTipText("PIN / CAN / PUK values and their retry counters of the selected profile");
 		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "credentialsTitle");
 		frame.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
@@ -165,7 +172,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		} finally {
 			updating = false;
 		}
-		dirty = false;
+		updateChangeMarkers();
 		frame.layout(true, true);
 		layout(true, true);
 	}
@@ -218,7 +225,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		} finally {
 			updating = false;
 		}
-		dirty = false;
+		updateChangeMarkers();
 		frame.layout(true, true);
 		layout(true, true);
 	}
@@ -280,7 +287,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		for (CredentialField field : fields) {
 			field.original = field.value.getText();
 		}
-		dirty = false;
+		updateChangeMarkers();
 	}
 
 	/** Reacts to a value edit: recomputes the dirty state, revalidates while editing, and notifies. */
@@ -288,7 +295,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		if (updating) {
 			return;
 		}
-		recomputeDirty();
+		updateChangeMarkers();
 		if (editing) {
 			validateField(field);
 			frame.layout(true, true);
@@ -297,13 +304,24 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		notifyChange();
 	}
 
-	private void recomputeDirty() {
+	/**
+	 * Recomputes the dirty state and reflects it, analogous to the {@link EIDPanel}: each field whose
+	 * value differs from the loaded one gets a "*" appended to its label, and the "Credentials" group
+	 * title gets a "*" while any field is changed.
+	 */
+	private void updateChangeMarkers() {
 		dirty = false;
 		for (CredentialField field : fields) {
-			if (!field.value.getText().equals(field.original)) {
+			boolean changed = !field.value.getText().equals(field.original);
+			if (changed) {
 				dirty = true;
-				break;
 			}
+			if (field.labelWidget != null && !field.labelWidget.isDisposed()) {
+				field.labelWidget.setText(field.label + (changed ? CHANGED_MARKER : ""));
+			}
+		}
+		if (frame != null && !frame.isDisposed()) {
+			frame.setText(dirty ? CREDENTIALS_TITLE + CHANGED_MARKER : CREDENTIALS_TITLE);
 		}
 	}
 
@@ -503,7 +521,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		warning.setLayoutData(warningData);
 		warning.setVisible(false);
 
-		CredentialField field = new CredentialField(passwordId, label, counter, valueText, warning, checker);
+		CredentialField field = new CredentialField(passwordId, label, counter, fieldLabel, valueText, warning, checker);
 		fields.add(field);
 		valueText.addListener(SWT.Modify, e -> onValueEdit(field));
 		return field;

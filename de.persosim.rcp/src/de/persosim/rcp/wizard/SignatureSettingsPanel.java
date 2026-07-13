@@ -68,6 +68,11 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 
 	private static final String[] ALGORITHMS = { "SHA256withECDSA", "SHA384withECDSA", "SHA512withECDSA" };
 
+	/** Base title of the frame (a "*" is appended after an update re-signed the security files). */
+	private static final String SIGNATURE_TITLE = "Signature Settings";
+	/** Marker appended to the group title while the security files were re-signed but not yet saved. */
+	private static final String CHANGED_MARKER = " *";
+
 	private static final int FID_CARD_ACCESS = 0x011C;
 	private static final int FID_CARD_SECURITY = 0x011D;
 	private static final int FID_CHIP_SECURITY = 0x011B;
@@ -98,7 +103,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		setLayout(outerLayout);
 
 		frame = new Group(this, SWT.NONE);
-		frame.setText("Signature Settings");
+		frame.setText(SIGNATURE_TITLE);
 		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "signatureTitle");
 		frame.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		GridLayout layout = new GridLayout(1, false);
@@ -184,7 +189,15 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 	public void update(Personalization perso) {
 		this.perso = perso;
 		dirty = false;
+		updateChangeMarker();
 		updateEnablement();
+	}
+
+	/** Appends/removes the "*" on the "Signature Settings" group title according to the dirty state. */
+	private void updateChangeMarker() {
+		if (frame != null && !frame.isDisposed()) {
+			frame.setText(dirty ? SIGNATURE_TITLE + CHANGED_MARKER : SIGNATURE_TITLE);
+		}
 	}
 
 	@Override
@@ -208,6 +221,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		// Re-signing cannot be trivially undone. The regenerated EFs remain on the in-memory perso but
 		// are only persisted by "Done". Just clear the dirty flag so the shared header does not linger.
 		dirty = false;
+		updateChangeMarker();
 	}
 
 	@Override
@@ -224,6 +238,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 	@Override
 	public void rebaseline() {
 		dirty = false;
+		updateChangeMarker();
 	}
 
 	private void updateEnablement() {
@@ -328,6 +343,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		}
 
 		dirty = true;
+		updateChangeMarker();
 		notifyChange();
 		MessageDialog.openInformation(getShell(), "Signatures updated",
 				"The selected security files were regenerated. Use \"Done\" to save the profile.");

@@ -95,8 +95,12 @@ public class ProfileSelection extends Composite {
 	private static final int INPUT_WIDTH = 240;
 
 	private Combo profileCombo;
-	private Combo ubProfileCombo;
 	private Text profileFile;
+
+	/** Predefined non-UB profile file names, offered by the single dropdown while the default radio is active. */
+	private String[] nonUbProfiles = new String[0];
+	/** Predefined UB profile file names, offered by the single dropdown while the UB radio is active. */
+	private String[] ubProfiles = new String[0];
 
 	private Button predefinedPersoTemplate;
 	private Button predefinedUbPersoTemplate;
@@ -194,20 +198,32 @@ public class ProfileSelection extends Composite {
 		leftLayout.marginHeight = 15;
 		leftComposite.setLayout(leftLayout);
 
+		populateProfileList();
+
+		// Split the predefined profiles into the default and the "UB" set. The active radio decides which
+		// set the single dropdown below offers.
+		nonUbProfiles = profileMetadataList.stream().map(ProfileMetadata::getFileName)
+				.filter(name -> !name.startsWith(UB_PROFILE_PREFIX)).toArray(String[]::new);
+		ubProfiles = profileMetadataList.stream().map(ProfileMetadata::getFileName)
+				.filter(name -> name.startsWith(UB_PROFILE_PREFIX)).toArray(String[]::new);
+
+		// The two predefined-template radios sit directly one below the other, and a single dropdown follows.
 		predefinedPersoTemplate = new Button(leftComposite, SWT.RADIO);
 		predefinedPersoTemplate.setText("Predefined Perso Template");
 		predefinedPersoTemplate.setToolTipText("Use a predefined personalization template");
 		predefinedPersoTemplate.setSelection(true);
 		predefinedPersoTemplate.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
 			if (predefinedPersoTemplate.getSelection()) {
-				String selected = profileCombo.getText().trim();
-				if (!selected.isEmpty()) {
-					onProfileSelected(selected);
-				} else {
-					// Predefined template chosen but nothing selected in the dropdown.
-					wizard.setProfileSelection(null);
-					clearRightArea();
-				}
+				showPredefinedProfiles(false);
+			}
+		}));
+
+		predefinedUbPersoTemplate = new Button(leftComposite, SWT.RADIO);
+		predefinedUbPersoTemplate.setText("Predefined UB Perso Template");
+		predefinedUbPersoTemplate.setToolTipText("Use a predefined UB personalization template");
+		predefinedUbPersoTemplate.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+			if (predefinedUbPersoTemplate.getSelection()) {
+				showPredefinedProfiles(true);
 			}
 		}));
 
@@ -215,15 +231,7 @@ public class ProfileSelection extends Composite {
 		lblSelectTheProfile.setText("Select the profile:");
 		lblSelectTheProfile.setToolTipText("Choose a personalization profile from the list");
 
-		populateProfileList();
-
-		// Split the predefined profiles: the "UB" profiles get their own radio + dropdown below,
-		// and are removed from this (default) template's dropdown.
-		String[] nonUbProfiles = profileMetadataList.stream().map(ProfileMetadata::getFileName)
-				.filter(name -> !name.startsWith(UB_PROFILE_PREFIX)).toArray(String[]::new);
-		String[] ubProfiles = profileMetadataList.stream().map(ProfileMetadata::getFileName)
-				.filter(name -> name.startsWith(UB_PROFILE_PREFIX)).toArray(String[]::new);
-
+		// Single dropdown, initially offering the default (non-UB) profiles since that radio starts selected.
 		profileCombo = new Combo(leftComposite, SWT.DROP_DOWN | SWT.READ_ONLY);
 		profileCombo.setItems(nonUbProfiles);
 		if (nonUbProfiles.length > 1) {
@@ -237,42 +245,6 @@ public class ProfileSelection extends Composite {
 		profileCombo.setToolTipText("Available profiles: " + String.join(", ", nonUbProfiles));
 		profileCombo.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
 			String selected = profileCombo.getText().trim();
-			if (!selected.isEmpty()) {
-				onProfileSelected(selected);
-			}
-		}));
-
-		predefinedUbPersoTemplate = new Button(leftComposite, SWT.RADIO);
-		predefinedUbPersoTemplate.setText("Predefined UB Perso Template");
-		predefinedUbPersoTemplate.setToolTipText("Use a predefined UB personalization template");
-		predefinedUbPersoTemplate.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
-			if (predefinedUbPersoTemplate.getSelection()) {
-				String selected = ubProfileCombo.getText().trim();
-				if (!selected.isEmpty()) {
-					onProfileSelected(selected);
-				} else {
-					// UB template chosen but nothing selected in the dropdown.
-					wizard.setProfileSelection(null);
-					clearRightArea();
-				}
-			}
-		}));
-
-		Label lblSelectTheUbProfile = new Label(leftComposite, SWT.NONE);
-		lblSelectTheUbProfile.setText("Select the profile:");
-		lblSelectTheUbProfile.setToolTipText("Choose a UB personalization profile from the list");
-
-		ubProfileCombo = new Combo(leftComposite, SWT.DROP_DOWN | SWT.READ_ONLY);
-		ubProfileCombo.setItems(ubProfiles);
-		if (ubProfiles.length > 0) {
-			ubProfileCombo.select(0);
-		}
-		GridData ubComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
-		ubComboData.widthHint = INPUT_WIDTH;
-		ubProfileCombo.setLayoutData(ubComboData);
-		ubProfileCombo.setToolTipText("Available UB profiles: " + String.join(", ", ubProfiles));
-		ubProfileCombo.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
-			String selected = ubProfileCombo.getText().trim();
 			if (!selected.isEmpty()) {
 				onProfileSelected(selected);
 			}
@@ -455,10 +427,10 @@ public class ProfileSelection extends Composite {
 	 */
 	private void selectSavedFile(String targetPath) {
 		ProfileMetadata metadata = new ProfileMetadata(targetPath.trim().replace("\\", "/"), false);
-		clearProfileCombos();
 		predefinedPersoTemplate.setSelection(false);
 		predefinedUbPersoTemplate.setSelection(false);
 		persoFromFile.setSelection(true);
+		clearProfileCombos();
 		wizard.setProfileSelection(metadata.getFileName());
 		retrievedData.setProfileName(metadata.getFileName());
 		setProfileFileText(targetPath);
@@ -481,6 +453,27 @@ public class ProfileSelection extends Composite {
 		}
 	}
 
+	/**
+	 * Fills the single dropdown with the predefined profiles of the selected kind (UB or default),
+	 * selects a default entry and loads it. Invoked whenever a predefined-template radio is chosen.
+	 *
+	 * @param ub {@code true} for the "UB" profiles, {@code false} for the default profiles
+	 */
+	private void showPredefinedProfiles(boolean ub) {
+		String[] items = ub ? ubProfiles : nonUbProfiles;
+		profileCombo.setItems(items);
+		profileCombo.setToolTipText("Available profiles: " + String.join(", ", items));
+		if (items.length == 0) {
+			profileCombo.deselectAll();
+			wizard.setProfileSelection(null);
+			clearRightArea();
+			return;
+		}
+		// Keep the previous default: index 1 for the non-UB list (skips the default profile), else index 0.
+		profileCombo.select(!ub && items.length > 1 ? 1 : 0);
+		onProfileSelected(profileCombo.getText().trim());
+	}
+
 	private void onProfileSelected(String profileName) {
 		// Selecting a profile from a dropdown implies one of the predefined-template sources;
 		// UB profiles belong to the "Predefined UB Perso Template" radio, all others to the
@@ -490,12 +483,6 @@ public class ProfileSelection extends Composite {
 		predefinedPersoTemplate.setSelection(!isUbProfile);
 		predefinedUbPersoTemplate.setSelection(isUbProfile);
 		persoFromFile.setSelection(false);
-		// Keep the non-active template's dropdown from showing a competing selection.
-		if (isUbProfile) {
-			profileCombo.deselectAll();
-		} else {
-			ubProfileCombo.deselectAll();
-		}
 
 		wizard.setProfileSelection(profileName);
 		retrievedData.setProfileName(profileName);
@@ -520,12 +507,18 @@ public class ProfileSelection extends Composite {
 		updateRightArea(perso);
 	}
 
-	/** Clears the selection in both predefined-template dropdowns. */
+	/**
+	 * Clears the predefined-template dropdown selection. When neither predefined radio is selected
+	 * (e.g. the "Perso from file" source is active), the dropdown is emptied entirely so it offers no
+	 * profiles until a predefined radio is chosen again.
+	 */
 	private void clearProfileCombos() {
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
-		ubProfileCombo.clearSelection();
-		ubProfileCombo.deselectAll();
+		if (!predefinedPersoTemplate.getSelection() && !predefinedUbPersoTemplate.getSelection()) {
+			profileCombo.setItems(new String[0]);
+			profileCombo.setToolTipText("");
+		}
 	}
 
 	private void handleNoProfileSelected() {

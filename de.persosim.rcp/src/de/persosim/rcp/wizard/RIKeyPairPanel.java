@@ -4,6 +4,7 @@ import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.resource.JFaceResources;
@@ -38,6 +39,12 @@ import de.persosim.simulator.platform.PersonalizationHelper;
  */
 public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 
+	/** Base title of the frame / the key-section labels (a "*" is appended while the key material changed). */
+	private static final String RI_TITLE = "RI Key Pairs";
+	private static final String PUBLIC_KEY_LABEL = "Public Key:";
+	private static final String PRIVATE_KEY_LABEL = "Private Key:";
+	private static final String CHANGED_MARKER = " *";
+
 	private Personalization perso;
 	private String profileName = "";
 	private KeyPairObject key1;
@@ -60,6 +67,9 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	private final Button keyButton2;
 	private final Text publicKeyText;
 	private final Text privateKeyText;
+	/** The "Public Key:" / "Private Key:" section labels (get a "*" while the key material changed). */
+	private Label publicKeyLabel;
+	private Label privateKeyLabel;
 	private final Composite actionRow;
 	private final Button generateButton;
 	private final Button persistButton;
@@ -74,7 +84,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		setLayout(outerLayout);
 
 		frame = new Group(this, SWT.NONE);
-		frame.setText("RI Key Pairs");
+		frame.setText(RI_TITLE);
 		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "riTitle");
 		frame.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		GridLayout frameLayout = new GridLayout(1, false);
@@ -101,8 +111,8 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		keyButton2.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
 		keyButton2.addListener(SWT.Selection, e -> selectKey(1));
 
-		publicKeyText = createKeySection("Public Key:");
-		privateKeyText = createKeySection("Private Key:");
+		publicKeyText = createKeySection(PUBLIC_KEY_LABEL, lbl -> publicKeyLabel = lbl);
+		privateKeyText = createKeySection(PRIVATE_KEY_LABEL, lbl -> privateKeyLabel = lbl);
 
 		// Bottom row: Generate and Persist, both grouped at the right edge with the same spacing as the
 		// two toggle buttons above.
@@ -133,11 +143,12 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	/** Creates a labelled read-only, monospaced hex-dump text area inside the frame and returns the text. */
-	private Text createKeySection(String label) {
+	private Text createKeySection(String label, Consumer<Label> labelSink) {
 		Label header = new Label(frame, SWT.NONE);
 		header.setText(label);
 		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 		header.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
+		labelSink.accept(header);
 
 		Text text = new Text(frame, SWT.MULTI | SWT.BORDER | SWT.READ_ONLY | SWT.V_SCROLL | SWT.H_SCROLL);
 		text.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
@@ -207,6 +218,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		baselineKey1 = key1 == null ? null : key1.getKeyPair();
 		baselineKey2 = key2 == null ? null : key2.getKeyPair();
 		dirty = false;
+		updateChangeMarkers();
 		keyButton1.setText("RI Key Pair (keyId" + OrderedKeyList.ID_RI_1_SPERRMERKMAL + ")");
 		keyButton2.setText("RI Key Pair (keyId" + OrderedKeyList.ID_RI_2_PSEUDONYM + ")");
 		selectKey(0);
@@ -243,6 +255,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 			// leave the current key material if it cannot be restored
 		}
 		dirty = false;
+		updateChangeMarkers();
 		refreshDisplay();
 	}
 
@@ -262,6 +275,25 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		baselineKey1 = key1 == null ? null : key1.getKeyPair();
 		baselineKey2 = key2 == null ? null : key2.getKeyPair();
 		dirty = false;
+		updateChangeMarkers();
+	}
+
+	/**
+	 * Reflects the dirty state analogous to the {@link EIDPanel}: while the key material was
+	 * regenerated, a "*" is appended to the "Public Key:" / "Private Key:" section labels and to the
+	 * "RI Key Pairs" group title.
+	 */
+	private void updateChangeMarkers() {
+		String marker = dirty ? CHANGED_MARKER : "";
+		if (frame != null && !frame.isDisposed()) {
+			frame.setText(RI_TITLE + marker);
+		}
+		if (publicKeyLabel != null && !publicKeyLabel.isDisposed()) {
+			publicKeyLabel.setText(PUBLIC_KEY_LABEL + marker);
+		}
+		if (privateKeyLabel != null && !privateKeyLabel.isDisposed()) {
+			privateKeyLabel.setText(PRIVATE_KEY_LABEL + marker);
+		}
 	}
 
 	private void selectKey(int index) {
@@ -309,6 +341,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 			return;
 		}
 		dirty = true;
+		updateChangeMarkers();
 		refreshDisplay();
 		notifyChange();
 	}

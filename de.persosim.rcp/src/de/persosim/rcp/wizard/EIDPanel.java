@@ -22,6 +22,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.ScrollBar;
 import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
@@ -61,8 +62,8 @@ import de.persosim.simulator.utils.HexString;
  * its content height changes it notifies its {@link #setLayoutListener(Runnable) layout listener}.
  * <p>
  * The "Retrieved Data" title holds an "Edit" button on the right. Toggling it makes all value fields
- * editable and lighter. Each value wraps at its width and always shows at least
- * {@link #MIN_VISIBLE_LINES} lines, growing to fit longer content.
+ * editable and lighter. Each value wraps at its width and is between {@link #MIN_VISIBLE_LINES} and
+ * {@link #MAX_VISIBLE_LINES} lines tall. Longer content is scrollable within the field.
  */
 public class EIDPanel extends Composite implements ProfileSectionPanel {
 
@@ -71,7 +72,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	/** Width of a whole field block (header + value). */
 	private static final int FIELD_WIDTH = 180;
 	/** Minimum number of text lines a value field always shows. */
-	private static final int MIN_VISIBLE_LINES = 3;
+	private static final int MIN_VISIBLE_LINES = 1;
+	/** Maximum number of text lines a value field is sized to (longer content scrolls). */
+	private static final int MAX_VISIBLE_LINES = 2;
 
 	/** Field label texts paired with the data-group FID they read from. */
 	private static final String[][] FIELDS = {
@@ -254,10 +257,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			valueParent.setLayout(rowLayout);
 		}
 
-		// Multi-line, wrapping value sized to its content (at least MIN_VISIBLE_LINES
-		// lines). No own scrollbar. The panel scrolls when the fields don't all fit.
-		// Read-only until the Edit button is pressed.
-		Text value = new Text(valueParent, SWT.MULTI | SWT.WRAP);
+		// Multi-line, wrapping value sized to its content but capped at MAX_VISIBLE_LINES lines. Longer
+		// content scrolls within the field (V_SCROLL). Read-only until the Edit button is pressed.
+		Text value = new Text(valueParent, SWT.MULTI | SWT.WRAP | SWT.V_SCROLL);
 		value.setEditable(false);
 		value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 		GridData valueData = new GridData(SWT.FILL, SWT.TOP, true, false);
@@ -1003,24 +1005,34 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		refreshScrollMinSize();
 	}
 
-	/** Sizes a field to fit its content, but never below {@link #MIN_VISIBLE_LINES} lines. */
+	/**
+	 * Sizes a field to fit its content, but never below {@link #MIN_VISIBLE_LINES} and never above
+	 * {@link #MAX_VISIBLE_LINES} lines (taller content scrolls within the field).
+	 */
 	private void applyFieldHeight(int index) {
 		Text value = valueFields[index];
 		if (value == null || value.isDisposed()) {
 			return;
 		}
 		int natural = value.computeSize(VALUE_WIDTH, SWT.DEFAULT).y;
-		((GridData) value.getLayoutData()).heightHint = Math.max(natural, minLinesHeight(value));
+		int maxHeight = linesHeight(value, MAX_VISIBLE_LINES);
+		((GridData) value.getLayoutData()).heightHint = Math.max(linesHeight(value, MIN_VISIBLE_LINES),
+				Math.min(natural, maxHeight));
+		// Show the vertical scrollbar only when the content is taller than the capped field height.
+		ScrollBar verticalBar = value.getVerticalBar();
+		if (verticalBar != null) {
+			verticalBar.setVisible(natural > maxHeight);
+		}
 	}
 
 	/**
-	 * @return the height that fits {@link #MIN_VISIBLE_LINES} lines of the value's font.
+	 * @return the height that fits the given number of lines of the value's font.
 	 */
-	private int minLinesHeight(Text value) {
+	private int linesHeight(Text value, int lines) {
 		GC gc = new GC(value);
 		int lineHeight = gc.getFontMetrics().getHeight();
 		gc.dispose();
-		return lineHeight * MIN_VISIBLE_LINES + 10;
+		return lineHeight * lines + 10;
 	}
 
 	/**

@@ -88,6 +88,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	private Group frame;
 	/** The editable fields (PIN/CAN/PUK values and PIN/PUK default counters). */
 	private final List<CredentialField> fields = new ArrayList<>();
+	/** The PIN/CAN/PUK row composites, kept so their heights can be equalized for uniform row spacing. */
+	private final List<Composite> credentialRows = new ArrayList<>();
+	/** Guards re-entrancy while equalizing row heights (setting heightHint + layout re-fires Resize). */
+	private boolean equalizingRows;
 	/** "Transport PIN" checkbox (PIN row only): when set, the PIN must have 5 digits, otherwise 6. */
 	private Button tPinCheckbox;
 	/** The PIN value field, whose length constraint depends on {@link #tPinCheckbox}. */
@@ -122,7 +126,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		GridLayout frameLayout = new GridLayout(1, false);
 		frameLayout.marginWidth = 6;
 		frameLayout.marginHeight = 6;
-		frameLayout.verticalSpacing = 10;
+		frameLayout.verticalSpacing = 2; // minimal, uniform gap between the PIN/CAN/PUK rows
 		frame.setLayout(frameLayout);
 
 		// Build the three rows once. Values are (re)filled by update(). Value fields must be digits of an
@@ -130,6 +134,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		createCredentialRow(Tr03110.ID_PIN, "PIN", PIN_DEFAULT_LENGTH, "Retries left");
 		createCredentialRow(Tr03110.ID_CAN, "CAN", 6, null); // CAN has no reset counter
 		createCredentialRow(Tr03110.ID_PUK, "PUK", 10, "Reset Count");
+
+		// Keep the three rows at the same height so the vertical spacing between PIN/CAN/PUK is uniform
+		// (the PIN row is otherwise taller because of its "T-PIN" column).
+		frame.addListener(SWT.Resize, e -> equalizeRowHeights());
 
 		update(null);
 		setEditing(false);
@@ -193,6 +201,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		if (tPinCheckbox != null && !tPinCheckbox.isDisposed()) {
 			tPinCheckbox.setEnabled(editing);
 		}
+		equalizeRowHeights();
 		frame.layout(true, true);
 		layout(true, true);
 	}
@@ -210,6 +219,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 				allValid = false;
 			}
 		}
+		equalizeRowHeights();
 		frame.layout(true, true);
 		layout(true, true);
 		return allValid;
@@ -298,6 +308,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		updateChangeMarkers();
 		if (editing) {
 			validateField(field);
+			equalizeRowHeights();
 			frame.layout(true, true);
 			layout(true, true);
 		}
@@ -328,6 +339,35 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	private void notifyChange() {
 		if (changeListener != null) {
 			changeListener.run();
+		}
+	}
+
+	/**
+	 * Sizes all PIN/CAN/PUK rows to the tallest one, so the vertical spacing between them is uniform
+	 * (equal to the PIN&harr;CAN spacing) even though the PIN row's "T-PIN" column makes it taller.
+	 */
+	private void equalizeRowHeights() {
+		if (equalizingRows || credentialRows.isEmpty()) {
+			return;
+		}
+		equalizingRows = true;
+		try {
+			int max = 0;
+			for (Composite row : credentialRows) {
+				if (row == null || row.isDisposed() || !(row.getLayoutData() instanceof GridData gd)) {
+					continue;
+				}
+				gd.heightHint = SWT.DEFAULT; // reset before measuring the natural height
+				max = Math.max(max, row.computeSize(SWT.DEFAULT, SWT.DEFAULT).y);
+			}
+			for (Composite row : credentialRows) {
+				if (row != null && !row.isDisposed() && row.getLayoutData() instanceof GridData gd) {
+					gd.heightHint = max;
+				}
+			}
+			frame.layout(true, true);
+		} finally {
+			equalizingRows = false;
 		}
 	}
 
@@ -386,6 +426,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		Composite row = new Composite(frame, SWT.NONE);
 		row.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		row.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		credentialRows.add(row);
 
 		GridLayout rowLayout = new GridLayout(3, false);
 		rowLayout.horizontalSpacing = 20;
@@ -474,6 +515,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		if (editing && pinField != null) {
 			validateField(pinField);
 		}
+		equalizeRowHeights();
 		frame.layout(true, true);
 		layout(true, true);
 		notifyChange();

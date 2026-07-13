@@ -2,17 +2,23 @@ package de.persosim.rcp.wizard;
 
 import static org.globaltester.logging.BasicLogger.logException;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.StringJoiner;
 
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
@@ -110,6 +116,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private Composite placeTextComposite;
 	/** Index of the Address (DG17) field in {@link #FIELDS}. */
 	private int placeFieldIndex = -1;
+	/** "Browse for Replacement" / "Save data" buttons under the Municipality ID (DG18), shown only while editing. */
+	private Composite municipalityButtons;
 	/** Notified when this panel's content height changes, so the enclosing scroll can update. */
 	private Runnable layoutListener;
 
@@ -156,6 +164,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				placeFieldIndex = i;
 				placeTextComposite = fieldBlock;
 				createPlaceBlock(content, FIELDS[i][0]);
+			} else if (OrderedFileList.FID_DG18.equals(FIELDS[i][1])) {
+				createMunicipalityButtons(fieldBlock, i);
 			}
 			checkers[i] = createCheckerForFid(FIELDS[i][1]);
 		}
@@ -235,6 +245,72 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		placePanel.setVisible(false);
 		placePanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		placePanel.setChangeListener(this::onPlaceChanged);
+	}
+
+	/**
+	 * Adds the "Browse for Replacement" / "Save data" buttons below the Municipality ID (DG18) value
+	 * field (whose value is the hex encoding of the octet-string content). "Browse for Replacement"
+	 * loads a binary file and stores its hex encoding as the field value; "Save data" writes the
+	 * field's current value (interpreted as hex) back to a binary file. The buttons are shown only
+	 * while editing (see {@link #setEditing}).
+	 */
+	private void createMunicipalityButtons(Composite fieldBlock, int index) {
+		municipalityButtons = new Composite(fieldBlock, SWT.NONE);
+		municipalityButtons.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		GridData gd = new GridData(SWT.FILL, SWT.TOP, true, false);
+		gd.exclude = true;
+		municipalityButtons.setLayoutData(gd);
+		municipalityButtons.setVisible(false);
+		GridLayout buttonLayout = new GridLayout(1, false);
+		buttonLayout.marginWidth = 0;
+		buttonLayout.marginHeight = 0;
+		buttonLayout.verticalSpacing = 3;
+		municipalityButtons.setLayout(buttonLayout);
+
+		Button replace = new Button(municipalityButtons, SWT.PUSH);
+		replace.setText("Browse for Replacement");
+		replace.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		replace.addListener(SWT.Selection, e -> browseMunicipalityReplacement(index));
+
+		Button save = new Button(municipalityButtons, SWT.PUSH);
+		save.setText("Save data");
+		save.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		save.addListener(SWT.Selection, e -> saveMunicipalityData(index));
+	}
+
+	/** Loads a binary file and stores its hex encoding as the Municipality ID (DG18) field value. */
+	private void browseMunicipalityReplacement(int index) {
+		FileDialog fileDialog = new FileDialog(getShell(), SWT.OPEN);
+		fileDialog.setText("Open");
+		fileDialog.setFilterExtensions(new String[] { "*.bin", "*.*" });
+		String selection = fileDialog.open();
+		if (selection == null) {
+			return;
+		}
+		try {
+			byte[] data = Files.readAllBytes(Paths.get(selection));
+			// Setting the text fires the modify listener (marks changed, validates, re-layouts).
+			valueFields[index].setText(HexString.encode(data));
+		} catch (IOException | RuntimeException e) {
+			MessageDialog.openError(getShell(), "Error", "File could not be read.");
+		}
+	}
+
+	/** Writes the Municipality ID (DG18) field value (interpreted as hex) back to a binary file. */
+	private void saveMunicipalityData(int index) {
+		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
+		fileDialog.setText("Save");
+		fileDialog.setFilterExtensions(new String[] { "*.bin", "*.*" });
+		fileDialog.setOverwrite(true);
+		String selection = fileDialog.open();
+		if (selection == null) {
+			return;
+		}
+		try {
+			Files.write(Paths.get(selection), HexString.toByteArray(valueFields[index].getText()));
+		} catch (IOException | RuntimeException e) {
+			MessageDialog.openError(getShell(), "Error", "File could not be written.");
+		}
 	}
 
 	/** Recomputes the dirty state after the place panel changed and re-layouts the content. */
@@ -533,6 +609,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			}
 		}
 		updatePlaceEditing(editing);
+		// The Municipality ID (DG18) file browse/save buttons only make sense while editing.
+		setCellVisible(municipalityButtons, editing);
 		content.layout(true, true);
 		refreshScrollMinSize();
 	}

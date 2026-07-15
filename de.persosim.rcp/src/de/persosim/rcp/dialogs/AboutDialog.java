@@ -44,7 +44,7 @@ public class AboutDialog extends Dialog {
 		super(parentShell);
 
 		try {
-			URL url = new URL("platform:/plugin/de.persosim.rcp/icons/PersoSim_Logo_48_white-background.png");
+			URL url = new URL("platform:/plugin/de.persosim.rcp/icons/persosim48.png");
 			InputStream inputStream = url.openConnection().getInputStream();
 			image = new Image(Display.getDefault(), inputStream);
 
@@ -133,7 +133,7 @@ public class AboutDialog extends Dialog {
 		super.configureShell(newShell);
 		newShell.setText("About PersoSim");
 	}
-	
+
 	@Override
 	protected void createButtonsForButtonBar(Composite parent) {
 	    Button closeButton = createButton(

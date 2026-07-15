@@ -3,6 +3,7 @@
 
 <product name="PersoSim RCP" uid="de.persosim.rcp.product" id="de.persosim.rcp.product" application="org.eclipse.e4.ui.workbench.swt.E4Application" version="1.6.5.qualifier" type="features" includeLaunchers="true" autoIncludeRequirements="true">
 
+
    <configIni use="default">
    </configIni>
 
@@ -23,20 +24,20 @@
       startupMessageRect="5,260,435,20"
       startupForegroundColor="000000" />
    <launcher name="PersoSim">
-      <linux icon="/repos/de.persosim.rcp/de.persosim.rcp/icons/PersoSim_Logo_48_white-background.xpm"/>
-      <macosx icon="/repos/de.persosim.rcp/de.persosim.rcp/icons/PersoSim_Logo_48_white-background.icns"/>
-      <win useIco="true">
-         <ico path="/de.persosim.rcp/icons/PersoSim_Logo_48_white-background_32bit.ico"/>
+      <linux icon="/de.persosim.rcp/icons/persosim48.xpm"/>
+      <macosx icon="/de.persosim.rcp/icons/persosim48.icns"/>
+      <win useIco="false">
          <bmp
-            winSmallHigh="/de.persosim.rcp/icons/PersoSim_Logo_16_white-background_32bit.bmp"
-            winSmallLow="/de.persosim.rcp/icons/PersoSim_Logo_16_white-background_8bit.bmp"
-            winMediumHigh="/de.persosim.rcp/icons/PersoSim_Logo_32_white-background_32bit.bmp"
-            winMediumLow="/de.persosim.rcp/icons/PersoSim_Logo_32_white-background_8bit.bmp"
-            winLargeHigh="/de.persosim.rcp/icons/PersoSim_Logo_48_white-background_32bit.bmp"
-            winLargeLow="/de.persosim.rcp/icons/PersoSim_Logo_48_white-background_8bit.bmp"
-            winExtraLargeHigh="/de.persosim.rcp/icons/PersoSim_Logo_256_white-background_32bit.bmp"/>
+            winSmallHigh="/de.persosim.rcp/icons/persosim16.bmp"
+            winSmallLow="/de.persosim.rcp/icons/persosim16_8.bmp"
+            winMediumHigh="/de.persosim.rcp/icons/persosim32.bmp"
+            winMediumLow="/de.persosim.rcp/icons/persosim32_8.bmp"
+            winLargeHigh="/de.persosim.rcp/icons/persosim48.bmp"
+            winLargeLow="/de.persosim.rcp/icons/persosim48_8.bmp"
+            winExtraLargeHigh="/de.persosim.rcp/icons/persosim256.bmp"/>
       </win>
    </launcher>
+
 
    <vm>
    </vm>

@@ -31,11 +31,11 @@ public class WizardPart {
     @PostConstruct
     public void createUI(Composite parent) {
         Display display = parent.getDisplay();
-        
+
         parent.getDisplay().asyncExec(() -> {
             if (!parent.getShell().isDisposed()) {
                 try (InputStream in = getClass().getResourceAsStream(
-                        "/icons/PersoSim_Logo_48_white-background.png")) {
+                        "/icons/persosim48.png")) {
                     shellImage = new Image(display, in);
                     parent.getShell().setImage(shellImage);
                 } catch (IOException e) {

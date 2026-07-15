@@ -265,6 +265,23 @@ public class PlaceEditPanel extends Composite {
 		this.changeListener = listener;
 	}
 
+	/** @return {@code true} while the structured place form is active (not free-text and not "no place info"). */
+	private boolean isStructured() {
+		boolean freeText = freeTextCheck != null && !freeTextCheck.isDisposed() && freeTextCheck.getSelection();
+		boolean noInfo = noInfoCheck != null && !noInfoCheck.isDisposed() && noInfoCheck.getSelection();
+		return !freeText && !noInfo;
+	}
+
+	/** @return the structured country code (ICAO/DG17), or "" if not in structured mode. */
+	public String getCountryCode() {
+		return isStructured() && countryField != null && !countryField.isDisposed() ? countryField.getText().trim() : "";
+	}
+
+	/** @return the structured ZIP code, or "" if not in structured mode. */
+	public String getZipCode() {
+		return isStructured() && zipField != null && !zipField.isDisposed() ? zipField.getText().trim() : "";
+	}
+
 	/**
 	 * Loads the DG17 elementary-file content into the fields and adopts it as the change
 	 * baseline. A {@code null} content clears the panel (empty structured place).

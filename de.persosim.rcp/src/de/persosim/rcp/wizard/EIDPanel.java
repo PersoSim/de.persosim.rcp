@@ -3,6 +3,8 @@ package de.persosim.rcp.wizard;
 import static org.globaltester.logging.BasicLogger.logException;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -10,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.StringJoiner;
 
+import org.eclipse.core.runtime.Platform;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
@@ -45,9 +48,11 @@ import de.persosim.simulator.exception.AccessDeniedException;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.DefaultPersonalization;
 import de.persosim.simulator.perso.Personalization;
+import de.persosim.simulator.perso.export.CommunityIdMapper;
 import de.persosim.simulator.perso.export.OrderedFileList;
 import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.tlv.ConstructedTlvDataObject;
+import org.osgi.framework.Bundle;
 import de.persosim.simulator.tlv.PrimitiveTlvDataObject;
 import de.persosim.simulator.tlv.TlvConstants;
 import de.persosim.simulator.tlv.TlvDataObject;
@@ -130,8 +135,13 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private Composite placeTextComposite;
 	/** Index of the Address (DG17) field in {@link #FIELDS}. */
 	private int placeFieldIndex = -1;
+	/** Index of the Municipality ID (DG18) field in {@link #FIELDS}, or -1. */
+	private int municipalityFieldIndex = -1;
 	/** "Browse for Replacement" / "Save data" buttons under the Municipality ID (DG18), shown only while editing. */
 	private Composite municipalityButtons;
+	/** Lazily built mapper (DG17 address to DG18 value); {@code communityMapperLoaded} guards one-time init. */
+	private CommunityIdMapper communityIdMapper;
+	private boolean communityMapperLoaded;
 	/** The "Types" dropdown next to the Document Type (DG1) value field, shown only while editing. */
 	private Combo docTypeCombo;
 	/** Index of the Document Type (DG1) field in {@link #FIELDS}, or -1. */
@@ -185,6 +195,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				placeTextComposite = fieldBlock;
 				createPlaceBlock(content, FIELDS[i][0]);
 			} else if (OrderedFileList.FID_DG18.equals(FIELDS[i][1])) {
+				municipalityFieldIndex = i;
 				createMunicipalityButtons(fieldBlock, i);
 			}
 			checkers[i] = createCheckerForFid(FIELDS[i][1]);
@@ -481,6 +492,10 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** Recomputes the dirty state after the place panel changed and re-layouts the content. */
 	private void onPlaceChanged() {
+		// In edit mode, keep the Municipality ID (DG18) in sync with the edited address (DG17).
+		if (editing) {
+			syncMunicipalityIdFromAddress();
+		}
 		dirty = false;
 		for (int i = 0; i < valueFields.length; i++) {
 			if (valueFields[i] != null && !valueFields[i].isDisposed()
@@ -495,6 +510,57 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		notifyChange();
 		content.layout(true, true);
 		refreshScrollMinSize();
+	}
+
+	/**
+	 * Derives the Municipality ID (DG18) from the currently edited address (DG17) per BSI TR-03127 and
+	 * writes it into the DG18 value field: the DG17 country code is looked up (ICAO code) in
+	 * {@code iso3166-1.json}. For Germany ("D") with a ZIP found in {@code plz_ort_ags_mapping.json} the
+	 * value is {@code 0276} + the AGS-derived digits, otherwise the country's {@code dg18CountryCode}
+	 * padded with "0", always 14 digits. Does nothing if the country code is unknown.
+	 */
+	private void syncMunicipalityIdFromAddress() {
+		if (municipalityFieldIndex < 0 || placePanel == null || placePanel.isDisposed()) {
+			return;
+		}
+		CommunityIdMapper mapper = communityIdMapper();
+		if (mapper == null) {
+			return;
+		}
+		String dg18 = mapper.computeDg18Value(placePanel.getCountryCode(), placePanel.getZipCode());
+		if (dg18 == null) {
+			return; // unknown country: leave the field untouched
+		}
+		Text value = valueFields[municipalityFieldIndex];
+		if (value != null && !value.isDisposed() && !dg18.equals(value.getText())) {
+			// setText fires the field's modify listener (marks changed, validates, re-layouts).
+			value.setText(dg18);
+		}
+	}
+
+	/** Lazily builds the {@link CommunityIdMapper} from the mapping resources of the simulator bundle. */
+	private CommunityIdMapper communityIdMapper() {
+		if (!communityMapperLoaded) {
+			communityMapperLoaded = true;
+			Bundle bundle = Platform.getBundle(ProfileSelection.DE_PERSOSIM_SIMULATOR_BUNDLE);
+			if (bundle != null) {
+				try (InputStream iso = openBundleEntry(bundle, "personalization/mappings/iso3166-1.json");
+						InputStream plz = openBundleEntry(bundle, "personalization/mappings/plz_ort_ags_mapping.json")) {
+					if (iso != null && plz != null) {
+						communityIdMapper = new CommunityIdMapper(iso, plz);
+					}
+				} catch (IOException | RuntimeException e) {
+					logException(e.getMessage(), e, LogLevel.WARN,
+							new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+				}
+			}
+		}
+		return communityIdMapper;
+	}
+
+	private static InputStream openBundleEntry(Bundle bundle, String path) throws IOException {
+		URL url = bundle.getEntry(path);
+		return url == null ? null : url.openStream();
 	}
 
 	/**

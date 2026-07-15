@@ -21,6 +21,7 @@ import de.persosim.rcp.checkers.FieldCheckResult;
 import de.persosim.rcp.checkers.FieldCheckResult.State;
 import de.persosim.rcp.checkers.LengthChecker;
 import de.persosim.rcp.checkers.NumberChecker;
+import de.persosim.rcp.checkers.OrChecker;
 import de.persosim.rcp.checkers.TextFieldChecker;
 import de.persosim.simulator.exception.AccessDeniedException;
 import de.persosim.simulator.perso.Personalization;
@@ -46,6 +47,11 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 	/** Base title of the credentials frame (a "*" is appended while any value is changed). */
 	private static final String CREDENTIALS_TITLE = "Credentials";
+
+	/** Counter column label for the PIN row (the PIN retry counter). */
+	private static final String LABEL_RETRIES_LEFT = "Retries left";
+	/** Counter column label for the PUK row (the PUK reset counter). */
+	private static final String LABEL_RESET_COUNT = "Reset Count";
 	/** Marker appended to a field label / the group title while the value(s) differ from the loaded ones. */
 	private static final String CHANGED_MARKER = " *";
 
@@ -131,9 +137,9 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 		// Build the three rows once. Values are (re)filled by update(). Value fields must be digits of an
 		// exact length (PIN/CAN 6, PUK 10, wrong length = error). Counter fields are digit-only.
-		createCredentialRow(Tr03110.ID_PIN, "PIN", PIN_DEFAULT_LENGTH, "Retries left");
+		createCredentialRow(Tr03110.ID_PIN, "PIN", PIN_DEFAULT_LENGTH, LABEL_RETRIES_LEFT);
 		createCredentialRow(Tr03110.ID_CAN, "CAN", 6, null); // CAN has no reset counter
-		createCredentialRow(Tr03110.ID_PUK, "PUK", 10, "Reset Count");
+		createCredentialRow(Tr03110.ID_PUK, "PUK", 10, LABEL_RESET_COUNT);
 
 		// Keep the three rows at the same height so the vertical spacing between PIN/CAN/PUK is uniform
 		// (the PIN row is otherwise taller because of its "T-PIN" column).
@@ -173,10 +179,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 				field.value.setToolTipText(text);
 				field.original = text;
 			}
-			// Reflect the loaded PIN length: a 5-digit PIN is a transport PIN (checkbox set), else 6.
-			if (tPinCheckbox != null && !tPinCheckbox.isDisposed()) {
-				tPinCheckbox.setSelection(pinField != null && pinField.value.getText().length() == PIN_TRANSPORT_LENGTH);
-			}
+			// Reflect the loaded PIN length: a 5-digit PIN is a transport PIN (indicator ticked), else 6.
+			updateTPinFromPin();
 		} finally {
 			updating = false;
 		}
@@ -198,9 +202,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 				clearWarning(field);
 			}
 		}
-		if (tPinCheckbox != null && !tPinCheckbox.isDisposed()) {
-			tPinCheckbox.setEnabled(editing);
-		}
+		// The "T-PIN" checkbox stays a read-only indicator (never enabled). Keep it in sync with the PIN.
+		updateTPinFromPin();
 		equalizeRowHeights();
 		frame.layout(true, true);
 		layout(true, true);
@@ -306,6 +309,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 			return;
 		}
 		updateChangeMarkers();
+		if (field == pinField) {
+			// Keep the read-only "T-PIN" indicator in sync with the PIN length as it is typed.
+			updateTPinFromPin();
+		}
 		if (editing) {
 			validateField(field);
 			equalizeRowHeights();
@@ -434,16 +441,16 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		rowLayout.marginHeight = 0;
 		row.setLayout(rowLayout);
 
-		// Column 1: the password value. Digits only (warning) and an exact length (wrong length =
-		// error). For the PIN the required length depends on the "T-PIN" checkbox (5 if set, else 6).
+		// Column 1: the password value. Non-digits are an error, a wrong length only a warning. The PIN
+		// accepts either 5 (transport PIN) or 6 digits, the others an exact length.
 		TextFieldChecker valueChecker;
 		if (Tr03110.ID_PIN == passwordId) {
-			int normalLength = valueLength;
-			valueChecker = field -> new AndChecker(new NumberChecker(),
-					new LengthChecker(tPinLength(normalLength), tPinLength(normalLength), State.ERROR)).check(field);
+			valueChecker = new AndChecker(new NumberChecker(State.ERROR),
+					new OrChecker(new LengthChecker(PIN_TRANSPORT_LENGTH, PIN_TRANSPORT_LENGTH, State.WARNING),
+							new LengthChecker(PIN_DEFAULT_LENGTH, PIN_DEFAULT_LENGTH, State.WARNING)));
 		} else {
-			valueChecker = new AndChecker(new NumberChecker(),
-					new LengthChecker(valueLength, valueLength, State.ERROR));
+			valueChecker = new AndChecker(new NumberChecker(State.ERROR),
+					new LengthChecker(valueLength, valueLength, State.WARNING));
 		}
 		CredentialField valueField = createField(row, passwordId, name, false, true, valueChecker);
 		if (Tr03110.ID_PIN == passwordId) {
@@ -465,14 +472,11 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		}
 	}
 
-	/** @return the required PIN length: 5 while the "T-PIN" checkbox is set, {@code normalLength} otherwise. */
-	private int tPinLength(int normalLength) {
-		return tPinCheckbox != null && !tPinCheckbox.isDisposed() && tPinCheckbox.getSelection()
-				? PIN_TRANSPORT_LENGTH
-				: normalLength;
-	}
-
-	/** Builds the "T-PIN" column: a "T-PIN" header (aligned with the value labels) over a checkbox. */
+	/**
+	 * Builds the "T-PIN" column: a "T-PIN" header over a read-only checkbox. The checkbox is a pure
+	 * indicator (always disabled): it is ticked automatically whenever the PIN value is 5 digits long
+	 * (a transport PIN) and cleared otherwise (see {@link #updateTPinFromPin()}).
+	 */
 	private void createTPinCell(Composite row) {
 		Composite cell = new Composite(row, SWT.NONE);
 		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
@@ -487,15 +491,14 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 		Label header = new Label(cell, SWT.NONE);
 		header.setText("T-PIN");
-		header.setToolTipText("Transport PIN: when set, the PIN must be 5 digits instead of 6.");
+		header.setToolTipText("Transport PIN: ticked automatically when the PIN is 5 digits long.");
 		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 		header.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		tPinCheckbox = new Button(cell, SWT.CHECK);
-		tPinCheckbox.setToolTipText("Transport PIN: when set, the PIN must be 5 digits instead of 6.");
-		tPinCheckbox.setEnabled(false); // enabled only in edit mode (see setEditing)
+		tPinCheckbox.setToolTipText("Transport PIN: ticked automatically when the PIN is 5 digits long.");
+		tPinCheckbox.setEnabled(false); // read-only indicator: reflects the PIN length, never user-editable
 		tPinCheckbox.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
-		tPinCheckbox.addListener(SWT.Selection, e -> onTPinToggled());
 	}
 
 	/** Builds a fixed-width empty spacer cell, keeping the value columns aligned across rows. */
@@ -507,18 +510,11 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		spacer.setLayoutData(spacerData);
 	}
 
-	/** Re-validates the PIN value against the (now changed) required length when the T-PIN checkbox toggles. */
-	private void onTPinToggled() {
-		if (updating) {
-			return;
+	/** Ticks the read-only "T-PIN" indicator when the current PIN value is a 5-digit transport PIN. */
+	private void updateTPinFromPin() {
+		if (tPinCheckbox != null && !tPinCheckbox.isDisposed() && pinField != null) {
+			tPinCheckbox.setSelection(pinField.value.getText().length() == PIN_TRANSPORT_LENGTH);
 		}
-		if (editing && pinField != null) {
-			validateField(pinField);
-		}
-		equalizeRowHeights();
-		frame.layout(true, true);
-		layout(true, true);
-		notifyChange();
 	}
 
 	/**
@@ -541,9 +537,17 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		cellLayout.verticalSpacing = 4;
 		cell.setLayout(cellLayout);
 
+		String tooltip;
+		if (!counter) {
+			tooltip = label + " value.";
+		} else if (LABEL_RESET_COUNT.equals(label)) {
+			tooltip = "Number of remaining attempts to use the PUK for resetting the PIN retry counter.";
+		} else {
+			tooltip = "Number of remaining attempts to reset the PIN retry counter.";
+		}
 		Label fieldLabel = new Label(cell, SWT.NONE);
 		fieldLabel.setText(label);
-		fieldLabel.setToolTipText(counter ? "Number of remaining attempts to reset the retry counter." : label + " value.");
+		fieldLabel.setToolTipText(tooltip);
 		fieldLabel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 		fieldLabel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 

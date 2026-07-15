@@ -16,6 +16,7 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 
@@ -54,6 +55,7 @@ public class RetrievedDataPanel extends Composite {
 
 	private Label header;
 	private Button editButton;
+	private Button expertModeCheckbox;
 	private Button exportButton;
 	private boolean editing;
 	/** Profile file name shown in the header and pre-filled in the save dialog. */
@@ -145,6 +147,7 @@ public class RetrievedDataPanel extends Composite {
 		refreshScrollMinSize();
 		updateHeaderText();
 		updateEditButtonEnabled();
+		applyExpertModeVisibility(); // start with expert features hidden (checkbox unchecked)
 	}
 
 	/** Fixed title row with the "Retrieved Data" label and (optionally) the "Edit" button. */
@@ -152,7 +155,7 @@ public class RetrievedDataPanel extends Composite {
 		Composite headerBar = new Composite(this, SWT.NONE);
 		headerBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		headerBar.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-		GridLayout headerLayout = new GridLayout(showEditButton ? 3 : 1, false);
+		GridLayout headerLayout = new GridLayout(showEditButton ? 4 : 1, false);
 		headerLayout.marginWidth = 6;
 		headerLayout.marginHeight = 6;
 		headerBar.setLayout(headerLayout);
@@ -170,7 +173,16 @@ public class RetrievedDataPanel extends Composite {
 			editButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
 			editButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleEditButton()));
 
-			// Export the displayed profile to a JSON file (only outside edit mode).
+			// Expert Mode gates the expert-only features (signature settings + JSON export). It can only
+			// be toggled outside edit mode (greyed out while editing).
+			expertModeCheckbox = new Button(headerBar, SWT.CHECK);
+			expertModeCheckbox.setText("Expert Mode");
+			expertModeCheckbox.setToolTipText("Show expert features (signature settings and JSON export)");
+			expertModeCheckbox.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+			expertModeCheckbox.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
+			expertModeCheckbox.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> applyExpertModeVisibility()));
+
+			// Export the displayed profile to a JSON file (only in expert mode, only outside edit mode).
 			exportButton = new Button(headerBar, SWT.PUSH);
 			exportButton.setText("Export to JSON");
 			exportButton.setToolTipText("Export the displayed profile to a JSON file");
@@ -360,14 +372,9 @@ public class RetrievedDataPanel extends Composite {
 		for (ProfileSectionPanel section : sections) {
 			section.setEditing(editing);
 		}
-		// The signature settings are a pure edit action, so show them only while editing.
-		if (signatureSettingsPanel != null && !signatureSettingsPanel.isDisposed()) {
-			signatureSettingsPanel.setVisible(editing);
-			Object layoutData = signatureSettingsPanel.getLayoutData();
-			if (layoutData instanceof GridData gridData) {
-				gridData.exclude = !editing;
-			}
-		}
+		// The signature settings show only while editing and in expert mode. The export button and the
+		// Expert Mode checkbox depend on edit/expert state too.
+		applyExpertModeVisibility();
 		if (editButton != null && !editButton.isDisposed()) {
 			editButton.setText(editing ? "Done" : "Edit");
 			editButton.setToolTipText(editing ? "Stop editing the fields" : "Make the fields editable");
@@ -449,8 +456,9 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Enables the "Edit" button only when a profile is loaded, and the "Export to JSON" button only
-	 * when a profile is loaded and edit mode is off. Both are greyed out otherwise.
+	 * Enables the "Edit" button only when a profile is loaded, the "Export to JSON" button only when a
+	 * profile is loaded and edit mode is off, and the "Expert Mode" checkbox only outside edit mode;
+	 * greys them out otherwise.
 	 */
 	private void updateEditButtonEnabled() {
 		if (editButton != null && !editButton.isDisposed()) {
@@ -458,6 +466,41 @@ public class RetrievedDataPanel extends Composite {
 		}
 		if (exportButton != null && !exportButton.isDisposed()) {
 			exportButton.setEnabled(currentPerso != null && !editing);
+		}
+		if (expertModeCheckbox != null && !expertModeCheckbox.isDisposed()) {
+			expertModeCheckbox.setEnabled(!editing);
+		}
+	}
+
+	/** @return whether the "Expert Mode" checkbox is present and checked. */
+	private boolean isExpertMode() {
+		return expertModeCheckbox != null && !expertModeCheckbox.isDisposed() && expertModeCheckbox.getSelection();
+	}
+
+	/**
+	 * Applies the expert-mode gating: the "Export to JSON" button is shown only in expert mode (when
+	 * hidden it is excluded from the layout so the remaining buttons stay flush right), and the
+	 * {@link SignatureSettingsPanel} only while editing in expert mode. Re-lays the header and the
+	 * scrolled content out afterwards.
+	 */
+	private void applyExpertModeVisibility() {
+		boolean expert = isExpertMode();
+		setControlExcluded(exportButton, !expert);
+		setControlExcluded(signatureSettingsPanel, !(editing && expert));
+		if (header != null && !header.isDisposed()) {
+			header.getParent().layout(true, true);
+		}
+		refreshScrollMinSize();
+	}
+
+	/** Shows or hides a control by toggling its visibility and its {@link GridData} exclusion. */
+	private static void setControlExcluded(Control control, boolean excluded) {
+		if (control == null || control.isDisposed()) {
+			return;
+		}
+		control.setVisible(!excluded);
+		if (control.getLayoutData() instanceof GridData gd) {
+			gd.exclude = excluded;
 		}
 	}
 }

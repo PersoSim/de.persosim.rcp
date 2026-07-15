@@ -50,6 +50,7 @@ public class RetrievedDataPanel extends Composite {
 	private final CredentialPanel credentialPanel;
 	private final RIKeyPairPanel riKeyPairPanel;
 	private final SignatureSettingsPanel signatureSettingsPanel;
+	private final TrustPointsPanel trustPointsPanel;
 	/** All editable sections the Edit/Done button acts on (top to bottom). */
 	private final List<ProfileSectionPanel> sections;
 
@@ -129,16 +130,29 @@ public class RetrievedDataPanel extends Composite {
 		if (showEditButton) {
 			signatureSettingsPanel = new SignatureSettingsPanel(content, SWT.NONE);
 			GridData sigLayout = new GridData(SWT.FILL, SWT.TOP, true, false);
-			sigLayout.exclude = true; // hidden until edit mode
+			sigLayout.exclude = true; // hidden until edit + expert mode
 			signatureSettingsPanel.setLayoutData(sigLayout);
 			signatureSettingsPanel.setVisible(false);
 			signatureSettingsPanel.setChangeListener(() -> {
 				updateHeaderText();
 				refreshScrollMinSize();
 			});
-			sections = List.of(eidPanel, credentialPanel, riKeyPairPanel, signatureSettingsPanel);
+
+			// Trust anchor (CVCA) import/selection, likewise an expert edit action.
+			trustPointsPanel = new TrustPointsPanel(content, SWT.NONE);
+			GridData trustLayout = new GridData(SWT.FILL, SWT.TOP, true, false);
+			trustLayout.exclude = true; // hidden until edit + expert mode
+			trustPointsPanel.setLayoutData(trustLayout);
+			trustPointsPanel.setVisible(false);
+			trustPointsPanel.setChangeListener(() -> {
+				updateHeaderText();
+				refreshScrollMinSize();
+			});
+
+			sections = List.of(eidPanel, credentialPanel, riKeyPairPanel, signatureSettingsPanel, trustPointsPanel);
 		} else {
 			signatureSettingsPanel = null;
+			trustPointsPanel = null;
 			sections = List.of(eidPanel, credentialPanel, riKeyPairPanel);
 		}
 
@@ -487,6 +501,7 @@ public class RetrievedDataPanel extends Composite {
 		boolean expert = isExpertMode();
 		setControlExcluded(exportButton, !expert);
 		setControlExcluded(signatureSettingsPanel, !(editing && expert));
+		setControlExcluded(trustPointsPanel, !(editing && expert));
 		if (header != null && !header.isDisposed()) {
 			header.getParent().layout(true, true);
 		}

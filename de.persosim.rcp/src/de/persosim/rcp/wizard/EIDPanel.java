@@ -20,7 +20,6 @@ import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
-import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Group;
@@ -49,6 +48,7 @@ import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.DefaultPersonalization;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.CommunityIdMapper;
+import de.persosim.simulator.perso.export.IcaoCountryList;
 import de.persosim.simulator.perso.export.OrderedFileList;
 import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.tlv.ConstructedTlvDataObject;
@@ -76,6 +76,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private static final int VALUE_WIDTH = 140;
 	/** Width of a whole field block (header + value). */
 	private static final int FIELD_WIDTH = 180;
+	/** Minimum width of the suggestion dropdown popups (wider than the narrow field column). */
+	private static final int SUGGESTION_POPUP_WIDTH = 320;
 	/** Minimum number of text lines a value field always shows. */
 	private static final int MIN_VISIBLE_LINES = 1;
 	/** Maximum number of text lines a value field is sized to (longer content scrolls). */
@@ -143,11 +145,20 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private CommunityIdMapper communityIdMapper;
 	private boolean communityMapperLoaded;
 	/** The "Types" dropdown next to the Document Type (DG1) value field, shown only while editing. */
-	private Combo docTypeCombo;
+	private CodeSuggestionCombo docTypeCombo;
 	/** Index of the Document Type (DG1) field in {@link #FIELDS}, or -1. */
 	private int docTypeFieldIndex = -1;
 	/** Guards against re-entrancy while syncing the DG1 value field and its "Types" dropdown. */
 	private boolean syncingDocType;
+	/** The country-code dropdown next to the Nationality (DG10) value field, shown only while editing. */
+	private CodeSuggestionCombo nationalityCombo;
+	/** Index of the Nationality (DG10) field in {@link #FIELDS}, or -1. */
+	private int nationalityFieldIndex = -1;
+	/** Guards against re-entrancy while syncing the DG10 value field and its country dropdown. */
+	private boolean syncingNationality;
+	/** Lazily loaded ICAO country codes/names; {@code icaoCountriesLoaded} guards one-time init. */
+	private IcaoCountryList icaoCountryList;
+	private boolean icaoCountriesLoaded;
 	/** Notified when this panel's content height changes, so the enclosing scroll can update. */
 	private Runnable layoutListener;
 
@@ -253,11 +264,18 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 		fieldGroups[index] = fieldGroup;
 
-		// The Document Type (DG1) value field shares a row with the "Types" dropdown (edit mode only).
+		// The Document Type (DG1) and Nationality (DG10) value fields share a row with a suggestion
+		// dropdown (edit mode only).
 		boolean isDocType = OrderedFileList.FID_DG1.equals(FIELDS[index][1]);
+		boolean isNationality = OrderedFileList.FID_DG10.equals(FIELDS[index][1]);
+		boolean hasCombo = isDocType || isNationality;
 		Composite valueParent = fieldGroup;
-		if (isDocType) {
-			docTypeFieldIndex = index;
+		if (hasCombo) {
+			if (isDocType) {
+				docTypeFieldIndex = index;
+			} else {
+				nationalityFieldIndex = index;
+			}
 			valueParent = new Composite(fieldGroup, SWT.NONE);
 			valueParent.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 			valueParent.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
@@ -275,8 +293,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 		GridData valueData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		valueData.widthHint = VALUE_WIDTH;
-		if (isDocType) {
-			// Full width until edit mode reveals the dropdown next to it (see updateDocTypeEditing).
+		if (hasCombo) {
+			// Full width until edit mode reveals the dropdown next to it (see updateComboFieldEditing).
 			valueData.horizontalSpan = 2;
 		}
 		value.setLayoutData(valueData);
@@ -291,6 +309,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				if (isDocType && editing && !syncingDocType) {
 					syncDocTypeComboFromText();
 				}
+				if (isNationality && editing && !syncingNationality) {
+					syncNationalityComboFromText();
+				}
 				content.layout(true, true);
 				refreshScrollMinSize();
 			}
@@ -300,6 +321,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 		if (isDocType) {
 			createDocTypeCombo(valueParent);
+		} else if (isNationality) {
+			createNationalityCombo(valueParent);
 		}
 
 		// Validation message, shown below the value only while a checker rejects the input.
@@ -403,67 +426,66 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 * changed as usual).
 	 */
 	private void createDocTypeCombo(Composite parent) {
-		docTypeCombo = new Combo(parent, SWT.DROP_DOWN | SWT.READ_ONLY);
-		String[] codes = new String[DOC_TYPES.length];
-		for (int i = 0; i < DOC_TYPES.length; i++) {
-			codes[i] = DOC_TYPES[i][0];
+		docTypeCombo = new CodeSuggestionCombo(parent, SUGGESTION_POPUP_WIDTH);
+		List<String> codes = new ArrayList<>();
+		List<String> descriptions = new ArrayList<>();
+		for (String[] docType : DOC_TYPES) {
+			codes.add(docType[0]);
+			descriptions.add(docType[1]);
 		}
-		docTypeCombo.setItems(codes);
-		docTypeCombo.setVisibleItemCount(DOC_TYPES.length);
-		docTypeCombo.select(0);
+		docTypeCombo.setItems(codes, descriptions);
+		docTypeCombo.setSelectedCode("");
 		GridData comboData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		comboData.exclude = true; // shown only in edit mode
 		docTypeCombo.setLayoutData(comboData);
 		docTypeCombo.setVisible(false);
-		docTypeCombo.addListener(SWT.Selection, e -> onDocTypeComboSelected());
+		docTypeCombo.setSelectionListener(this::onDocTypeComboSelected);
 	}
 
-	/** Applies the selected "Types" entry's code to the Document Type (DG1) value field. */
-	private void onDocTypeComboSelected() {
+	/** Applies the picked "Types" entry's code to the Document Type (DG1) value field. */
+	private void onDocTypeComboSelected(String code) {
 		if (syncingDocType || docTypeFieldIndex < 0) {
 			return;
 		}
 		syncingDocType = true;
 		try {
-			int sel = docTypeCombo.getSelectionIndex();
-			String code = sel >= 0 ? DOC_TYPES[sel][0] : "";
 			// Setting the text fires the modify listener (marks changed, validates, re-layouts).
-			valueFields[docTypeFieldIndex].setText(code);
+			valueFields[docTypeFieldIndex].setText(code == null ? "" : code);
 			updateDocTypeComboTooltip();
 		} finally {
 			syncingDocType = false;
 		}
 	}
 
-	/** Selects the "Types" entry matching the current Document Type (DG1) value, or the empty entry. */
+	/** Shows the "Types" entry matching the current Document Type (DG1) value, or the empty entry. */
 	private void syncDocTypeComboFromText() {
 		if (docTypeCombo == null || docTypeCombo.isDisposed() || docTypeFieldIndex < 0) {
 			return;
 		}
 		syncingDocType = true;
 		try {
-			String current = valueFields[docTypeFieldIndex].getText();
-			int match = 0; // the empty entry, used when nothing matches
-			for (int i = 0; i < DOC_TYPES.length; i++) {
-				if (DOC_TYPES[i][0].equals(current)) {
-					match = i;
+			String current = valueFields[docTypeFieldIndex].getText().trim();
+			boolean known = false;
+			for (String[] docType : DOC_TYPES) {
+				if (!docType[0].isEmpty() && docType[0].equals(current)) {
+					known = true;
 					break;
 				}
 			}
-			docTypeCombo.select(match);
+			docTypeCombo.setSelectedCode(known ? current : "");
 			updateDocTypeComboTooltip();
 		} finally {
 			syncingDocType = false;
 		}
 	}
 
-	/** Sets the "Types" dropdown tooltip to the selected entry's description (empty for the empty entry). */
+	/** Sets the "Types" dropdown tooltip to the shown entry's description (empty for the empty entry). */
 	private void updateDocTypeComboTooltip() {
 		if (docTypeCombo == null || docTypeCombo.isDisposed()) {
 			return;
 		}
-		int sel = docTypeCombo.getSelectionIndex();
-		docTypeCombo.setToolTipText(sel >= 0 ? DOC_TYPES[sel][1] : "");
+		String description = docTypeCombo.getDescription(docTypeCombo.getSelectedCode());
+		docTypeCombo.setToolTipText(description.isEmpty() ? null : description);
 	}
 
 	/**
@@ -488,6 +510,125 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (editing) {
 			syncDocTypeComboFromText();
 		}
+	}
+
+	/**
+	 * Creates the country-code dropdown shown next to the Nationality (DG10) value field while editing.
+	 * Its items are the ICAO codes from {@code iso3166-1.json} (plus an empty entry, since DG10 may be
+	 * empty). The tooltip always shows the country name of the selected code. Picking an entry
+	 * writes its code into the value field (which then marks the field changed as usual).
+	 */
+	private void createNationalityCombo(Composite parent) {
+		nationalityCombo = new CodeSuggestionCombo(parent, SUGGESTION_POPUP_WIDTH);
+		List<String> codes = new ArrayList<>();
+		List<String> names = new ArrayList<>();
+		codes.add(""); // DG10 may be empty (e.g. ID cards issued before 01.11.2019)
+		names.add("");
+		IcaoCountryList countries = icaoCountryList();
+		if (countries != null) {
+			for (String code : countries.getIcaoCodes()) {
+				codes.add(code);
+				String name = countries.getName(code);
+				names.add(name == null ? "" : name);
+			}
+		}
+		nationalityCombo.setItems(codes, names);
+		nationalityCombo.setSelectedCode("");
+		GridData comboData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+		comboData.exclude = true; // shown only in edit mode
+		nationalityCombo.setLayoutData(comboData);
+		nationalityCombo.setVisible(false);
+		nationalityCombo.setSelectionListener(this::onNationalityComboSelected);
+	}
+
+	/** Applies the picked country code to the Nationality (DG10) value field. */
+	private void onNationalityComboSelected(String code) {
+		if (syncingNationality || nationalityFieldIndex < 0) {
+			return;
+		}
+		syncingNationality = true;
+		try {
+			// Setting the text fires the modify listener (marks changed, validates, re-layouts).
+			valueFields[nationalityFieldIndex].setText(code == null ? "" : code);
+			updateNationalityTooltips(code);
+		} finally {
+			syncingNationality = false;
+		}
+	}
+
+	/** Shows the country entry matching the current Nationality (DG10) value, or the empty entry. */
+	private void syncNationalityComboFromText() {
+		if (nationalityCombo == null || nationalityCombo.isDisposed() || nationalityFieldIndex < 0) {
+			return;
+		}
+		syncingNationality = true;
+		try {
+			String current = valueFields[nationalityFieldIndex].getText().trim();
+			boolean known = !current.isEmpty() && !nationalityCombo.getDescription(current).isEmpty();
+			nationalityCombo.setSelectedCode(known ? current : "");
+			updateNationalityTooltips(current);
+		} finally {
+			syncingNationality = false;
+		}
+	}
+
+	/** Sets the country name of the given code as tooltip on the dropdown and the value field. */
+	private void updateNationalityTooltips(String code) {
+		IcaoCountryList countries = icaoCountryList();
+		String name = countries == null ? null : countries.getName(code);
+		String tooltip = name == null ? "" : name;
+		if (nationalityCombo != null && !nationalityCombo.isDisposed()) {
+			nationalityCombo.setToolTipText(tooltip.isEmpty() ? null : tooltip);
+		}
+		if (nationalityFieldIndex >= 0) {
+			Text value = valueFields[nationalityFieldIndex];
+			if (value != null && !value.isDisposed()) {
+				value.setToolTipText(tooltip.isEmpty() ? null : tooltip);
+			}
+		}
+	}
+
+	/**
+	 * Shows the country dropdown only while editing. The Nationality (DG10) value field is half width
+	 * (dropdown beside it) in edit mode and full width otherwise. On entering edit mode the dropdown is
+	 * synced to the current value.
+	 */
+	private void updateNationalityEditing(boolean editing) {
+		if (nationalityCombo == null || nationalityCombo.isDisposed() || nationalityFieldIndex < 0) {
+			return;
+		}
+		Text value = valueFields[nationalityFieldIndex];
+		if (value != null && value.getLayoutData() instanceof GridData valueData) {
+			valueData.widthHint = editing ? VALUE_WIDTH / 2 : VALUE_WIDTH;
+			valueData.grabExcessHorizontalSpace = !editing;
+			valueData.horizontalSpan = editing ? 1 : 2;
+		}
+		if (nationalityCombo.getLayoutData() instanceof GridData comboData) {
+			comboData.exclude = !editing;
+		}
+		nationalityCombo.setVisible(editing);
+		if (editing) {
+			syncNationalityComboFromText();
+		}
+	}
+
+	/** Lazily loads the ICAO country codes/names from the mapping resource of the simulator bundle. */
+	private IcaoCountryList icaoCountryList() {
+		if (!icaoCountriesLoaded) {
+			icaoCountriesLoaded = true;
+			Bundle bundle = Platform.getBundle(ProfileSelection.DE_PERSOSIM_SIMULATOR_BUNDLE);
+			if (bundle != null) {
+				try (InputStream iso = openBundleEntry(bundle, "personalization/mappings/iso3166-1.json")) {
+					if (iso != null) {
+						icaoCountryList = new IcaoCountryList(iso);
+					}
+				} catch (IOException | RuntimeException e) {
+					logException(e.getMessage(), e, LogLevel.WARN,
+							new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+				}
+			}
+		}
+		return icaoCountryList;
 	}
 
 	/** Recomputes the dirty state after the place panel changed and re-layouts the content. */
@@ -585,6 +726,10 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			}
 		} finally {
 			updating = false;
+		}
+		// The Nationality (DG10) tooltip always shows the country name, not the raw code.
+		if (nationalityFieldIndex >= 0) {
+			updateNationalityTooltips(valueFields[nationalityFieldIndex].getText().trim());
 		}
 		resetChangeStatus();
 		content.layout(true, true);
@@ -845,6 +990,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		setCellVisible(municipalityButtons, editing);
 		// The Document Type (DG1) "Types" dropdown (and the half-width value field) only in edit mode.
 		updateDocTypeEditing(editing);
+		// The Nationality (DG10) country dropdown (and the half-width value field) only in edit mode.
+		updateNationalityEditing(editing);
 		content.layout(true, true);
 		refreshScrollMinSize();
 	}

@@ -7,12 +7,15 @@ import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StackLayout;
 import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Layout;
 import org.eclipse.swt.widgets.Shell;
 
 import org.globaltester.logging.BasicLogger;
@@ -48,6 +51,13 @@ public class ProcessWizard {
 
 	private final String[] selectionTitles = { "Profile Selection", "Technology Selection", "Simulation" };
 	private final String[] nodeTexts = { "Profile", "Technology", "Simulation" };
+
+	/** Prefixes of the flow-bar labels below the first and the middle dot. */
+	private static final String PROFILE_LABEL_PREFIX = "Profile: ";
+	private static final String TECHNOLOGY_LABEL_PREFIX = "Technology: ";
+
+	/** The selected profile file name, without the flow-bar label prefix. */
+	private String selectedProfileName;
 
 	private int currentIndex = 0;
 
@@ -239,23 +249,14 @@ public class ProcessWizard {
 		Composite labelsRow = new Composite(flowPanel, SWT.NONE);
 		labelsRow.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		labelsRow.setBackground(flowPanel.getBackground());
-
-		GridLayout labelsLayout = new GridLayout(3, true);
-		labelsLayout.marginWidth = 0;
-		labelsLayout.marginHeight = 0;
-		labelsLayout.horizontalSpacing = 0;
-		labelsRow.setLayout(labelsLayout);
+		// Each label is centred under its dot (not spread over equal thirds), so it stays aligned with
+		// the dots the canvas paints. Both use dotCenters().
+		labelsRow.setLayout(new DotCenteredLayout());
 
 		for (int i = 0; i < 3; i++) {
-			Composite col = new Composite(labelsRow, SWT.NONE);
-			col.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-			col.setBackground(flowPanel.getBackground());
-			col.setLayout(new GridLayout(1, false));
-
-			Label lbl = new Label(col, SWT.CENTER);
+			Label lbl = new Label(labelsRow, SWT.CENTER);
 			lbl.setText(nodeTexts[i]);
 			lbl.setToolTipText(nodeTexts[i]);
-			lbl.setLayoutData(new GridData(SWT.CENTER, SWT.TOP, true, false));
 			lbl.setBackground(flowPanel.getBackground());
 			flowLabels[i] = lbl;
 		}
@@ -302,13 +303,50 @@ public class ProcessWizard {
 		}
 	}
 
+	/**
+	 * @param width the width of the flow bar
+	 * @return the x centres of the three flow dots. This is the single source of truth for painting them,
+	 *         for hit-testing them and for centring their labels
+	 */
+	private static int[] dotCenters(int width) {
+		return new int[] { width / 8, width / 2, width * 7 / 8 };
+	}
+
+	/**
+	 * Layout for the flow-bar label row: places each child centred under its dot (see
+	 * {@link #dotCenters(int)}), clamped to stay inside the row.
+	 */
+	private static class DotCenteredLayout extends Layout {
+
+		@Override
+		protected Point computeSize(Composite composite, int wHint, int hHint, boolean flushCache) {
+			int width = 0;
+			int height = 0;
+			for (Control child : composite.getChildren()) {
+				Point size = child.computeSize(SWT.DEFAULT, SWT.DEFAULT, flushCache);
+				width += size.x;
+				height = Math.max(height, size.y);
+			}
+			return new Point(wHint == SWT.DEFAULT ? width : wHint, hHint == SWT.DEFAULT ? height : hHint);
+		}
+
+		@Override
+		protected void layout(Composite composite, boolean flushCache) {
+			int width = composite.getClientArea().width;
+			int[] centers = dotCenters(width);
+			Control[] children = composite.getChildren();
+			for (int i = 0; i < children.length && i < centers.length; i++) {
+				Point size = children[i].computeSize(SWT.DEFAULT, SWT.DEFAULT, flushCache);
+				int x = Math.max(0, Math.min(centers[i] - size.x / 2, width - size.x));
+				children[i].setBounds(x, 0, size.x, size.y);
+			}
+		}
+	}
+
 	private void addPaintListener() {
 		flowCanvas.addPaintListener(e -> {
 			int width = flowCanvas.getClientArea().width;
-			int x1 = width / 8;
-			int x2 = width / 2;
-			int x3 = width * 7 / 8;
-			int[] xs = { x1, x2, x3 };
+			int[] xs = dotCenters(width);
 
 			var display = flowCanvas.getDisplay();
 			var black = display.getSystemColor(SWT.COLOR_BLACK);
@@ -413,7 +451,7 @@ public class ProcessWizard {
 	 */
 	private int dotIndexAt(int x, int y) {
 		int width = flowCanvas.getClientArea().width;
-		int[] xs = { width / 8, width / 2, width * 7 / 8 };
+		int[] xs = dotCenters(width);
 		int hitRadius = RADIUS_ACTIVE + 6;
 		for (int i = 0; i < xs.length; i++) {
 			int dx = x - xs[i];
@@ -568,7 +606,8 @@ public class ProcessWizard {
 	public void setProfileSelection(String name) {
 		boolean noProfile = name == null || name.isBlank();
 		profileSelected = !noProfile;
-		String text = noProfile ? NO_PROFILE_SELECTED : name;
+		selectedProfileName = noProfile ? null : name;
+		String text = PROFILE_LABEL_PREFIX + (noProfile ? NO_PROFILE_SELECTED : name);
 		flowLabels[0].setText(text);
 		flowLabels[0].setToolTipText(text);
 		// Highlight the missing selection in red, otherwise reset to the default colour.
@@ -578,8 +617,9 @@ public class ProcessWizard {
 	}
 
 	public void setTechnologySelection(String name) {
-		flowLabels[1].setText(name);
-		flowLabels[1].setToolTipText(name);
+		String text = TECHNOLOGY_LABEL_PREFIX + (name == null ? "" : name);
+		flowLabels[1].setText(text);
+		flowLabels[1].setToolTipText(text);
 		flowLabels[1].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
 		simulation.updateAutoPasswordPanelStatus();
@@ -684,7 +724,7 @@ public class ProcessWizard {
 	 *         shown in the flow bar), or {@code null} if none is selected.
 	 */
 	public String getSelectedProfileName() {
-		return profileSelected ? flowLabels[0].getText() : null;
+		return profileSelected ? selectedProfileName : null;
 	}
 
 	/**

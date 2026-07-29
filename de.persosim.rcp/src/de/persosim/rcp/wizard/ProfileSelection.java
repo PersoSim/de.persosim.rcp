@@ -16,6 +16,7 @@ import org.eclipse.core.runtime.FileLocator;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.events.SelectionListener;
@@ -93,6 +94,9 @@ public class ProfileSelection extends Composite {
 	private static final String UB_PROFILE_PREFIX = "ProfileUB";
 
 	private static final int INPUT_WIDTH = 240;
+
+	/** Slack (caret/border) before the "Selected File" text counts as too long for its field. */
+	private static final int PROFILE_FILE_SCROLL_MARGIN = 4;
 
 	private Combo profileCombo;
 	private Text profileFile;
@@ -269,6 +273,8 @@ public class ProfileSelection extends Composite {
 		fileLabelData.verticalIndent = 12;
 		lblSelectedFile.setLayoutData(fileLabelData);
 
+		// Left-aligned (default). A path too long for the field is scrolled to its end, so the
+		// file name stays visible (see updateProfileFileScroll()).
 		profileFile = new Text(leftComposite, SWT.BORDER);
 		// Never editable: it is a display-only field. It stays enabled (see
 		// setProfileSelectionEnabled) so the full path is always visible on hover.
@@ -276,6 +282,8 @@ public class ProfileSelection extends Composite {
 		GridData fileTextData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		fileTextData.widthHint = INPUT_WIDTH;
 		profileFile.setLayoutData(fileTextData);
+		// Re-decide start/end scrolling once the real field width is known (and on later resizes).
+		profileFile.addListener(SWT.Resize, e -> updateProfileFileScroll());
 		setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);
 
 		// Draws the (blinking) red highlight border around the "Selected File" field.
@@ -297,8 +305,36 @@ public class ProfileSelection extends Composite {
 	private void setProfileFileText(String text) {
 		profileFile.setText(text);
 		profileFile.setToolTipText(text);
+		updateProfileFileScroll();
 		boolean noProfile = ProcessWizard.NO_PROFILE_SELECTED.equals(text);
 		profileFile.setForeground(noProfile ? profileFile.getDisplay().getSystemColor(SWT.COLOR_RED) : null);
+	}
+
+	/**
+	 * Shows the start of the "Selected File" text while it fits the field (so a short path stays
+	 * left-aligned as usual), and its end once it does not (so a long path shows the file name, flush
+	 * with the right edge). A {@code Text}'s alignment cannot be changed after creation, hence this is
+	 * done by scrolling: the caret position decides which part of an overlong text is visible.
+	 */
+	private void updateProfileFileScroll() {
+		if (profileFile == null || profileFile.isDisposed()) {
+			return;
+		}
+		int available = profileFile.getClientArea().width;
+		if (available <= 0) {
+			available = INPUT_WIDTH; // not laid out yet
+		}
+		int textWidth;
+		GC gc = new GC(profileFile);
+		try {
+			gc.setFont(profileFile.getFont());
+			textWidth = gc.textExtent(profileFile.getText()).x;
+		} finally {
+			gc.dispose();
+		}
+		boolean overflows = textWidth > available - PROFILE_FILE_SCROLL_MARGIN;
+		profileFile.setSelection(overflows ? profileFile.getCharCount() : 0);
+		profileFile.showSelection();
 	}
 
 	/**

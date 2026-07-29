@@ -33,7 +33,7 @@ import de.persosim.simulator.perso.export.ProfileMapper;
  * {@link CredentialPanel} ("Credentials"), top to bottom. The {@link RIKeyPairPanel} ("RI Key Pairs"),
  * {@link SignatureSettingsPanel} (re-sign the security EFs) and {@link TrustPointsPanel} (CVCA trust
  * anchor) exist only where the edit button is shown (Profile Selection), not on the view-only
- * Simulation page, and are shown only with the "Expert Mode" checkbox ticked.
+ * Simulation page, and are shown only with the "Expert Mode" checkbox checked.
  * <p>
  * The Edit/Done button drives editing across all contained {@link ProfileSectionPanel} sections
  * (and any future ones): entering edit mode makes every section editable; "Done" validates, offers
@@ -116,7 +116,7 @@ public class RetrievedDataPanel extends Composite {
 		});
 
 		// The following sections exist only where editing is offered (Profile Selection), not on the
-		// view-only Simulation page, and are shown only with the "Expert Mode" checkbox ticked.
+		// view-only Simulation page, and are shown only with the "Expert Mode" checkbox checked.
 		if (showEditButton) {
 			// RI key pairs below the credentials, part of the same Edit/Done flow.
 			riKeyPairPanel = new RIKeyPairPanel(content, SWT.NONE);

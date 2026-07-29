@@ -21,6 +21,7 @@ import de.persosim.rcp.checkers.FieldCheckResult;
 import de.persosim.rcp.checkers.FieldCheckResult.State;
 import de.persosim.rcp.checkers.LengthChecker;
 import de.persosim.rcp.checkers.NumberChecker;
+import de.persosim.rcp.checkers.PinChecker;
 import de.persosim.rcp.checkers.TextFieldChecker;
 import de.persosim.simulator.exception.AccessDeniedException;
 import de.persosim.simulator.perso.Personalization;
@@ -54,9 +55,9 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	/** Marker appended to a field label / the group title while the value(s) differ from the loaded ones. */
 	private static final String CHANGED_MARKER = " *";
 
-	/** PIN length while the "T-PIN" (transport PIN) checkbox is set. */
-	private static final int PIN_TRANSPORT_LENGTH = 5;
-	/** Regular (non-transport) PIN length. */
+	/** PIN length while the "T-PIN" checkbox is checked. */
+	private static final int T_PIN_LENGTH = 5;
+	/** Regular (non-T-PIN) PIN length. */
 	private static final int PIN_DEFAULT_LENGTH = 6;
 
 	/** Fixed width of the "T-PIN" checkbox column (and its spacer on other rows). */
@@ -97,7 +98,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	private final List<Composite> credentialRows = new ArrayList<>();
 	/** Guards re-entrancy while equalizing row heights (setting heightHint + layout re-fires Resize). */
 	private boolean equalizingRows;
-	/** "Transport PIN" checkbox (PIN row only): when set, the PIN must have 5 digits, otherwise 6. */
+	/** "T-PIN" checkbox (PIN row only): when checked, the PIN must have 5 digits, otherwise 6. */
 	private Button tPinCheckbox;
 	/** The PIN value field, whose length constraint depends on {@link #tPinCheckbox}. */
 	private CredentialField pinField;
@@ -178,7 +179,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 				field.value.setToolTipText(text);
 				field.original = text;
 			}
-			// Reflect the loaded PIN length: a 5-digit PIN is a transport PIN (indicator ticked), else 6.
+			// Reflect the loaded PIN length: a 5-digit PIN is a T-PIN (indicator checked), else 6.
 			updateTPinFromPin();
 		} finally {
 			updating = false;
@@ -286,8 +287,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 						Integer.parseInt(current.trim()));
 			}
 			if (Tr03110.ID_PIN == field.passwordId) {
-				// Accept both the 5-digit transport PIN and the 6-digit PIN when saving.
-				PersonalizationHelper.setPasswordLengthInMasterFile(perso, field.passwordId, PIN_TRANSPORT_LENGTH,
+				// Accept both the 5-digit T-PIN and the 6-digit PIN when saving.
+				PersonalizationHelper.setPasswordLengthInMasterFile(perso, field.passwordId, T_PIN_LENGTH,
 						PIN_DEFAULT_LENGTH);
 			}
 			return PersonalizationHelper.setPasswordInMasterFile(perso, field.passwordId,
@@ -440,12 +441,11 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		rowLayout.marginHeight = 0;
 		row.setLayout(rowLayout);
 
-		// Column 1: the password value. Non-digits are an error, a wrong length only a warning. For the
-		// PIN the required length follows the "T-PIN" checkbox (5 if ticked, else 6). The others are fixed.
+		// Column 1: the password value. The PIN is checked against the "T-PIN" checkbox (5 digits when
+		// checked, else 6). CAN/PUK want digits (error) of a fixed length (wrong length = warning).
 		TextFieldChecker valueChecker;
 		if (Tr03110.ID_PIN == passwordId) {
-			valueChecker = field -> new AndChecker(new NumberChecker(State.ERROR),
-					new LengthChecker(tPinLength(), tPinLength(), State.WARNING)).check(field);
+			valueChecker = new PinChecker(this::isTPinChecked);
 		} else {
 			valueChecker = new AndChecker(new NumberChecker(State.ERROR),
 					new LengthChecker(valueLength, valueLength, State.WARNING));
@@ -455,7 +455,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 			pinField = valueField;
 		}
 
-		// Column 2: the "T-PIN" (Transport PIN) checkbox, PIN row only. A spacer keeps other rows aligned.
+		// Column 2: the "T-PIN" checkbox, PIN row only. A spacer keeps other rows aligned.
 		if (Tr03110.ID_PIN == passwordId) {
 			createTPinCell(row);
 		} else {
@@ -472,7 +472,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 	/**
 	 * Builds the "T-PIN" column: a "T-PIN" header over a checkbox. In edit mode the checkbox is
-	 * editable and controls the required PIN length (5 digits when ticked, 6 otherwise). Toggling it
+	 * editable and controls the required PIN length (5 digits when checked, 6 otherwise). Toggling it
 	 * re-validates the PIN. On load it is set from the loaded PIN length (see {@link #updateTPinFromPin()}).
 	 */
 	private void createTPinCell(Composite row) {
@@ -489,22 +489,20 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 		Label header = new Label(cell, SWT.NONE);
 		header.setText("T-PIN");
-		header.setToolTipText("Transport PIN: when ticked the PIN must be 5 digits, otherwise 6.");
+		header.setToolTipText("T-PIN or not: when checked the PIN must be 5 digits, otherwise 6.");
 		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 		header.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		tPinCheckbox = new Button(cell, SWT.CHECK);
-		tPinCheckbox.setToolTipText("Transport PIN: when ticked the PIN must be 5 digits, otherwise 6.");
+		tPinCheckbox.setToolTipText("T-PIN or not: when checked the PIN must be 5 digits, otherwise 6.");
 		tPinCheckbox.setEnabled(false); // enabled only in edit mode (see setEditing)
 		tPinCheckbox.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
 		tPinCheckbox.addListener(SWT.Selection, e -> onTPinToggled());
 	}
 
-	/** @return the required PIN length: 5 while the "T-PIN" checkbox is ticked, else {@link #PIN_DEFAULT_LENGTH}. */
-	private int tPinLength() {
-		return tPinCheckbox != null && !tPinCheckbox.isDisposed() && tPinCheckbox.getSelection()
-				? PIN_TRANSPORT_LENGTH
-				: PIN_DEFAULT_LENGTH;
+	/** @return whether the "T-PIN" checkbox is currently checked (drives the PIN's required length). */
+	private boolean isTPinChecked() {
+		return tPinCheckbox != null && !tPinCheckbox.isDisposed() && tPinCheckbox.getSelection();
 	}
 
 	/** Re-validates the PIN against the (now changed) required length when the "T-PIN" checkbox is toggled. */
@@ -530,13 +528,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		spacer.setLayoutData(spacerData);
 	}
 
-	/**
-	 * Sets the "T-PIN" checkbox from the current PIN length (ticked for a 5-digit transport PIN). Used on
-	 * load/revert.
-	 */
+	/** Sets the "T-PIN" checkbox from the current PIN length (checked for a 5-digit T-PIN). Used on load/revert. */
 	private void updateTPinFromPin() {
 		if (tPinCheckbox != null && !tPinCheckbox.isDisposed() && pinField != null) {
-			tPinCheckbox.setSelection(pinField.value.getText().length() == PIN_TRANSPORT_LENGTH);
+			tPinCheckbox.setSelection(pinField.value.getText().length() == T_PIN_LENGTH);
 		}
 	}
 

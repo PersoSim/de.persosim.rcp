@@ -35,7 +35,7 @@ import de.persosim.simulator.protocols.ta.TerminalType;
  * <p>
  * Framed as an SWT {@link Group} titled "Trust Point". As a {@link ProfileSectionPanel} it is an
  * expert edit action, shown by the enclosing {@link RetrievedDataPanel} only while in edit mode and
- * with the "Expert Mode" checkbox ticked. Selecting/importing applies the anchor to the in-memory
+ * with the "Expert Mode" checkbox checked. Selecting/importing applies the anchor to the in-memory
  * perso immediately and reports dirty; "Done" then saves the profile. "Cancel"/undo restores the
  * originally loaded trust anchor.
  */

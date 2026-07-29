@@ -196,6 +196,9 @@ public class CredentialStatusPanel extends Composite {
 			spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 			GridData spacerData = new GridData(SWT.LEFT, SWT.TOP, false, false);
 			spacerData.widthHint = COUNTER_COLUMN_WIDTH;
+			// An empty Composite is 64x64 by default. Without this its height would inflate the row and
+			// make the gap below it look bigger than between the other rows.
+			spacerData.heightHint = 0;
 			spacer.setLayoutData(spacerData);
 		}
 		return value;

@@ -3,7 +3,9 @@ Shell {
     background-color: white;
 }
 
-Composite.leftPanel, Composite.rightPanel{
+/* The element name is the widget's own class name, so a Composite *subclass* is not matched by
+   "Composite.rightPanel" - custom panels that should look like a panel are listed explicitly. */
+Composite.leftPanel, Composite.rightPanel, AutoPasswordPanel{
     background-color: #f8f8fb;
 }
 

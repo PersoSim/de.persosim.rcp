@@ -57,7 +57,7 @@ public class TechnologySelection extends Composite {
 		topComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
 		GridLayout topLayout = new GridLayout(2, false);
-		topLayout.horizontalSpacing = 100;
+		topLayout.horizontalSpacing = ProcessWizard.LEFT_AREA_SPACING;
 		topLayout.marginWidth = 20;
 		topLayout.marginHeight = 20;
 		topComposite.setLayout(topLayout);
@@ -144,9 +144,10 @@ public class TechnologySelection extends Composite {
 
 	private void createLeftPanel(Composite parent) {
 		leftComposite = new Composite(parent, SWT.BORDER);
+		// Without a heightHint the panel takes only the height its radios (plus the sub-options currently
+		// shown, see updateSubOptions) actually need.
 		GridData leftData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
-		leftData.widthHint = 220;
-		leftData.heightHint = 330;
+		leftData.widthHint = ProcessWizard.LEFT_AREA_WIDTH;
 		leftComposite.setLayoutData(leftData);
 		leftComposite.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "leftPanel");
 
@@ -213,9 +214,12 @@ public class TechnologySelection extends Composite {
 
 	private void createRightPanel(Composite parent) {
 		rightPanel = new Composite(parent, SWT.BORDER);
-		GridData rightData = new GridData(SWT.FILL, SWT.TOP, true, false);
-		rightData.widthHint = 350;
-		rightData.heightHint = 330;
+		// Same geometry as the "Retrieved Data" area on the other two pages: grab the remaining width,
+		// with the shared minimum/height as the floor.
+		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, false);
+		rightData.minimumWidth = ProcessWizard.RIGHT_AREA_MIN_WIDTH;
+		rightData.heightHint = ProcessWizard.RIGHT_AREA_HEIGHT;
+		rightData.minimumHeight = ProcessWizard.RIGHT_AREA_HEIGHT;
 		rightPanel.setLayoutData(rightData);
 		rightPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 

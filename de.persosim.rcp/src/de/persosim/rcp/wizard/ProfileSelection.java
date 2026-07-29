@@ -135,7 +135,7 @@ public class ProfileSelection extends Composite {
 		topComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		GridLayout topLayout = new GridLayout(2, false);
-		topLayout.horizontalSpacing = 100;
+		topLayout.horizontalSpacing = ProcessWizard.LEFT_AREA_SPACING;
 		topLayout.marginWidth = 20;
 		topLayout.marginHeight = 20;
 		topComposite.setLayout(topLayout);
@@ -192,7 +192,7 @@ public class ProfileSelection extends Composite {
 	private void createLeftArea(Composite parent) {
 		leftComposite = new Composite(parent, SWT.BORDER);
 		GridData leftData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
-		leftData.widthHint = 300;
+		leftData.widthHint = ProcessWizard.LEFT_AREA_WIDTH;
 		leftComposite.setLayoutData(leftData);
 		leftComposite.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "leftPanel");
 
@@ -413,9 +413,9 @@ public class ProfileSelection extends Composite {
 		// the right side of the Info button in the header above (both use margin 20).
 		// Use minimumWidth (not widthHint) as the floor so grabbing can expand it.
 		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, false);
-		rightData.minimumWidth = 560; // floor width; grabs the rest
-		rightData.heightHint = 350;
-		rightData.minimumHeight = 350;
+		rightData.minimumWidth = ProcessWizard.RIGHT_AREA_MIN_WIDTH; // floor width; grabs the rest
+		rightData.heightHint = ProcessWizard.RIGHT_AREA_HEIGHT;
+		rightData.minimumHeight = ProcessWizard.RIGHT_AREA_HEIGHT;
 		retrievedData.setLayoutData(rightData);
 		// While the Retrieved Data is being edited, the profile must not be changed and
 		// the simulation must not be started.

@@ -525,6 +525,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridData spacerData = new GridData(SWT.LEFT, SWT.TOP, false, false);
 		spacerData.widthHint = width;
+		// An empty Composite is 64x64 by default. Without this its height would inflate its row.
+		spacerData.heightHint = 0;
 		spacer.setLayoutData(spacerData);
 	}
 

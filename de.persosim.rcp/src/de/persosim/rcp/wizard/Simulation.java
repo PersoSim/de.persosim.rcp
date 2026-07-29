@@ -31,10 +31,9 @@ public class Simulation extends Composite {
 		topComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
 		GridLayout topLayout = new GridLayout(2, false);
-		// Spacing chosen so the Retrieved Data panel lands at the same x as on the
-		// Profile Selection page (margin 20 + left 380 + spacing 20 == 20 + 300 + 100),
-		// so it does not visually jump when switching pages.
-		topLayout.horizontalSpacing = 20;
+		// Same left width and gap as on the Profile Selection page, so the Retrieved Data panel lands at
+		// the same x and does not visually jump when switching pages.
+		topLayout.horizontalSpacing = ProcessWizard.LEFT_AREA_SPACING;
 		topLayout.marginWidth = 20;
 		topLayout.marginHeight = 20;
 		topComposite.setLayout(topLayout);
@@ -59,13 +58,13 @@ public class Simulation extends Composite {
 		// Password panel, at the same place as before (top of the left side).
 		autoPasswordPanel = new AutoPasswordPanel(leftContainer, SWT.BORDER, wizard);
 		GridData autoPasswordData = new GridData(SWT.FILL, SWT.TOP, true, false);
-		autoPasswordData.widthHint = 380;
+		autoPasswordData.widthHint = ProcessWizard.LEFT_AREA_WIDTH;
 		autoPasswordPanel.setLayoutData(autoPasswordData);
 
 		// Live PIN/CAN/PUK counter status of the running simulation (below the password panel).
 		credentialStatusPanel = new CredentialStatusPanel(leftContainer, SWT.BORDER);
 		GridData credentialData = new GridData(SWT.FILL, SWT.TOP, true, false);
-		credentialData.widthHint = 380;
+		credentialData.widthHint = ProcessWizard.LEFT_AREA_WIDTH;
 		credentialStatusPanel.setLayoutData(credentialData);
 	}
 
@@ -80,9 +79,9 @@ public class Simulation extends Composite {
 		// the right side of the Info button in the header above (both use margin 20).
 		// Use minimumWidth (not widthHint) as the floor so grabbing can expand it.
 		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, false);
-		rightData.minimumWidth = 560; // floor width; grabs the rest
-		rightData.heightHint = 350;
-		rightData.minimumHeight = 350;
+		rightData.minimumWidth = ProcessWizard.RIGHT_AREA_MIN_WIDTH; // floor width; grabs the rest
+		rightData.heightHint = ProcessWizard.RIGHT_AREA_HEIGHT;
+		rightData.minimumHeight = ProcessWizard.RIGHT_AREA_HEIGHT;
 		retrievedData.setLayoutData(rightData);
 	}
 

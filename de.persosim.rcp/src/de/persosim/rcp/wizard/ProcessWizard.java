@@ -46,6 +46,22 @@ public class ProcessWizard {
 
 	public static final String ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME = "org.eclipse.e4.ui.css.CssClassName";
 
+	/**
+	 * Width of the left area on the Profile Selection and Simulation pages, and the gap between it and
+	 * the "Retrieved Data" panel right of it. Shared by both pages so the panel sits at the same x and
+	 * does not jump when switching pages.
+	 */
+	public static final int LEFT_AREA_WIDTH = 300;
+	public static final int LEFT_AREA_SPACING = 10;
+
+	/**
+	 * Size of the right area on all three pages ("Retrieved Data" on Profile Selection and Simulation,
+	 * the technology configuration on Technology Selection). It grabs the remaining width, with these
+	 * values as the floor, so all pages show an equally sized area.
+	 */
+	public static final int RIGHT_AREA_MIN_WIDTH = 560;
+	public static final int RIGHT_AREA_HEIGHT = 350;
+
 	private final Composite parent;
 	private final Composite[] pages;
 

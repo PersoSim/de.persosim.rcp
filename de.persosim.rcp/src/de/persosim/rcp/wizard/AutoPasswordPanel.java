@@ -32,6 +32,8 @@ public class AutoPasswordPanel extends Composite {
 
 	private final ProcessWizard wizard;
 
+	/** Holds all controls. A plain {@link Composite} so the {@code rightPanel} CSS class applies. */
+	private Composite content;
 	private Label promptLabel;
 	private Text passwordText;
 	private Button okButton;
@@ -47,19 +49,33 @@ public class AutoPasswordPanel extends Composite {
 		this.wizard = wizard;
 		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
+		// The e4 CSS engine matches element names against the widget's own class, so a Composite
+		// *subclass* is not matched by "Composite.rightPanel" - hence a plain Composite carries the
+		// panel background, filling this panel (which itself has no margins).
+		GridLayout outerLayout = new GridLayout(1, false);
+		outerLayout.marginWidth = 0;
+		outerLayout.marginHeight = 0;
+		setLayout(outerLayout);
+
+		content = new Composite(this, SWT.NONE);
+		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		content.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+
 		GridLayout layout = new GridLayout(1, false);
 		layout.marginWidth = 15;
 		layout.marginHeight = 15;
 		layout.verticalSpacing = 10;
-		setLayout(layout);
+		content.setLayout(layout);
 
-		promptLabel = new Label(this, SWT.NONE);
+		promptLabel = new Label(content, SWT.NONE);
 		promptLabel.setText(DEFAULT_PASSWORD_PROMPT);
 		promptLabel.setToolTipText("Enter the appropriate password (PIN, PUK, or CAN) for automatic input.");
 
 		// Row holding the password input field and an OK button to confirm and
 		// submit the entered value to the running process.
-		Composite inputRow = new Composite(this, SWT.NONE);
+		Composite inputRow = new Composite(content, SWT.NONE);
+		// Same CSS class as the panel itself, so the row does not show up as a lighter block.
+		inputRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		inputRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		GridLayout inputLayout = new GridLayout(2, false);
 		inputLayout.marginWidth = 0;
@@ -88,7 +104,7 @@ public class AutoPasswordPanel extends Composite {
 		okButton.setToolTipText("Confirm the entered password and submit it to the running simulation.");
 		okButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> submit()));
 
-		automaticInputCheckbox = new Button(this, SWT.CHECK);
+		automaticInputCheckbox = new Button(content, SWT.CHECK);
 		automaticInputCheckbox.setText("Automatic Input   "); // SWT-CHECK-Button-Clipping-Bug: do not remove trailing
 																// spaces!
 		automaticInputCheckbox.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
@@ -112,7 +128,7 @@ public class AutoPasswordPanel extends Composite {
 			automaticInputCheckbox.setEnabled(true);
 			automaticInputCheckbox.setGrayed(false);
 
-			for (var child : getChildren()) {
+			for (var child : content.getChildren()) {
 				if (child instanceof Label label) {
 					label.setEnabled(true);
 				}
@@ -128,7 +144,7 @@ public class AutoPasswordPanel extends Composite {
 			passwordText.setText("");
 
 			// Optional: Grey label
-			for (var child : getChildren()) {
+			for (var child : content.getChildren()) {
 				if (child instanceof Label label) {
 					label.setEnabled(false);
 				}

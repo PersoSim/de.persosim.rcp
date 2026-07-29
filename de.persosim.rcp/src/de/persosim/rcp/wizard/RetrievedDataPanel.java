@@ -29,10 +29,11 @@ import de.persosim.simulator.perso.export.ProfileMapper;
  * Container used on the Profile Selection and Simulation pages. It owns a single fixed header bar
  * (the "Retrieved Data" title plus the Edit/Done button and, on Profile Selection, an "Export to
  * JSON" button that is active only outside edit mode) that never scrolls, and below it a shared
- * {@link ScrolledComposite} holding the stacked sections: the {@link EIDPanel} ("eID"), the
- * {@link CredentialPanel} ("Credentials") and the {@link RIKeyPairPanel} ("RI Key Pairs"), top to
- * bottom, plus a {@link SignatureSettingsPanel} (re-sign the security EFs) only when the edit button
- * is shown (Profile Selection), not on the view-only Simulation page.
+ * {@link ScrolledComposite} holding the stacked sections: the {@link EIDPanel} ("eID") and the
+ * {@link CredentialPanel} ("Credentials"), top to bottom. The {@link RIKeyPairPanel} ("RI Key Pairs"),
+ * {@link SignatureSettingsPanel} (re-sign the security EFs) and {@link TrustPointsPanel} (CVCA trust
+ * anchor) exist only where the edit button is shown (Profile Selection), not on the view-only
+ * Simulation page, and are shown only with the "Expert Mode" checkbox ticked.
  * <p>
  * The Edit/Done button drives editing across all contained {@link ProfileSectionPanel} sections
  * (and any future ones): entering edit mode makes every section editable; "Done" validates, offers
@@ -114,20 +115,23 @@ public class RetrievedDataPanel extends Composite {
 			refreshScrollMinSize();
 		});
 
-		// RI key pairs below the credentials, part of the same Edit/Done flow. On the view-only
-		// Simulation page (no edit button) the Generate/Persist actions make no sense, so hide them.
-		riKeyPairPanel = new RIKeyPairPanel(content, SWT.NONE);
-		riKeyPairPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		riKeyPairPanel.setChangeListener(() -> {
-			updateHeaderText();
-			refreshScrollMinSize();
-		});
-		riKeyPairPanel.setActionsVisible(showEditButton);
-
-		// Signature settings (re-sign the security EFs) below the RI key pairs. Only where editing is
-		// offered (Profile Selection), not on the view-only Simulation page. Even there it is a pure
-		// edit action, so it is shown only while in edit mode.
+		// The following sections exist only where editing is offered (Profile Selection), not on the
+		// view-only Simulation page, and are shown only with the "Expert Mode" checkbox ticked.
 		if (showEditButton) {
+			// RI key pairs below the credentials, part of the same Edit/Done flow.
+			riKeyPairPanel = new RIKeyPairPanel(content, SWT.NONE);
+			GridData riLayout = new GridData(SWT.FILL, SWT.TOP, true, false);
+			riLayout.exclude = true; // hidden until expert mode
+			riKeyPairPanel.setLayoutData(riLayout);
+			riKeyPairPanel.setVisible(false);
+			riKeyPairPanel.setChangeListener(() -> {
+				updateHeaderText();
+				refreshScrollMinSize();
+			});
+			riKeyPairPanel.setActionsVisible(true);
+
+			// Signature settings (re-sign the security EFs) below the RI key pairs. This is a pure edit action,
+			// so it is shown only while in edit mode (and expert mode).
 			signatureSettingsPanel = new SignatureSettingsPanel(content, SWT.NONE);
 			GridData sigLayout = new GridData(SWT.FILL, SWT.TOP, true, false);
 			sigLayout.exclude = true; // hidden until edit + expert mode
@@ -151,9 +155,10 @@ public class RetrievedDataPanel extends Composite {
 
 			sections = List.of(eidPanel, credentialPanel, riKeyPairPanel, signatureSettingsPanel, trustPointsPanel);
 		} else {
+			riKeyPairPanel = null;
 			signatureSettingsPanel = null;
 			trustPointsPanel = null;
-			sections = List.of(eidPanel, credentialPanel, riKeyPairPanel);
+			sections = List.of(eidPanel, credentialPanel);
 		}
 
 		scroll.setContent(content);
@@ -245,7 +250,9 @@ public class RetrievedDataPanel extends Composite {
 	 */
 	public void setProfileName(String name) {
 		this.profileName = name == null ? "" : name;
-		riKeyPairPanel.setProfileName(this.profileName);
+		if (riKeyPairPanel != null && !riKeyPairPanel.isDisposed()) {
+			riKeyPairPanel.setProfileName(this.profileName);
+		}
 		updateHeaderText();
 	}
 
@@ -500,6 +507,7 @@ public class RetrievedDataPanel extends Composite {
 	private void applyExpertModeVisibility() {
 		boolean expert = isExpertMode();
 		setControlExcluded(exportButton, !expert);
+		setControlExcluded(riKeyPairPanel, !expert);
 		setControlExcluded(signatureSettingsPanel, !(editing && expert));
 		setControlExcluded(trustPointsPanel, !(editing && expert));
 		if (header != null && !header.isDisposed()) {

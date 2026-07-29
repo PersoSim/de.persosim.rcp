@@ -13,11 +13,8 @@ import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Image;
-import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.layout.FormAttachment;
-import org.eclipse.swt.layout.FormData;
-import org.eclipse.swt.layout.FormLayout;
 import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
@@ -36,6 +33,8 @@ public class AboutDialog extends Dialog {
 
 	public static final String PERSOSIM_URL = "http://www.persosim.de";
 	private static final String FONT_NAME = "Helvetica";
+	/** Logo shown on top of the dialog. The bundle ships a PNG of exactly this size. */
+	private static final int LOGO_SIZE = 128;
 
 	private Image image = null;
 
@@ -44,13 +43,11 @@ public class AboutDialog extends Dialog {
 		super(parentShell);
 
 		try {
-			URL url = new URL("platform:/plugin/de.persosim.rcp/icons/persosim48.png");
-			InputStream inputStream = url.openConnection().getInputStream();
-			image = new Image(Display.getDefault(), inputStream);
-
-			ImageData imgData = image.getImageData().scaledTo(40, 40);
-			image.dispose();
-			image = new Image(Display.getDefault(), imgData);
+			// Load the icon at its native size (no scaling, so it stays crisp).
+			URL url = new URL("platform:/plugin/de.persosim.rcp/icons/persosim" + LOGO_SIZE + ".png");
+			try (InputStream inputStream = url.openConnection().getInputStream()) {
+				image = new Image(Display.getDefault(), inputStream);
+			}
 		} catch (IOException e) {
 			e.printStackTrace();
 		}
@@ -67,52 +64,43 @@ public class AboutDialog extends Dialog {
 	@Override
 	protected Control createDialogArea(Composite parentComposite) {
 		Composite container = (Composite) super.createDialogArea(parentComposite);
-		container.setLayout(new org.eclipse.swt.layout.GridLayout(1, false));
+		// One centred column: logo on top, all texts below it.
+		GridLayout containerLayout = new GridLayout(1, false);
+		containerLayout.marginWidth = 20;
+		containerLayout.marginHeight = 15;
+		containerLayout.verticalSpacing = 8;
+		container.setLayout(containerLayout);
 
-		Composite upper = new Composite(container, SWT.NONE);
-		upper.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		Label logo = new Label(container, SWT.NONE);
+		logo.setImage(image);
+		logo.setLayoutData(new GridData(SWT.CENTER, SWT.TOP, true, false));
 
-		FormLayout layout = new FormLayout();
-		layout.marginHeight = 5;
-		layout.marginWidth = 5;
-		upper.setLayout(layout);
+		// Name and version share one row ("PersoSim <version>"), keeping their different font sizes.
+		Composite titleRow = new Composite(container, SWT.NONE);
+		titleRow.setLayoutData(new GridData(SWT.CENTER, SWT.TOP, true, false));
+		GridLayout titleLayout = new GridLayout(2, false);
+		titleLayout.marginWidth = 0;
+		titleLayout.marginHeight = 0;
+		titleLayout.horizontalSpacing = 6;
+		titleRow.setLayout(titleLayout);
 
-		Label label1 = new Label(upper, SWT.NONE);
-		label1.setImage(image);
+		Label title = new Label(titleRow, SWT.NONE);
+		title.setText("PersoSim");
+		Font font = new Font(titleRow.getDisplay(), FONT_NAME, 24, SWT.BOLD);
+		title.setFont(font);
+		title.addListener(SWT.Dispose, event -> font.dispose());
+		title.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
 
-		FormData fd1 = new FormData();
-		fd1.left = new FormAttachment(0, 0);
-		fd1.top = new FormAttachment(0, 0);
-		label1.setLayoutData(fd1);
+		Label version = new Label(titleRow, SWT.NONE);
+		version.setText(getProductVersion());
+		Font font2 = new Font(titleRow.getDisplay(), FONT_NAME, 12, SWT.NONE);
+		version.setFont(font2);
+		version.addListener(SWT.Dispose, event -> font2.dispose());
+		version.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
 
-		Label label2 = new Label(upper, SWT.NONE);
-		label2.setText("PersoSim");
-		Font font = new Font(upper.getDisplay(), FONT_NAME, 24, SWT.BOLD);
-		label2.setFont(font);
-		label2.addListener(SWT.Dispose, event -> font.dispose());
-
-		FormData fd2 = new FormData();
-		fd2.left = new FormAttachment(label1, 10);
-		fd2.top = new FormAttachment(label1, 0, SWT.CENTER);
-		label2.setLayoutData(fd2);
-
-		Label label3 = new Label(upper, SWT.NONE);
-		label3.setText(getProductVersion());
-		Font font2 = new Font(upper.getDisplay(), FONT_NAME, 12, SWT.NONE);
-		label3.setFont(font2);
-		label3.addListener(SWT.Dispose, event -> font2.dispose());
-
-		FormData fd3 = new FormData();
-		fd3.left = new FormAttachment(label2, 5);
-		fd3.top = new FormAttachment(label1, 0, SWT.CENTER);
-		label3.setLayoutData(fd3);
-		Composite lower = new Composite(container, SWT.NONE);
-		lower.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		lower.setLayout(new org.eclipse.swt.layout.GridLayout(1, false));
-
-		Link link = new Link(lower, SWT.NONE);
+		Link link = new Link(container, SWT.NONE);
 		link.setText("Further information about PersoSim \ncan be found at: <a href=\"" + PERSOSIM_URL + "\">" + PERSOSIM_URL + "</a>");
-		link.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		link.setLayoutData(new GridData(SWT.CENTER, SWT.TOP, true, false));
 		link.addSelectionListener(new SelectionAdapter() {
 			@Override
 			public void widgetSelected(SelectionEvent e) {

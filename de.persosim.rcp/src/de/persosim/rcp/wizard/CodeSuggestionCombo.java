@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.layout.GridData;
@@ -20,8 +21,8 @@ import org.eclipse.swt.widgets.Text;
  * A read-only dropdown offering code suggestions, each with a description. The dropdown list of an SWT
  * {@link org.eclipse.swt.widgets.Combo} is owned by the OS and cannot report hover events, so here the list
  * is a {@link Table} inside an own popup {@link Shell}, and every entry shows its description as a hover
- * tooltip while the dropdown is open. The entries are rendered as {@code code - description}, and the popup
- * may be wider than the widget itself.
+ * tooltip while the dropdown is open. The entries are rendered as {@code code - description}. The popup is
+ * sized to the longest row text (so it may be wider than the widget itself, but never wider than needed).
  * <p>
  * The widget shows only the selected code. Picking an entry notifies the
  * {@link #setSelectionListener(Consumer) selection listener} with that code.
@@ -32,14 +33,16 @@ public class CodeSuggestionCombo extends Composite {
 	private static final String LABEL_SEPARATOR = "  -  ";
 	/** Maximum number of rows shown before the popup scrolls. */
 	private static final int MAX_VISIBLE_ROWS = 12;
+	/** Horizontal padding added to the widest row text (cell margins plus a safety margin). */
+	private static final int ROW_TEXT_PADDING = 24;
+	/** Width reserved for the vertical scrollbar once the rows exceed {@link #MAX_VISIBLE_ROWS}. */
+	private static final int SCROLLBAR_ALLOWANCE = 18;
 	/** Key under which a row keeps its code / description. */
 	private static final String DATA_CODE = "code";
 	private static final String DATA_DESCRIPTION = "description";
 
 	private final Text codeText;
 	private final Button arrowButton;
-	/** Minimum width of the popup, so long descriptions stay readable in a narrow column. */
-	private final int popupWidth;
 
 	private final List<String> codes = new ArrayList<>();
 	private final List<String> descriptions = new ArrayList<>();
@@ -48,12 +51,10 @@ public class CodeSuggestionCombo extends Composite {
 	private Consumer<String> selectionListener;
 
 	/**
-	 * @param parent      the parent composite
-	 * @param popupWidth  minimum width of the dropdown popup in pixels
+	 * @param parent the parent composite
 	 */
-	public CodeSuggestionCombo(Composite parent, int popupWidth) {
+	public CodeSuggestionCombo(Composite parent) {
 		super(parent, SWT.NONE);
-		this.popupWidth = popupWidth;
 		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 
 		GridLayout layout = new GridLayout(2, false);
@@ -156,11 +157,10 @@ public class CodeSuggestionCombo extends Composite {
 		table.setHeaderVisible(false);
 		for (int i = 0; i < codes.size(); i++) {
 			String code = codes.get(i);
-			String description = descriptions.get(i);
 			TableItem item = new TableItem(table, SWT.NONE);
-			item.setText(description.isEmpty() ? code : code + LABEL_SEPARATOR + description);
+			item.setText(rowLabel(i));
 			item.setData(DATA_CODE, code);
-			item.setData(DATA_DESCRIPTION, description);
+			item.setData(DATA_DESCRIPTION, descriptions.get(i));
 			if (code.equalsIgnoreCase(getSelectedCode().trim())) {
 				table.setSelection(item);
 			}
@@ -189,16 +189,56 @@ public class CodeSuggestionCombo extends Composite {
 		});
 		popup.addListener(SWT.Deactivate, e -> closePopup());
 
-		int width = Math.max(popupWidth, getSize().x);
-		int rows = Math.min(codes.size(), MAX_VISIBLE_ROWS);
-		int height = rows * table.getItemHeight() + 2 * table.getBorderWidth() + 4;
+		// Natural size of the fully populated table: includes the real font, the item indent and the
+		// borders, which the text extent alone does not cover.
+		Point preferred = table.computeSize(SWT.DEFAULT, SWT.DEFAULT);
+		boolean scrolls = codes.size() > MAX_VISIBLE_ROWS;
+		int width = computePopupWidth(table, preferred.x, scrolls);
+		// Give short lists their natural height so no vertical scrollbar appears at all.
+		int height = scrolls
+				? MAX_VISIBLE_ROWS * table.getItemHeight() + 2 * table.getBorderWidth() + 4
+				: preferred.y;
 		Point location = toDisplay(0, getSize().y);
-		popup.setBounds(location.x, location.y, width, height);
+		// Keep the popup on screen if it would stick out to the right.
+		int screenRight = getDisplay().getClientArea().x + getDisplay().getClientArea().width;
+		int x = Math.min(location.x, screenRight - width);
+		popup.setBounds(Math.max(getDisplay().getClientArea().x, x), location.y, width, height);
 		popup.open();
 		table.setFocus();
 		if (table.getSelectionCount() > 0) {
 			table.showSelection();
 		}
+	}
+
+	/** @return the row label of the given entry: {@code code} alone, or {@code code - description}. */
+	private String rowLabel(int index) {
+		String code = codes.get(index);
+		String description = descriptions.get(index);
+		return description.isEmpty() ? code : code + LABEL_SEPARATOR + description;
+	}
+
+	/**
+	 * @param preferredWidth the table's own preferred width (already includes font, indent, borders)
+	 * @param scrolls        whether the rows exceed {@link #MAX_VISIBLE_ROWS} (so a scrollbar is shown)
+	 * @return the popup width: just wide enough for the longest row text (plus cell padding and, while
+	 *         the rows scroll, the scrollbar), but never narrower than the widget itself
+	 */
+	private int computePopupWidth(Table table, int preferredWidth, boolean scrolls) {
+		int textWidth = 0;
+		GC gc = new GC(table);
+		try {
+			gc.setFont(table.getFont());
+			for (int i = 0; i < codes.size(); i++) {
+				textWidth = Math.max(textWidth, gc.textExtent(rowLabel(i)).x);
+			}
+		} finally {
+			gc.dispose();
+		}
+		int width = Math.max(textWidth + ROW_TEXT_PADDING + 2 * table.getBorderWidth(), preferredWidth);
+		if (scrolls) {
+			width += SCROLLBAR_ALLOWANCE;
+		}
+		return Math.max(width, getSize().x);
 	}
 
 	/** Applies the picked row (code into the field, listener notified) and closes the popup. */

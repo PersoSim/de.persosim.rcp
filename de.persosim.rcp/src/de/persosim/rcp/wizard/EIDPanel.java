@@ -76,8 +76,6 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private static final int VALUE_WIDTH = 140;
 	/** Width of a whole field block (header + value). */
 	private static final int FIELD_WIDTH = 180;
-	/** Minimum width of the suggestion dropdown popups (wider than the narrow field column). */
-	private static final int SUGGESTION_POPUP_WIDTH = 320;
 	/** Minimum number of text lines a value field always shows. */
 	private static final int MIN_VISIBLE_LINES = 1;
 	/** Maximum number of text lines a value field is sized to (longer content scrolls). */
@@ -426,7 +424,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 * changed as usual).
 	 */
 	private void createDocTypeCombo(Composite parent) {
-		docTypeCombo = new CodeSuggestionCombo(parent, SUGGESTION_POPUP_WIDTH);
+		docTypeCombo = new CodeSuggestionCombo(parent);
 		List<String> codes = new ArrayList<>();
 		List<String> descriptions = new ArrayList<>();
 		for (String[] docType : DOC_TYPES) {
@@ -519,7 +517,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 * writes its code into the value field (which then marks the field changed as usual).
 	 */
 	private void createNationalityCombo(Composite parent) {
-		nationalityCombo = new CodeSuggestionCombo(parent, SUGGESTION_POPUP_WIDTH);
+		nationalityCombo = new CodeSuggestionCombo(parent);
 		List<String> codes = new ArrayList<>();
 		List<String> names = new ArrayList<>();
 		codes.add(""); // DG10 may be empty (e.g. ID cards issued before 01.11.2019)

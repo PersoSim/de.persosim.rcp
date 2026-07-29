@@ -6,7 +6,7 @@ import de.persosim.rcp.checkers.FieldCheckResult.State;
 import de.persosim.simulator.utils.HexString;
 
 /**
- * Accepts only a valid hexadecimal string. Used to validate the Municipality ID [DG18]
+ * Accepts only a valid hexadecimal string. Used to validate the Municipality ID (DG18)
  * value, which is displayed and edited as the hex encoding of an octet string.
  */
 public class HexChecker implements TextFieldChecker {

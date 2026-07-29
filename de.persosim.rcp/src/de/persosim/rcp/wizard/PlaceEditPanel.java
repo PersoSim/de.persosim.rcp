@@ -150,7 +150,7 @@ public class PlaceEditPanel extends Composite {
 		outerLayout.marginHeight = 0;
 		setLayout(outerLayout);
 
-		// Frame the place inputs as a titled Group (title = field label, e.g. "Address [DG17]"),
+		// Frame the place inputs as a titled Group (title = field label, e.g. "DG17: Address"),
 		// consistent with the individual eID field groups.
 		frame = new Group(this, SWT.NONE);
 		frame.setText(headerText.replace("\n", " "));

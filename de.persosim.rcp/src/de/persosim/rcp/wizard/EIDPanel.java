@@ -85,19 +85,19 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** Field label texts paired with the data-group FID they read from. */
 	private static final String[][] FIELDS = {
-			{ "Family Name [DG5]", OrderedFileList.FID_DG5 },
-			{ "Birth Name [DG13]", OrderedFileList.FID_DG13 },
-			{ "Given Name(s) [DG4]", OrderedFileList.FID_DG4 },
-			{ "Doctoral Degree [DG7]", OrderedFileList.FID_DG7 },
-			{ "Date of Birth [DG8]", OrderedFileList.FID_DG8 },
-			{ "Place of Birth [DG9]", OrderedFileList.FID_DG9 },
-			{ "Address [DG17]", OrderedFileList.FID_DG17 },
-			{ "Document Type [DG1]", OrderedFileList.FID_DG1 },
-			{ "Nationality [DG10]", OrderedFileList.FID_DG10 },
-			{ "Religious/\nArtistic Name [DG6]", OrderedFileList.FID_DG6 },
-			{ "Issuing Country [DG2]", OrderedFileList.FID_DG2 },
-			{ "Valid until [DG3]", OrderedFileList.FID_DG3 },
-			{ "Municipality ID [DG18]", OrderedFileList.FID_DG18 } };
+			{ "DG5: Family Name", OrderedFileList.FID_DG5 },
+			{ "DG13: Birth Name", OrderedFileList.FID_DG13 },
+			{ "DG4: Given Name(s)", OrderedFileList.FID_DG4 },
+			{ "DG7: Doctoral Degree", OrderedFileList.FID_DG7 },
+			{ "DG8: Date of Birth", OrderedFileList.FID_DG8 },
+			{ "DG9: Place of Birth", OrderedFileList.FID_DG9 },
+			{ "DG17: Address", OrderedFileList.FID_DG17 },
+			{ "DG1: Document Type", OrderedFileList.FID_DG1 },
+			{ "DG10: Nationality", OrderedFileList.FID_DG10 },
+			{ "DG6: Religious/\nArtistic Name", OrderedFileList.FID_DG6 },
+			{ "DG2: Issuing Country", OrderedFileList.FID_DG2 },
+			{ "DG3: Valid until", OrderedFileList.FID_DG3 },
+			{ "DG18: Municipality ID", OrderedFileList.FID_DG18 } };
 
 	/** The Document Type (DG1) "Types" dropdown: each entry is {@code {code, description (tooltip)}}. */
 	private static final String[][] DOC_TYPES = {
@@ -239,7 +239,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** Builds one field as a titled {@link Group} (title = field label) holding the value field and its warning. */
 	private Composite createFieldBlock(Composite parent, String labelText, int index) {
-		// Each field is its own titled Group. The title is the field label (e.g. "Document Type [DG1]").
+		// Each field is its own titled Group. The title is the field label (e.g. "DG1: Document Type").
 		Group fieldGroup = new Group(parent, SWT.NONE);
 		fieldGroup.setText(groupTitle(labelText));
 		// Some fields add explanatory tooltip lines below the title (line 1): the Municipality ID (DG18)

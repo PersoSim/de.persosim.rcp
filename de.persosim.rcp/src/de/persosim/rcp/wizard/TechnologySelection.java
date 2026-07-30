@@ -51,7 +51,12 @@ public class TechnologySelection extends Composite {
 	public TechnologySelection(Composite parent, int style, ProcessWizard wizard) {
 		super(parent, style);
 		this.wizard = wizard;
-		this.setLayout(new GridLayout(1, false));
+		// No horizontal margin of its own (the GridLayout default is 5): the content then lines up exactly
+		// with the grey boxes above/below, whose inset comes from the wizard's own margin. The vertical
+		// margin stays at the default, so the spacing above/below is unchanged.
+		GridLayout pageLayout = new GridLayout(1, false);
+		pageLayout.marginWidth = 0;
+		this.setLayout(pageLayout);
 
 		Composite topComposite = new Composite(this, SWT.NONE);
 		topComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));

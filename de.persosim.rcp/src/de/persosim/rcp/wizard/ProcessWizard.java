@@ -63,12 +63,24 @@ public class ProcessWizard {
 	public static final int RIGHT_AREA_MIN_HEIGHT = 350;
 
 	/**
-	 * Margins around a page's content. The height is also the gap to the page-title header above and to
-	 * the button bar below (same value on both sides, so both gaps stay in sync). The width is shared
-	 * with the header, so the content lines up with the "Info" button.
+	 * Margins around a page's content, added to {@link #EDGE_GAP}. The width is 0, so the left and right
+	 * areas end up flush with both grey boxes (which are equally wide, see {@link #HEADER_BOX_INSET}). The
+	 * title and the buttons are inset by {@link #EDGE_GAP} inside/above them. The height is at the same
+	 * time the gap to the header above and to the button bar below.
 	 */
-	public static final int PAGE_MARGIN_HEIGHT = 5;
-	public static final int PAGE_MARGIN_WIDTH = 10;
+	// 4, so the gap "grey header box -> page content" (0 + verticalSpacing 2 + this) is exactly the same
+	// as "buttons -> grey flow bar" (bar margin 4 + verticalSpacing 2).
+	public static final int PAGE_MARGIN_HEIGHT = 4;
+	public static final int PAGE_MARGIN_WIDTH = 0;
+
+	/**
+	 * The one horizontal gap used at the window edges: it insets both grey boxes (header box on top, flow
+	 * bar at the bottom) from the window, and by the same amount the page title and the "Info"/wizard
+	 * buttons from those boxes' edges.
+	 */
+	private static final int EDGE_GAP = 5;
+	/** Additional inset of the grey header box; 0, so it is exactly as wide as the flow bar below. */
+	private static final int HEADER_BOX_INSET = 0;
 
 	private final Composite parent;
 	private final Composite[] pages;
@@ -102,6 +114,8 @@ public class ProcessWizard {
 	private IndeterminateProgressBar startStopProgress;
 
 	private final Color activeBlue;
+	/** Light grey of the header box and the flow bar at the bottom. */
+	private final Color panelGray;
 
 	private Canvas flowCanvas;
 
@@ -126,12 +140,15 @@ public class ProcessWizard {
 		this.sync = sync;
 
 		GridLayout wizardLayout = new GridLayout(1, false);
+		// Insets both grey boxes from the window edge. Every x below adds to this base.
+		wizardLayout.marginWidth = EDGE_GAP;
 		wizardLayout.verticalSpacing = 2;
 		parent.setLayout(wizardLayout);
 
 		Shell parentShell = parent.getShell();
 
 		activeBlue = new Color(parent.getDisplay(), 25, 91, 172);
+		panelGray = new Color(parent.getDisplay(), 240, 240, 245);
 
 		parent.addDisposeListener(e -> {
 			// On window close cleanly end the running simulation and the active
@@ -145,25 +162,44 @@ public class ProcessWizard {
 			if (!activeBlue.isDisposed()) {
 				activeBlue.dispose();
 			}
+			if (!panelGray.isDisposed()) {
+				panelGray.dispose();
+			}
 		});
 
+		// Holder without margins of its own. It only insets the grey box horizontally.
 		Composite headerComposite = new Composite(parent, SWT.NONE);
 		headerComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
+		GridLayout headerHolderLayout = new GridLayout(1, false);
+		headerHolderLayout.marginWidth = HEADER_BOX_INSET;
+		headerHolderLayout.marginHeight = 0;
+		headerHolderLayout.verticalSpacing = 0;
+		headerComposite.setLayout(headerHolderLayout);
+
+		// The grey box behind the page title and the "Info" button, matching the flow bar at the bottom.
+		// Its own margins keep the title where it was, so the spacing above does not change. The box
+		// takes over the former bottom margin, which shrinks the gap to the page content below.
+		Composite headerPanel = new Composite(headerComposite, SWT.NONE);
+		headerPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		headerPanel.setBackground(panelGray);
+
 		GridLayout headerLayout = new GridLayout(2, false);
-		headerLayout.marginWidth = PAGE_MARGIN_WIDTH;
+		// Title and "Info" are inset from the box edges by the same gap the box has to the window.
+		headerLayout.marginWidth = EDGE_GAP;
 		headerLayout.marginHeight = 8;
 		headerLayout.verticalSpacing = 10;
-		headerComposite.setLayout(headerLayout);
+		headerPanel.setLayout(headerLayout);
 
-		selectionLabel = new Label(headerComposite, SWT.NONE);
+		selectionLabel = new Label(headerPanel, SWT.NONE);
 		selectionLabel.setText(selectionTitles[currentIndex]);
 		selectionLabel.setToolTipText(selectionTitles[currentIndex]);
 		GridData labelData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		selectionLabel.setLayoutData(labelData);
 		selectionLabel.setData(ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerSite");
+		selectionLabel.setBackground(panelGray);
 
-		Button btnInfo = new Button(headerComposite, SWT.PUSH);
+		Button btnInfo = new Button(headerPanel, SWT.PUSH);
 		btnInfo.setText("Info");
 		btnInfo.setToolTipText("Open information dialog.");
 		GridData buttonData = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
@@ -192,9 +228,8 @@ public class ProcessWizard {
 		wizardBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		GridLayout barLayout = new GridLayout(2, false);
-		// Same horizontal margin as the header and the page content, so the "Next" button ends flush with
-		// the "Info" button above it (and with the content's right edge).
-		barLayout.marginWidth = PAGE_MARGIN_WIDTH;
+		// Same inset as the title/"Info" inside the grey box above, so "Next" ends flush with "Info".
+		barLayout.marginWidth = EDGE_GAP;
 		barLayout.marginHeight = 4;
 		barLayout.horizontalSpacing = 10;
 		wizardBar.setLayout(barLayout);
@@ -261,8 +296,7 @@ public class ProcessWizard {
 
 		Composite flowPanel = new Composite(flowDiagramComposite, SWT.NONE);
 		flowPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		Color customGray = new Color(parent.getDisplay(), 240, 240, 245);
-		flowPanel.setBackground(customGray);
+		flowPanel.setBackground(panelGray);
 
 		GridLayout flowPanelLayout = new GridLayout(1, false);
 		flowPanelLayout.marginWidth = 0;

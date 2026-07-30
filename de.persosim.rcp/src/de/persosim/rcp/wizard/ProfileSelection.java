@@ -132,7 +132,8 @@ public class ProfileSelection extends Composite {
 		setLayout(new GridLayout(1, false));
 
 		Composite topComposite = new Composite(this, SWT.NONE);
-		topComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		// Grabs the vertical space too, so the Retrieved Data area can stretch to the bottom.
+		topComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
 		GridLayout topLayout = new GridLayout(2, false);
 		topLayout.horizontalSpacing = ProcessWizard.LEFT_AREA_SPACING;
@@ -143,8 +144,12 @@ public class ProfileSelection extends Composite {
 		createLeftArea(topComposite);
 		createRightArea(topComposite);
 
+		// An empty filler row below the content. It has no children, and an empty Composite is 64x64 by
+		// default, so its height is pinned to 0. Otherwise it would take space from the content area.
 		Composite bottomComposite = new Composite(this, SWT.NONE);
-		bottomComposite.setLayoutData(new GridData(SWT.END, SWT.TOP, true, false));
+		GridData bottomData = new GridData(SWT.END, SWT.TOP, true, false);
+		bottomData.heightHint = 0;
+		bottomComposite.setLayoutData(bottomData);
 	}
 
 	public void init() {
@@ -412,10 +417,9 @@ public class ProfileSelection extends Composite {
 		// Grab the remaining horizontal space so the panel's right edge lines up with
 		// the right side of the Info button in the header above (both use margin 20).
 		// Use minimumWidth (not widthHint) as the floor so grabbing can expand it.
-		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, false);
+		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, true);
 		rightData.minimumWidth = ProcessWizard.RIGHT_AREA_MIN_WIDTH; // floor width; grabs the rest
-		rightData.heightHint = ProcessWizard.RIGHT_AREA_HEIGHT;
-		rightData.minimumHeight = ProcessWizard.RIGHT_AREA_HEIGHT;
+		rightData.minimumHeight = ProcessWizard.RIGHT_AREA_MIN_HEIGHT;
 		retrievedData.setLayoutData(rightData);
 		// While the Retrieved Data is being edited, the profile must not be changed and
 		// the simulation must not be started.

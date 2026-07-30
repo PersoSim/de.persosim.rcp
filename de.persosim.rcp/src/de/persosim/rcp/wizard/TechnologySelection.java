@@ -216,10 +216,9 @@ public class TechnologySelection extends Composite {
 		rightPanel = new Composite(parent, SWT.BORDER);
 		// Same geometry as the "Retrieved Data" area on the other two pages: grab the remaining width,
 		// with the shared minimum/height as the floor.
-		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, false);
+		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, true);
 		rightData.minimumWidth = ProcessWizard.RIGHT_AREA_MIN_WIDTH;
-		rightData.heightHint = ProcessWizard.RIGHT_AREA_HEIGHT;
-		rightData.minimumHeight = ProcessWizard.RIGHT_AREA_HEIGHT;
+		rightData.minimumHeight = ProcessWizard.RIGHT_AREA_MIN_HEIGHT;
 		rightPanel.setLayoutData(rightData);
 		rightPanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 

@@ -55,12 +55,12 @@ public class ProcessWizard {
 	public static final int LEFT_AREA_SPACING = 10;
 
 	/**
-	 * Size of the right area on all three pages ("Retrieved Data" on Profile Selection and Simulation,
-	 * the technology configuration on Technology Selection). It grabs the remaining width, with these
-	 * values as the floor, so all pages show an equally sized area.
+	 * Minimum size of the right area on all three pages ("Retrieved Data" on Profile Selection and
+	 * Simulation, the technology configuration on Technology Selection). The area grabs the remaining
+	 * width and height, so it stretches to the bottom of the page. These values are only the floor.
 	 */
 	public static final int RIGHT_AREA_MIN_WIDTH = 560;
-	public static final int RIGHT_AREA_HEIGHT = 350;
+	public static final int RIGHT_AREA_MIN_HEIGHT = 350;
 
 	private final Composite parent;
 	private final Composite[] pages;

@@ -78,10 +78,9 @@ public class Simulation extends Composite {
 		// Grab the remaining horizontal space so the panel's right edge lines up with
 		// the right side of the Info button in the header above (both use margin 20).
 		// Use minimumWidth (not widthHint) as the floor so grabbing can expand it.
-		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, false);
+		GridData rightData = new GridData(SWT.FILL, SWT.FILL, true, true);
 		rightData.minimumWidth = ProcessWizard.RIGHT_AREA_MIN_WIDTH; // floor width; grabs the rest
-		rightData.heightHint = ProcessWizard.RIGHT_AREA_HEIGHT;
-		rightData.minimumHeight = ProcessWizard.RIGHT_AREA_HEIGHT;
+		rightData.minimumHeight = ProcessWizard.RIGHT_AREA_MIN_HEIGHT;
 		retrievedData.setLayoutData(rightData);
 	}
 

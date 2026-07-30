@@ -8,12 +8,15 @@ import java.util.List;
 import org.eclipse.e4.ui.di.UISynchronize;
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.FrameworkUtil;
 
@@ -25,12 +28,20 @@ public class PersoSimLogDialog extends Dialog {
 	private static final String[] ICON_PATHS = { "icons/persosim16.png", "icons/persosim32.png", "icons/persosim48.png" };
 
 	private final UISynchronize sync;
+	/**
+	 * The grey of the header box / flow bar on the wizard pages, owned by {@code ProcessWizard} and passed
+	 * in so the dialog matches the pages. Applied programmatically: the e4 CSS engine does not
+	 * style this dialog, so a stylesheet rule would have no effect. Not disposed here, since the dialog does
+	 * not own it.
+	 */
+	private final Color panelGray;
 	private PersoSimPart persoSimLogPart;
 	private Image[] shellIcons = new Image[0];
 
-	public PersoSimLogDialog(Shell parentShell, UISynchronize sync) {
+	public PersoSimLogDialog(Shell parentShell, UISynchronize sync, Color panelGray) {
 		super(parentShell);
 		this.sync = sync;
+		this.panelGray = panelGray;
 		setShellStyle(SWT.DIALOG_TRIM | SWT.RESIZE | SWT.MODELESS);
 		setBlockOnOpen(false);
 	}
@@ -39,9 +50,49 @@ public class PersoSimLogDialog extends Dialog {
 	protected Control createDialogArea(Composite parent) {
 		Composite container = (Composite) super.createDialogArea(parent);
 		container.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+		// Set before the part is created: it copies this background onto the log table and its header.
+		applyPanelGray(parent);
+		applyPanelGray(container);
 		persoSimLogPart = new PersoSimPart(sync);
 		persoSimLogPart.createComposite(container);
+		styleLogTable(container);
 		return container;
+	}
+
+	/** Colours the log table's rows/columns and its column header like the wizard pages. */
+	private void styleLogTable(Composite container) {
+		Table table = findTable(container);
+		if (table == null || panelGray == null || panelGray.isDisposed()) {
+			return;
+		}
+		table.setBackground(panelGray);
+		table.setHeaderBackground(panelGray);
+		if (table.getParent() != null) {
+			table.getParent().setBackground(panelGray);
+		}
+	}
+
+	/** Applies the pages' grey to the given composite (no-op without a usable colour). */
+	private void applyPanelGray(Composite composite) {
+		if (composite != null && !composite.isDisposed() && panelGray != null && !panelGray.isDisposed()) {
+			composite.setBackground(panelGray);
+		}
+	}
+
+	/** @return the first {@link Table} in the widget tree below {@code parent}, or {@code null}. */
+	private static Table findTable(Composite parent) {
+		for (Control child : parent.getChildren()) {
+			if (child instanceof Table table) {
+				return table;
+			}
+			if (child instanceof Composite composite) {
+				Table nested = findTable(composite);
+				if (nested != null) {
+					return nested;
+				}
+			}
+		}
+		return null;
 	}
 
 	@Override
@@ -53,6 +104,12 @@ public class PersoSimLogDialog extends Dialog {
 	protected void configureShell(Shell newShell) {
 		super.configureShell(newShell);
 		newShell.setText("PersoSim Log");
+		// Set before the contents are created: every child control (and the fonts PersoSimPart derives from
+		// them) then inherits the pages' typeface, since the CSS engine does not style this dialog.
+		Font pageFont = FontManager.getFont();
+		if (pageFont != null && !pageFont.isDisposed()) {
+			newShell.setFont(pageFont);
+		}
 		shellIcons = loadShellIcons(newShell);
 		if (shellIcons.length > 0) {
 			newShell.setImages(shellIcons);
@@ -82,6 +139,16 @@ public class PersoSimLogDialog extends Dialog {
 	@Override
 	protected void createButtonsForButtonBar(Composite parent) {
 		// No buttons
+	}
+
+	@Override
+	protected Control createButtonBar(Composite parent) {
+		// The bar stays empty, but JFace still creates it. Colour it too, so no system-grey strip shows.
+		Control buttonBar = super.createButtonBar(parent);
+		if (buttonBar instanceof Composite composite) {
+			applyPanelGray(composite);
+		}
+		return buttonBar;
 	}
 
 	@Override

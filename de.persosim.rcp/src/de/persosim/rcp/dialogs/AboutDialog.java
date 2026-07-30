@@ -27,12 +27,12 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.jface.dialogs.IDialogConstants;
 
 import de.persosim.rcp.utils.RcpUtils;
+import de.persosim.rcp.wizard.FontManager;
 import jakarta.inject.Inject;
 
 public class AboutDialog extends Dialog {
 
 	public static final String PERSOSIM_URL = "http://www.persosim.de";
-	private static final String FONT_NAME = "Helvetica";
 	/** Logo shown on top of the dialog. The bundle ships a PNG of exactly this size. */
 	private static final int LOGO_SIZE = 128;
 
@@ -84,16 +84,19 @@ public class AboutDialog extends Dialog {
 		titleLayout.horizontalSpacing = 6;
 		titleRow.setLayout(titleLayout);
 
+		// Title and version keep their sizes but use the typeface inherited from the shell (the pages' font).
+		String fontFamily = titleRow.getFont().getFontData()[0].getName();
+
 		Label title = new Label(titleRow, SWT.NONE);
 		title.setText("PersoSim");
-		Font font = new Font(titleRow.getDisplay(), FONT_NAME, 24, SWT.BOLD);
+		Font font = new Font(titleRow.getDisplay(), fontFamily, 24, SWT.BOLD);
 		title.setFont(font);
 		title.addListener(SWT.Dispose, event -> font.dispose());
 		title.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
 
 		Label version = new Label(titleRow, SWT.NONE);
 		version.setText(getProductVersion());
-		Font font2 = new Font(titleRow.getDisplay(), FONT_NAME, 12, SWT.NONE);
+		Font font2 = new Font(titleRow.getDisplay(), fontFamily, 12, SWT.NONE);
 		version.setFont(font2);
 		version.addListener(SWT.Dispose, event -> font2.dispose());
 		version.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
@@ -120,6 +123,12 @@ public class AboutDialog extends Dialog {
 	protected void configureShell(Shell newShell) {
 		super.configureShell(newShell);
 		newShell.setText("About PersoSim");
+		// The CSS engine does not style this dialog. Setting the pages' typeface on the shell before the
+		// contents are created lets every child inherit it.
+		Font pageFont = FontManager.getFont();
+		if (pageFont != null && !pageFont.isDisposed()) {
+			newShell.setFont(pageFont);
+		}
 	}
 
 	@Override

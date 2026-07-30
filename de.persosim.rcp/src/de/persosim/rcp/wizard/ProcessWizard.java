@@ -362,7 +362,7 @@ public class ProcessWizard {
 
 	private void openLogDialog(Shell parentShell) {
 		if (persoSimLogDialog == null || persoSimLogDialog.getShell().isDisposed()) {
-			persoSimLogDialog = new PersoSimLogDialog(parentShell, sync);
+			persoSimLogDialog = new PersoSimLogDialog(parentShell, sync, panelGray);
 			persoSimLogDialog.open();
 		}
 	}

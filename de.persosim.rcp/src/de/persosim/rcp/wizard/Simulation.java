@@ -126,8 +126,13 @@ public class Simulation extends Composite {
   Personalization perso;
 		perso = wizard.getSelectedPerso();
 		if (credentialStatusPanel != null && !credentialStatusPanel.isDisposed()) {
-			credentialStatusPanel.setProfileName(wizard.getSelectedProfileName());
+			// The perso decides whether anything is shown at all. The name is only used in the warning.
+			credentialStatusPanel.setPerso(perso);
+			credentialStatusPanel.setProfileName(perso == null ? null : wizard.getSelectedProfileName());
 			credentialStatusPanel.refresh();
+		}
+		if (perso == null && autoPasswordPanel != null && !autoPasswordPanel.isDisposed()) {
+			autoPasswordPanel.clearPassword();
 		}
 		if (retrievedData != null && !retrievedData.isDisposed()) {
 			// Keep the Retrieved Data view in sync with the selected profile

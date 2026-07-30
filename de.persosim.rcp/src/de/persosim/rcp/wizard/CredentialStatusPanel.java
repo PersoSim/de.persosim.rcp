@@ -11,19 +11,22 @@ import org.globaltester.simulator.SimulatorEventListener;
 
 import de.persosim.simulator.PersoSim;
 import de.persosim.simulator.cardobjects.MasterFile;
+import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.ProfileHelper;
+import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.protocols.Tr03110;
 
 /**
- * Read-only, live status view of the PIN / CAN / PUK values and their retry/reset counters of the
- * running simulator (unlike the editable {@link CredentialPanel} embedded in
- * {@link RetrievedDataPanel}, which shows/edits the selected profile's default values).
+ * Read-only status view of the PIN / CAN / PUK credentials on the Simulation page (unlike the editable
+ * {@link CredentialPanel} embedded in {@link RetrievedDataPanel}, which writes the profile).
  * <p>
- * Shown on the Simulation page. It reads the running card's {@link MasterFile} (via
- * {@code de.persosim.simulator.Activator.getSim().getMasterFile()}) and registers a
- * {@link SimulatorEventListener} so it refreshes after every processed APDU, e.g. when a wrong
- * password entered in Standard Reader mode decrements the corresponding counter. The frame is an SWT
- * {@link Group} titled "Credential Status".
+ * Everything hinges on the selected profile: without one the panel stays empty. With a profile the
+ * values are shown as a (constant) property of that profile, while the retry/reset
+ * counters are the live state and therefore come from the running simulator's {@link MasterFile}
+ * (via {@code de.persosim.simulator.Activator.getSim().getMasterFile()}), falling back to the profile's
+ * own counters while no simulation is running. A registered {@link SimulatorEventListener} refreshes the
+ * panel after every processed APDU, e.g. when a wrong password entered in Standard Reader mode
+ * decrements a counter. The frame is an SWT {@link Group} titled "Credential Status".
  */
 public class CredentialStatusPanel extends Composite {
 
@@ -41,6 +44,11 @@ public class CredentialStatusPanel extends Composite {
 	/** Set by {@link #createRow} to the row's counter field (or {@code null}) so the caller can capture it. */
 	private Text lastCounter;
 
+	/**
+	 * The selected profile. It decides whether anything is shown at all and supplies the (constant)
+	 * PIN/CAN/PUK values; {@code null} means "no profile selected" and the panel stays empty.
+	 */
+	private Personalization perso;
 	/** Name of the running profile, used in the "profile no longer usable" warning. */
 	private String profileName = "";
 	/** {@code true} while the PUK/reset-counter-exhausted warning has already been shown (re-arms at &gt; 0). */
@@ -99,6 +107,15 @@ public class CredentialStatusPanel extends Composite {
 	}
 
 	/**
+	 * Sets the selected profile whose PIN/CAN/PUK values are shown.
+	 *
+	 * @param perso the selected personalization, or {@code null} for "no profile selected"
+	 */
+	public void setPerso(Personalization perso) {
+		this.perso = perso;
+	}
+
+	/**
 	 * Reads the running card's current PIN/CAN/PUK values and counters and updates the fields. Safe to
 	 * call when the simulator is not running (shows empty).
 	 */
@@ -106,21 +123,49 @@ public class CredentialStatusPanel extends Composite {
 		if (isDisposed()) {
 			return;
 		}
+		if (perso == null) {
+			// Without a profile the panel shows nothing, not even leftovers of an earlier loaded perso.
+			clearFields();
+			return;
+		}
+		// Values are a property of the selected profile (constant), while the counters are the live state, so
+		// they come from the running simulator and fall back to the profile's own (default) values while
+		// no simulation is running.
+		MasterFile profileMasterFile = PersonalizationHelper.getMasterFile(perso);
 		PersoSim sim = runningSim();
-		MasterFile mf = sim == null ? null : sim.getMasterFile();
-		setValue(pinValue, mf == null ? null : ProfileHelper.getPasswordFromMasterFile(mf, Tr03110.ID_PIN));
-		setValue(canValue, mf == null ? null : ProfileHelper.getPasswordFromMasterFile(mf, Tr03110.ID_CAN));
-		setValue(pukValue, mf == null ? null : ProfileHelper.getPasswordFromMasterFile(mf, Tr03110.ID_PUK));
+		MasterFile liveMasterFile = sim == null ? null : sim.getMasterFile();
+		MasterFile counterSource = liveMasterFile != null ? liveMasterFile : profileMasterFile;
+
+		setValue(pinValue, profileMasterFile == null ? null
+				: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_PIN));
+		setValue(canValue, profileMasterFile == null ? null
+				: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_CAN));
+		setValue(pukValue, profileMasterFile == null ? null
+				: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_PUK));
 		// The perso argument of these getters is unused. Only the MasterFile matters.
-		setCounter(pinRetry, mf == null ? null : ProfileHelper.getPinRetryCounterFromMasterFile(mf, null));
+		setCounter(pinRetry, counterSource == null ? null
+				: ProfileHelper.getPinRetryCounterFromMasterFile(counterSource, null));
 		// "Reset Count" = the PIN object's reset retry counter (the PUK/unblock allowance): it is the
 		// one the simulator decrements on Reset Retry Counter / Unblock (PinProtocol) and whose
 		// exhaustion makes the profile unusable.
-		Integer pukResetValue = mf == null ? null : ProfileHelper.getResetRetryCounterFromMasterFile(mf, null, Tr03110.ID_PIN);
+		Integer pukResetValue = counterSource == null ? null
+				: ProfileHelper.getResetRetryCounterFromMasterFile(counterSource, null, Tr03110.ID_PIN);
 		setCounter(pukReset, pukResetValue);
 		frame.layout(true, true);
 		layout(true, true);
 		maybeWarnProfileUnusable(pukResetValue);
+	}
+
+	/** Empties all value/counter fields and re-arms the "profile unusable" warning. */
+	private void clearFields() {
+		setValue(pinValue, null);
+		setValue(canValue, null);
+		setValue(pukValue, null);
+		setCounter(pinRetry, null);
+		setCounter(pukReset, null);
+		pukExhaustedWarned = false;
+		frame.layout(true, true);
+		layout(true, true);
 	}
 
 	/**

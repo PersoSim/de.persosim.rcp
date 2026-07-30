@@ -115,6 +115,18 @@ public class AutoPasswordPanel extends Composite {
 	}
 
 	/**
+	 * Empties the password field (and drops a pending automatic answer). Used when no profile is
+	 * selected, since there is then nothing to authenticate against. The value persisted in the preferences
+	 * is left alone, so it comes back with the next profile.
+	 */
+	public void clearPassword() {
+		if (passwordText != null && !passwordText.isDisposed()) {
+			passwordText.setText("");
+		}
+		wizard.getReaderPart().setAutomaticPassword(null);
+	}
+
+	/**
 	 * Enables the panel and its controls only for the Standard Reader, otherwise disables and
 	 * clears them.
 	 */
@@ -127,6 +139,10 @@ public class AutoPasswordPanel extends Composite {
 			okButton.setEnabled(true);
 			automaticInputCheckbox.setEnabled(true);
 			automaticInputCheckbox.setGrayed(false);
+			if (wizard.getSelectedPerso() == null) {
+				// Without a profile the field has to stay empty.
+				clearPassword();
+			}
 
 			for (var child : content.getChildren()) {
 				if (child instanceof Label label) {

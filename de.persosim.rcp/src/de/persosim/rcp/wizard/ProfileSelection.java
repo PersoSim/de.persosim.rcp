@@ -540,6 +540,9 @@ public class ProfileSelection extends Composite {
 		ProfileMetadata metadata = profileMetadataList.stream().filter(n -> profileName.equals(n.getFileName()))
 				.findFirst().orElse(null);
 		if (metadata == null) {
+			// If nothing can be loaded for that name, treat it as "no profile selected" so the previously
+			// shown data is cleared.
+			handleNoProfileSelected();
 			return;
 		}
 

@@ -62,6 +62,14 @@ public class ProcessWizard {
 	public static final int RIGHT_AREA_MIN_WIDTH = 560;
 	public static final int RIGHT_AREA_MIN_HEIGHT = 350;
 
+	/**
+	 * Margins around a page's content. The height is also the gap to the page-title header above and to
+	 * the button bar below (same value on both sides, so both gaps stay in sync). The width is shared
+	 * with the header, so the content lines up with the "Info" button.
+	 */
+	public static final int PAGE_MARGIN_HEIGHT = 5;
+	public static final int PAGE_MARGIN_WIDTH = 10;
+
 	private final Composite parent;
 	private final Composite[] pages;
 
@@ -117,7 +125,9 @@ public class ProcessWizard {
 		this.partService = partService;
 		this.sync = sync;
 
-		parent.setLayout(new GridLayout(1, false));
+		GridLayout wizardLayout = new GridLayout(1, false);
+		wizardLayout.verticalSpacing = 2;
+		parent.setLayout(wizardLayout);
 
 		Shell parentShell = parent.getShell();
 
@@ -141,8 +151,8 @@ public class ProcessWizard {
 		headerComposite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		GridLayout headerLayout = new GridLayout(2, false);
-		headerLayout.marginWidth = 20;
-		headerLayout.marginHeight = 15;
+		headerLayout.marginWidth = PAGE_MARGIN_WIDTH;
+		headerLayout.marginHeight = 8;
 		headerLayout.verticalSpacing = 10;
 		headerComposite.setLayout(headerLayout);
 
@@ -182,14 +192,18 @@ public class ProcessWizard {
 		wizardBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		GridLayout barLayout = new GridLayout(2, false);
-		barLayout.marginWidth = 10;
-		barLayout.marginHeight = 8;
+		// Same horizontal margin as the header and the page content, so the "Next" button ends flush with
+		// the "Info" button above it (and with the content's right edge).
+		barLayout.marginWidth = PAGE_MARGIN_WIDTH;
+		barLayout.marginHeight = 4;
 		barLayout.horizontalSpacing = 10;
 		wizardBar.setLayout(barLayout);
 
 		Composite spacer = new Composite(wizardBar, SWT.NONE);
 		GridData spacerData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		spacerData.minimumWidth = 30;
+		// An empty Composite is 64x64 by default. Without this the whole button bar would be that tall.
+		spacerData.heightHint = 0;
 		spacer.setLayoutData(spacerData);
 
 		Composite rightGroup = new Composite(wizardBar, SWT.NONE);

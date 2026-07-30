@@ -137,8 +137,8 @@ public class ProfileSelection extends Composite {
 
 		GridLayout topLayout = new GridLayout(2, false);
 		topLayout.horizontalSpacing = ProcessWizard.LEFT_AREA_SPACING;
-		topLayout.marginWidth = 20;
-		topLayout.marginHeight = 20;
+		topLayout.marginWidth = ProcessWizard.PAGE_MARGIN_WIDTH;
+		topLayout.marginHeight = ProcessWizard.PAGE_MARGIN_HEIGHT;
 		topComposite.setLayout(topLayout);
 
 		createLeftArea(topComposite);

@@ -34,8 +34,8 @@ public class Simulation extends Composite {
 		// Same left width and gap as on the Profile Selection page, so the Retrieved Data panel lands at
 		// the same x and does not visually jump when switching pages.
 		topLayout.horizontalSpacing = ProcessWizard.LEFT_AREA_SPACING;
-		topLayout.marginWidth = 20;
-		topLayout.marginHeight = 20;
+		topLayout.marginWidth = ProcessWizard.PAGE_MARGIN_WIDTH;
+		topLayout.marginHeight = ProcessWizard.PAGE_MARGIN_HEIGHT;
 		topComposite.setLayout(topLayout);
 
 		createLeftSide(topComposite);

@@ -14,6 +14,7 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Layout;
 import org.eclipse.swt.widgets.Shell;
@@ -25,6 +26,7 @@ import de.persosim.rcp.dialogs.AboutDialog;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.PersoSim;
+import de.persosim.simulator.checkers.FieldCheckResult.State;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.preferences.PreferenceConstants;
 import de.persosim.simulator.preferences.PreferenceConstants.ReaderType;
@@ -40,6 +42,9 @@ public class ProcessWizard {
 
 	/** Index of the "Profile Selection" page within {@link #pages}. */
 	private static final int PROFILE_SELECTION_PAGE_INDEX = 0;
+
+	/** Index of the "Technology Selection" page within {@link #pages}. */
+	private static final int TECHNOLOGY_SELECTION_PAGE_INDEX = 1;
 
 	/** Index of the "Simulation" page within {@link #pages}. */
 	private static final int SIMULATION_PAGE_INDEX = 2;
@@ -110,8 +115,11 @@ public class ProcessWizard {
 	private final Button btnStartSimulation;
 	/** Whether the Profile Selection page currently permits starting (a profile is selected, no edit in progress). */
 	private boolean profileReadyForStart = true;
-	/** Whether the configuration of the technology selected on the Technology Selection page is valid. */
-	private boolean technologyConfigValid = true;
+	/**
+	 * Most severe check state of the technology configuration shown on the Technology Selection page.
+	 * Anything but {@link State#OK} blocks the start and colours the technology step of the flow bar.
+	 */
+	private State technologyConfigState = State.OK;
 	private final Button btnNext;
 
 	/** Indeterminate progress shown above the Start/Stop button while (de)starting. */
@@ -434,7 +442,11 @@ public class ProcessWizard {
 			for (int i = 0; i < 3; i++) {
 				int r = (i == currentIndex) ? RADIUS_ACTIVE : RADIUS_NORMAL;
 
-				if (i == currentIndex) {
+				Color markColor = stepMarkColor(i);
+				if (markColor != null) {
+					// A problem the user must fix outweighs the active-step highlight.
+					e.gc.setBackground(markColor);
+				} else if (i == currentIndex) {
 					e.gc.setBackground(activeBlue);
 				} else {
 					e.gc.setBackground(black);
@@ -678,8 +690,12 @@ public class ProcessWizard {
 		String text = PROFILE_LABEL_PREFIX + (noProfile ? NO_PROFILE_SELECTED : name);
 		flowLabels[0].setText(text);
 		flowLabels[0].setToolTipText(text);
-		// Highlight the missing selection in red, otherwise reset to the default colour.
-		flowLabels[0].setForeground(noProfile ? flowLabels[0].getDisplay().getSystemColor(SWT.COLOR_RED) : null);
+		// Mark the missing selection with a red box behind the (black) text and a red dot above it. A
+		// null background falls back to the inherited one, i.e. the flow bar's grey.
+		flowLabels[0].setBackground(profileMarkColor());
+		if (flowCanvas != null && !flowCanvas.isDisposed()) {
+			flowCanvas.redraw();
+		}
 		flowLabels[0].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
 	}
@@ -688,6 +704,7 @@ public class ProcessWizard {
 		String text = TECHNOLOGY_LABEL_PREFIX + (name == null ? "" : name);
 		flowLabels[1].setText(text);
 		flowLabels[1].setToolTipText(text);
+		applyTechnologyConfigState();
 		flowLabels[1].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
 		simulation.updateAutoPasswordPanelStatus();
@@ -773,15 +790,80 @@ public class ProcessWizard {
 	}
 
 	/**
-	 * Reports whether the configuration shown on the Technology Selection page is valid. An
-	 * invalid value (e.g. a port outside its range) blocks starting the simulation, but never
-	 * blocks stopping a running one.
+	 * Reports the check state of the configuration shown on the Technology Selection page. Anything
+	 * but {@link State#OK} blocks starting the simulation (though never stopping a running one)
+	 * and marks the technology step of the flow bar (yellow for a warning, red for an error).
 	 *
-	 * @param valid {@code true} if every validated field of the selected technology is valid
+	 * @param state the most severe state among the selected technology's validated fields
 	 */
-	public void setTechnologyConfigValid(boolean valid) {
-		technologyConfigValid = valid;
+	public void setTechnologyConfigState(State state) {
+		technologyConfigState = state == null ? State.OK : state;
 		updateStartSimulationEnabled();
+		applyTechnologyConfigState();
+	}
+
+	/**
+	 * Marks the technology step of the flow bar according to the configuration state: the label keeps
+	 * its black text and gets a box in the state's colour behind it (yellow for a warning, red for an
+	 * error), while a valid configuration restores the plain panel background. The dot is painted by
+	 * {@link #addPaintListener()}, which reads the same state.
+	 */
+	private void applyTechnologyConfigState() {
+		if (flowLabels[TECHNOLOGY_SELECTION_PAGE_INDEX] == null
+				|| flowLabels[TECHNOLOGY_SELECTION_PAGE_INDEX].isDisposed()) {
+			return;
+		}
+		// A null background falls back to the inherited one, i.e. the flow bar's grey.
+		flowLabels[TECHNOLOGY_SELECTION_PAGE_INDEX].setBackground(configStateColor());
+		if (flowCanvas != null && !flowCanvas.isDisposed()) {
+			flowCanvas.redraw();
+		}
+	}
+
+	/**
+	 * @param index the step's index within {@link #pages}
+	 * @return the colour marking this step because of something the user must fix (red if no profile
+	 *         is selected, yellow/red for an invalid technology configuration), or {@code null}
+	 *         while the step is fine
+	 */
+	private Color stepMarkColor(int index) {
+		if (index == PROFILE_SELECTION_PAGE_INDEX) {
+			return profileMarkColor();
+		}
+		if (index == TECHNOLOGY_SELECTION_PAGE_INDEX) {
+			return configStateColor();
+		}
+		return null;
+	}
+
+	/**
+	 * @return red while no profile is selected, otherwise {@code null} (which restores the widget's
+	 *         inherited background)
+	 */
+	private Color profileMarkColor() {
+		return profileSelected ? null : flowDisplay().getSystemColor(SWT.COLOR_RED);
+	}
+
+	/**
+	 * @return the colour marking the current technology configuration state, or {@code null} for
+	 *         {@link State#OK} (which restores the widget's inherited background)
+	 */
+	private Color configStateColor() {
+		var display = flowDisplay();
+		switch (technologyConfigState) {
+		case ERROR:
+			return display.getSystemColor(SWT.COLOR_RED);
+		case WARNING:
+			return display.getSystemColor(SWT.COLOR_YELLOW);
+		case OK:
+		default:
+			return null;
+		}
+	}
+
+	/** @return the display to take the marking colours from, also usable before the canvas exists. */
+	private Display flowDisplay() {
+		return flowCanvas != null && !flowCanvas.isDisposed() ? flowCanvas.getDisplay() : parent.getDisplay();
 	}
 
 	/** Applies the collected conditions to the "Start Simulation" button's enablement. */
@@ -791,7 +873,8 @@ public class ProcessWizard {
 		}
 		// While the simulation runs the button stops it, and that must stay possible regardless of
 		// the profile/configuration state.
-		btnStartSimulation.setEnabled(isSimulationRunning() || (profileReadyForStart && technologyConfigValid));
+		btnStartSimulation.setEnabled(
+				isSimulationRunning() || (profileReadyForStart && technologyConfigState == State.OK));
 	}
 
 	/**

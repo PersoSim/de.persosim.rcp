@@ -11,6 +11,7 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
 import de.persosim.driver.connector.ui.checkers.ValidatedConfiguration;
+import de.persosim.simulator.checkers.FieldCheckResult.State;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.remoteifd.ui.parts.ConfigRemoteIfdComposite;
@@ -295,12 +296,14 @@ public class TechnologySelection extends Composite {
 	}
 
 	/**
-	 * Forwards the validity of the shown configuration to the wizard, which blocks starting the
-	 * simulation while a value of the selected technology is invalid. A technology without
-	 * validated fields (e.g. the Virtual PCSC Driver) always counts as valid.
+	 * Forwards the check state of the shown configuration to the wizard, which blocks starting the
+	 * simulation and marks the technology step of the flow bar while a value of the selected
+	 * technology is invalid. A technology without validated fields (e.g. the Virtual PCSC Driver)
+	 * always counts as valid.
 	 */
 	private void reportConfigurationValidity() {
-		wizard.setTechnologyConfigValid(activeConfiguration == null || activeConfiguration.isConfigurationValid());
+		wizard.setTechnologyConfigState(
+				activeConfiguration == null ? State.OK : activeConfiguration.getConfigurationState());
 	}
 
 	private void updateWizardTechnology(boolean haveToUpdatePrefs) {

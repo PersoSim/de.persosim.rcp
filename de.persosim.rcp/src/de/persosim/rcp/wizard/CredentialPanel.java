@@ -16,13 +16,13 @@ import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 
-import de.persosim.rcp.checkers.AndChecker;
-import de.persosim.rcp.checkers.FieldCheckResult;
-import de.persosim.rcp.checkers.FieldCheckResult.State;
-import de.persosim.rcp.checkers.LengthChecker;
-import de.persosim.rcp.checkers.NumberChecker;
-import de.persosim.rcp.checkers.PinChecker;
-import de.persosim.rcp.checkers.TextFieldChecker;
+import de.persosim.simulator.checkers.AndChecker;
+import de.persosim.simulator.checkers.FieldCheckResult;
+import de.persosim.simulator.checkers.FieldCheckResult.State;
+import de.persosim.simulator.checkers.LengthChecker;
+import de.persosim.simulator.checkers.NumberChecker;
+import de.persosim.simulator.checkers.PinChecker;
+import de.persosim.simulator.checkers.ValueChecker;
 import de.persosim.simulator.exception.AccessDeniedException;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.platform.PersonalizationHelper;
@@ -73,11 +73,11 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		private final Label labelWidget;
 		private final Text value;
 		private final Label warning;
-		private final TextFieldChecker checker;
+		private final ValueChecker checker;
 		private String original = "";
 
 		private CredentialField(byte passwordId, String label, boolean counter, Label labelWidget, Text value,
-				Label warning, TextFieldChecker checker) {
+				Label warning, ValueChecker checker) {
 			this.passwordId = passwordId;
 			this.label = label;
 			this.counter = counter;
@@ -252,7 +252,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		updating = true;
 		try {
 			for (CredentialField field : fields) {
-				if (field.checker != null && field.checker.check(field.value).getState() == FieldCheckResult.State.ERROR) {
+				if (field.checker != null
+						&& field.checker.check(field.value.getText()).getState() == FieldCheckResult.State.ERROR) {
 					field.value.setText(field.original);
 				}
 			}
@@ -386,7 +387,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		if (field.checker == null || field.value.isDisposed()) {
 			return FieldCheckResult.OK;
 		}
-		FieldCheckResult result = field.checker.check(field.value);
+		FieldCheckResult result = field.checker.check(field.value.getText());
 		String reason = result.getReason();
 		boolean show = !reason.isEmpty();
 		if (field.warning != null && !field.warning.isDisposed()) {
@@ -443,7 +444,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 		// Column 1: the password value. The PIN is checked against the "T-PIN" checkbox (5 digits when
 		// checked, else 6). CAN/PUK want digits (error) of a fixed length (wrong length = warning).
-		TextFieldChecker valueChecker;
+		ValueChecker valueChecker;
 		if (Tr03110.ID_PIN == passwordId) {
 			valueChecker = new PinChecker(this::isTPinChecked);
 		} else {
@@ -543,7 +544,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	 * fields use a fixed narrow width.
 	 */
 	private CredentialField createField(Composite row, byte passwordId, String label, boolean counter, boolean grab,
-			TextFieldChecker checker) {
+			ValueChecker checker) {
 		Composite cell = new Composite(row, SWT.NONE);
 		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridData cellData = grab ? new GridData(SWT.FILL, SWT.TOP, true, false) : new GridData(SWT.LEFT, SWT.TOP, false, false);

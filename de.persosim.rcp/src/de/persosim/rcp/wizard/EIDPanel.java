@@ -30,15 +30,15 @@ import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
 
-import de.persosim.rcp.checkers.AndChecker;
-import de.persosim.rcp.checkers.FieldCheckResult;
-import de.persosim.rcp.checkers.HexChecker;
-import de.persosim.rcp.checkers.IcaoDateChecker;
-import de.persosim.rcp.checkers.IcaoStringChecker;
-import de.persosim.rcp.checkers.LengthChecker;
-import de.persosim.rcp.checkers.MultiLengthChecker;
-import de.persosim.rcp.checkers.TextFieldChecker;
-import de.persosim.rcp.checkers.UpperCaseTextFieldChecker;
+import de.persosim.simulator.checkers.AndChecker;
+import de.persosim.simulator.checkers.FieldCheckResult;
+import de.persosim.simulator.checkers.HexChecker;
+import de.persosim.simulator.checkers.IcaoDateChecker;
+import de.persosim.simulator.checkers.IcaoStringChecker;
+import de.persosim.simulator.checkers.LengthChecker;
+import de.persosim.simulator.checkers.MultiLengthChecker;
+import de.persosim.simulator.checkers.ValueChecker;
+import de.persosim.simulator.checkers.UpperCaseChecker;
 import de.persosim.simulator.cardobjects.CardObjectIdentifier;
 import de.persosim.simulator.cardobjects.DedicatedFileIdentifier;
 import de.persosim.simulator.cardobjects.ElementaryFile;
@@ -83,17 +83,17 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** Field label texts paired with the data-group FID they read from. */
 	private static final String[][] FIELDS = {
-			{ "DG5: Family Name", OrderedFileList.FID_DG5 },
-			{ "DG13: Birth Name", OrderedFileList.FID_DG13 },
-			{ "DG4: Given Name(s)", OrderedFileList.FID_DG4 },
-			{ "DG7: Doctoral Degree", OrderedFileList.FID_DG7 },
-			{ "DG8: Date of Birth", OrderedFileList.FID_DG8 },
-			{ "DG9: Place of Birth", OrderedFileList.FID_DG9 },
+			{ "DG5: Family name", OrderedFileList.FID_DG5 },
+			{ "DG13: Birth name", OrderedFileList.FID_DG13 },
+			{ "DG4: Given name(s)", OrderedFileList.FID_DG4 },
+			{ "DG7: Doctoral degree", OrderedFileList.FID_DG7 },
+			{ "DG8: Date of birth", OrderedFileList.FID_DG8 },
+			{ "DG9: Place of birth", OrderedFileList.FID_DG9 },
 			{ "DG17: Address", OrderedFileList.FID_DG17 },
-			{ "DG1: Document Type", OrderedFileList.FID_DG1 },
+			{ "DG1: Document type", OrderedFileList.FID_DG1 },
 			{ "DG10: Nationality", OrderedFileList.FID_DG10 },
-			{ "DG6: Religious/\nArtistic Name", OrderedFileList.FID_DG6 },
-			{ "DG2: Issuing Country", OrderedFileList.FID_DG2 },
+			{ "DG6: Religious/\nartistic name", OrderedFileList.FID_DG6 },
+			{ "DG2: Issuing country", OrderedFileList.FID_DG2 },
 			{ "DG3: Valid until", OrderedFileList.FID_DG3 },
 			{ "DG18: Municipality ID", OrderedFileList.FID_DG18 } };
 
@@ -115,7 +115,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	/** Per-field warning shown below the value while editing when its checker rejects the input. */
 	private final Label[] fieldWarnings = new Label[FIELDS.length];
 	/** Per-field value checker; {@code null} means no validation. */
-	private final TextFieldChecker[] checkers = new TextFieldChecker[FIELDS.length];
+	private final ValueChecker[] checkers = new ValueChecker[FIELDS.length];
 	/** The last loaded (profile) value per field, used to detect edits. */
 	private final String[] originalValues = new String[FIELDS.length];
 
@@ -1092,7 +1092,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/**
 	 * Returns the value checker for a data-group field. Names (DG4 to DG7, DG13) and the Place
-	 * of Birth (DG9) use {@link UpperCaseTextFieldChecker}. DG9 is validated as its {@code ", "}
+	 * of Birth (DG9) use {@link UpperCaseChecker}. DG9 is validated as its {@code ", "}
 	 * -joined place string as a whole. Dates (DG3, DG8) require a valid ICAO date, country codes
 	 * (DG2, DG10) a valid ICAO string of allowed length, and the Document Type (DG1) a two-character
 	 * ICAO string. The Municipality ID (DG18) is validated as the hex encoding of its octet string.
@@ -1102,7 +1102,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 * @param fid the data group's file identifier (an {@code OrderedFileList.FID_DGnn} constant)
 	 * @return the checker to apply, or {@code null} for no validation
 	 */
-	private TextFieldChecker createCheckerForFid(String fid) {
+	private ValueChecker createCheckerForFid(String fid) {
 		if (OrderedFileList.FID_DG1.equals(fid)) {
 			return new AndChecker(new LengthChecker(2, 2), new IcaoStringChecker());
 		} else if (OrderedFileList.FID_DG2.equals(fid) || OrderedFileList.FID_DG10.equals(fid)) {
@@ -1113,7 +1113,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				|| OrderedFileList.FID_DG6.equals(fid) || OrderedFileList.FID_DG7.equals(fid)
 				|| OrderedFileList.FID_DG9.equals(fid) || OrderedFileList.FID_DG13.equals(fid)) {
 			// DG9 (Place of Birth, a GeneralPlace) is validated as its joined place string
-			return new UpperCaseTextFieldChecker();
+			return new UpperCaseChecker();
 		} else if (OrderedFileList.FID_DG18.equals(fid)) {
 			return new HexChecker();
 		}
@@ -1121,7 +1121,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	/**
-	 * Runs the field's {@link TextFieldChecker} (if any) against its current value,
+	 * Runs the field's {@link ValueChecker} (if any) against its current value,
 	 * highlighting the field and showing the reason on failure (red = error, yellow = warning).
 	 *
 	 * @return the field's {@link FieldCheckResult}; {@link FieldCheckResult#OK} when the field
@@ -1129,11 +1129,11 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 */
 	private FieldCheckResult validateField(int index) {
 		Text value = valueFields[index];
-		TextFieldChecker checker = checkers[index];
+		ValueChecker checker = checkers[index];
 		if (value == null || value.isDisposed() || checker == null) {
 			return FieldCheckResult.OK; // no validation configured for this field
 		}
-		FieldCheckResult result = checker.check(value);
+		FieldCheckResult result = checker.check(value.getText());
 		Label warning = fieldWarnings[index];
 		if (warning != null && !warning.isDisposed()) {
 			String reason = result.getReason();
@@ -1187,11 +1187,11 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	/** @return {@code true} if the field has a checker that currently reports an ERROR (red). */
 	private boolean isFieldInError(int index) {
 		Text value = valueFields[index];
-		TextFieldChecker checker = checkers[index];
+		ValueChecker checker = checkers[index];
 		if (value == null || value.isDisposed() || checker == null) {
 			return false;
 		}
-		return checker.check(value).getState() == FieldCheckResult.State.ERROR;
+		return checker.check(value.getText()).getState() == FieldCheckResult.State.ERROR;
 	}
 
 	/**

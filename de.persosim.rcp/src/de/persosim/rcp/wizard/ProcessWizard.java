@@ -108,6 +108,10 @@ public class ProcessWizard {
 	private final Button btnBack;
 	private final Button btnLogging;
 	private final Button btnStartSimulation;
+	/** Whether the Profile Selection page currently permits starting (a profile is selected, no edit in progress). */
+	private boolean profileReadyForStart = true;
+	/** Whether the configuration of the technology selected on the Technology Selection page is valid. */
+	private boolean technologyConfigValid = true;
 	private final Button btnNext;
 
 	/** Indeterminate progress shown above the Start/Stop button while (de)starting. */
@@ -735,7 +739,11 @@ public class ProcessWizard {
 			btnStartSimulation.setText(busyText);
 			btnStartSimulation.setToolTipText(busyText);
 		}
-		btnStartSimulation.setEnabled(!busy);
+		if (busy) {
+			btnStartSimulation.setEnabled(false);
+		} else {
+			updateStartSimulationEnabled();
+		}
 		if (startStopProgress != null && !startStopProgress.isDisposed()) {
 			((GridData) startStopProgress.getLayoutData()).exclude = !busy;
 			if (busy) {
@@ -753,15 +761,37 @@ public class ProcessWizard {
 	}
 
 	/**
-	 * Enables or disables the "Start Simulation" button. Used to grey it out while the
-	 * Retrieved Data is being edited and re-enable it once edit mode ends.
+	 * Reports whether the Profile Selection page permits starting the simulation. It does not
+	 * while no profile is selected or the Retrieved Data is being edited. The button is enabled
+	 * only if the selected technology is validly configured as well.
 	 *
-	 * @param enabled {@code true} to enable the button, {@code false} to disable it
+	 * @param enabled {@code true} if a profile is selected and no edit is in progress
 	 */
 	public void setStartSimulationEnabled(boolean enabled) {
-		if (btnStartSimulation != null && !btnStartSimulation.isDisposed()) {
-			btnStartSimulation.setEnabled(enabled);
+		profileReadyForStart = enabled;
+		updateStartSimulationEnabled();
+	}
+
+	/**
+	 * Reports whether the configuration shown on the Technology Selection page is valid. An
+	 * invalid value (e.g. a port outside its range) blocks starting the simulation, but never
+	 * blocks stopping a running one.
+	 *
+	 * @param valid {@code true} if every validated field of the selected technology is valid
+	 */
+	public void setTechnologyConfigValid(boolean valid) {
+		technologyConfigValid = valid;
+		updateStartSimulationEnabled();
+	}
+
+	/** Applies the collected conditions to the "Start Simulation" button's enablement. */
+	private void updateStartSimulationEnabled() {
+		if (btnStartSimulation == null || btnStartSimulation.isDisposed()) {
+			return;
 		}
+		// While the simulation runs the button stops it, and that must stay possible regardless of
+		// the profile/configuration state.
+		btnStartSimulation.setEnabled(isSimulationRunning() || (profileReadyForStart && technologyConfigValid));
 	}
 
 	/**

@@ -32,6 +32,7 @@ Bundle-ActivationPolicy: lazy
 Bundle-Activator: de.persosim.rcp.Activator
 Import-Package: 
  de.persosim.driver.connector,
+ de.persosim.driver.connector.ui.checkers,
  de.persosim.driver.connector.ui.parts,
  de.persosim.simulator.adapter.socket.ui.parts,
  jakarta.annotation

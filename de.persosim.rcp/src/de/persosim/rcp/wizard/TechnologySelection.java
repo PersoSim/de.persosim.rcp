@@ -10,6 +10,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
+import de.persosim.driver.connector.ui.checkers.ValidatedConfiguration;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.remoteifd.ui.parts.ConfigRemoteIfdComposite;
@@ -33,6 +34,8 @@ public class TechnologySelection extends Composite {
 	private Composite remoteOptionsComposite;
 
 	private ConfigRemoteIfdComposite remoteIfdComposite;
+	/** The configuration composite currently shown, if its fields are validated; {@code null} for none. */
+	private ValidatedConfiguration activeConfiguration;
 
 
 
@@ -250,8 +253,8 @@ public class TechnologySelection extends Composite {
 	}
 
 	private void updateRightPanel() {
-  ConfigVSmartcardComposite vSmartcardComposite;
-  ConfigCLVerifyAComposite clVerifyAComposite;
+		ConfigVSmartcardComposite vSmartcardComposite;
+		ConfigCLVerifyAComposite clVerifyAComposite;
 		if (remoteIfdComposite != null && !remoteIfdComposite.isDisposed()) {
 			remoteIfdComposite.disposePairing();
 		}
@@ -261,6 +264,7 @@ public class TechnologySelection extends Composite {
 		}
 
 		remoteIfdComposite = null;
+		activeConfiguration = null;
 
 		if (buttonVirtualPCSCDriver.getSelection()) {
 			Label title = new Label(rightPanel, SWT.NONE);
@@ -270,16 +274,33 @@ public class TechnologySelection extends Composite {
 			remoteIfdComposite = new ConfigRemoteIfdComposite(rightPanel, SWT.NONE, wizard.getPartService(),
 					wizard.getReaderPart());
 			remoteIfdComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+			activeConfiguration = remoteIfdComposite;
 		} else if (buttonVSmartcard.getSelection()) {
 			vSmartcardComposite = new ConfigVSmartcardComposite(rightPanel, SWT.NONE);
 			vSmartcardComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+			activeConfiguration = vSmartcardComposite;
 		} else if (buttonCLVerifyA.getSelection()) {
 			clVerifyAComposite = new ConfigCLVerifyAComposite(rightPanel, SWT.NONE, true);
 			clVerifyAComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+			activeConfiguration = clVerifyAComposite;
 		}
+
+		if (activeConfiguration != null) {
+			activeConfiguration.setValidationListener(this::reportConfigurationValidity);
+		}
+		reportConfigurationValidity();
 
 		rightPanel.layout(true, true);
 		this.layout(true, true);
+	}
+
+	/**
+	 * Forwards the validity of the shown configuration to the wizard, which blocks starting the
+	 * simulation while a value of the selected technology is invalid. A technology without
+	 * validated fields (e.g. the Virtual PCSC Driver) always counts as valid.
+	 */
+	private void reportConfigurationValidity() {
+		wizard.setTechnologyConfigValid(activeConfiguration == null || activeConfiguration.isConfigurationValid());
 	}
 
 	private void updateWizardTechnology(boolean haveToUpdatePrefs) {

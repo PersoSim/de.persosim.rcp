@@ -19,11 +19,11 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 
-import de.persosim.rcp.checkers.FieldCheckResult;
-import de.persosim.rcp.checkers.LengthChecker;
-import de.persosim.rcp.checkers.OrChecker;
-import de.persosim.rcp.checkers.TextFieldChecker;
-import de.persosim.rcp.checkers.UpperCaseTextFieldChecker;
+import de.persosim.simulator.checkers.FieldCheckResult;
+import de.persosim.simulator.checkers.LengthChecker;
+import de.persosim.simulator.checkers.OrChecker;
+import de.persosim.simulator.checkers.ValueChecker;
+import de.persosim.simulator.checkers.UpperCaseChecker;
 import de.persosim.simulator.tlv.ConstructedTlvDataObject;
 import de.persosim.simulator.tlv.PrimitiveTlvDataObject;
 import de.persosim.simulator.tlv.TlvConstants;
@@ -117,16 +117,16 @@ public class PlaceEditPanel extends Composite {
 	 */
 	private final String[] structuredMemento = { "", "", "", "", "" };
 
-	/** The input fields that carry a {@link TextFieldChecker}, with their warning label. */
+	/** The input fields that carry a {@link ValueChecker}, with their warning label. */
 	private final List<ValidatedField> validatedFields = new ArrayList<>();
 
 	/** An input field together with the checker that validates it and the label showing the reason. */
 	private static final class ValidatedField {
 		private final Text field;
-		private final TextFieldChecker checker;
+		private final ValueChecker checker;
 		private final Label warning;
 
-		private ValidatedField(Text field, TextFieldChecker checker, Label warning) {
+		private ValidatedField(Text field, ValueChecker checker, Label warning) {
 			this.field = field;
 			this.checker = checker;
 			this.warning = warning;
@@ -191,14 +191,14 @@ public class PlaceEditPanel extends Composite {
 		structuredRow.setLayout(structuredLayout);
 		structuredRow.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
-		streetField = createField(structuredRow, "Street", FIELD_WIDTH, true, new UpperCaseTextFieldChecker());
-		cityField = createField(structuredRow, "City", FIELD_WIDTH, true, new UpperCaseTextFieldChecker());
-		regionField = createField(structuredRow, "State or Region", FIELD_WIDTH, true, new UpperCaseTextFieldChecker());
+		streetField = createField(structuredRow, "Street", FIELD_WIDTH, true, new UpperCaseChecker());
+		cityField = createField(structuredRow, "City", FIELD_WIDTH, true, new UpperCaseChecker());
+		regionField = createField(structuredRow, "State or Region", FIELD_WIDTH, true, new UpperCaseChecker());
 		// Country code: a 1- or 3-character code, uppercase
 		countryField = createField(structuredRow, "Country Code", SHORT_FIELD_WIDTH, false,
-				new OrChecker(new UpperCaseTextFieldChecker(), new LengthChecker(1, 1), new LengthChecker(3, 3)
+				new OrChecker(new UpperCaseChecker(), new LengthChecker(1, 1), new LengthChecker(3, 3)
 						));
-		zipField = createField(structuredRow, "ZIP Code", SHORT_FIELD_WIDTH, false, new UpperCaseTextFieldChecker());
+		zipField = createField(structuredRow, "ZIP Code", SHORT_FIELD_WIDTH, false, new UpperCaseChecker());
 
 		freeTextRow = new Composite(frame, SWT.NONE);
 		freeTextRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
@@ -211,14 +211,14 @@ public class PlaceEditPanel extends Composite {
 		freeTextRow.setLayoutData(freeTextRowData);
 		freeTextRow.setVisible(false);
 
-		freeTextField = createField(freeTextRow, "Free Text", 3 * FIELD_WIDTH, true, new UpperCaseTextFieldChecker());
+		freeTextField = createField(freeTextRow, "Free Text", 3 * FIELD_WIDTH, true, new UpperCaseChecker());
 	}
 
 	/**
 	 * Creates a labelled text field (label above the input) inside the given row, with a validation
-	 * message below it driven by the given {@link TextFieldChecker}
+	 * message below it driven by the given {@link ValueChecker}
 	 */
-	private Text createField(Composite parent, String labelText, int width, boolean grab, TextFieldChecker checker) {
+	private Text createField(Composite parent, String labelText, int width, boolean grab, ValueChecker checker) {
 		Composite cell = new Composite(parent, SWT.NONE);
 		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		GridLayout cellLayout = new GridLayout(1, false);
@@ -731,7 +731,7 @@ public class PlaceEditPanel extends Composite {
 			return;
 		}
 		boolean active = field.getEditable();
-		FieldCheckResult result = active ? validated.checker.check(field) : FieldCheckResult.OK;
+		FieldCheckResult result = active ? validated.checker.check(field.getText()) : FieldCheckResult.OK;
 		String reason = result.getReason();
 		boolean show = active && !reason.isEmpty();
 		Label warning = validated.warning;

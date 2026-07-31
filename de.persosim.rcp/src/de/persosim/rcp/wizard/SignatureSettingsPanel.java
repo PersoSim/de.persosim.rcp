@@ -148,7 +148,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		txtDsCert.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 		dsCertBrowse = new Button(certGroup, SWT.PUSH);
 		dsCertBrowse.setText("Browse");
-		dsCertBrowse.addListener(SWT.Selection, e -> browse(txtDsCert, "*.der"));
+		dsCertBrowse.addListener(SWT.Selection, e -> browse(txtDsCert, "*.der", "DS certificate files"));
 
 		new Label(certGroup, SWT.NONE).setText("DS Key:");
 		txtDsKey = new Text(certGroup, SWT.BORDER);
@@ -156,7 +156,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		txtDsKey.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 		dsKeyBrowse = new Button(certGroup, SWT.PUSH);
 		dsKeyBrowse.setText("Browse");
-		dsKeyBrowse.addListener(SWT.Selection, e -> browse(txtDsKey, "*.pkcs8"));
+		dsKeyBrowse.addListener(SWT.Selection, e -> browse(txtDsKey, "*.pkcs8", "DS key files"));
 
 		Composite algoRow = new Composite(certGroup, SWT.NONE);
 		algoRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
@@ -251,10 +251,11 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		}
 	}
 
-	private void browse(Text target, String filterExtension) {
+	private void browse(Text target, String filterExtension, String filterName) {
 		FileDialog fileDialog = new FileDialog(getShell(), SWT.OPEN);
 		fileDialog.setText("Open");
 		fileDialog.setFilterExtensions(new String[] { filterExtension, "*.*" });
+		fileDialog.setFilterNames(new String[] { filterName + " (" + filterExtension + ")", "All files (*.*)" });
 		String selection = fileDialog.open();
 		if (selection != null) {
 			target.setText(selection);

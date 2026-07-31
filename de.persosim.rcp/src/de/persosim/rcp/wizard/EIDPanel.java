@@ -387,6 +387,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		FileDialog fileDialog = new FileDialog(getShell(), SWT.OPEN);
 		fileDialog.setText("Open");
 		fileDialog.setFilterExtensions(new String[] { "*.bin", "*.*" });
+		fileDialog.setFilterNames(new String[] { "Binary files (*.bin)", "All files (*.*)" });
 		String selection = fileDialog.open();
 		if (selection == null) {
 			return;
@@ -405,6 +406,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
 		fileDialog.setText("Save");
 		fileDialog.setFilterExtensions(new String[] { "*.bin", "*.*" });
+		fileDialog.setFilterNames(new String[] { "Binary files (*.bin)", "All files (*.*)" });
 		fileDialog.setOverwrite(true);
 		String selection = fileDialog.open();
 		if (selection == null) {

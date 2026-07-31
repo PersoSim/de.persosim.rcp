@@ -274,6 +274,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		FileDialog fileDialog = new FileDialog(getShell(), SWT.OPEN);
 		fileDialog.setText("Import CVCA certificate");
 		fileDialog.setFilterExtensions(new String[] { "*.cvcert", "*.*" });
+		fileDialog.setFilterNames(new String[] { "CV certificate files (*.cvcert)", "All files (*.*)" });
 		String selection = fileDialog.open();
 		if (selection == null) {
 			return;
@@ -313,6 +314,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
 		fileDialog.setText("Save trust anchor");
 		fileDialog.setFilterExtensions(new String[] { "*.cvcert", "*.*" });
+		fileDialog.setFilterNames(new String[] { "CV certificate files (*.cvcert)", "All files (*.*)" });
 		fileDialog.setOverwrite(true);
 		String selection = fileDialog.open();
 		if (selection == null) {

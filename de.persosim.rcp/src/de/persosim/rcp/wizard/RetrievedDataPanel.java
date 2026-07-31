@@ -17,9 +17,9 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 
+import de.persosim.rcp.dialogs.PersoSimFileDialog;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.Profile;
 import de.persosim.simulator.perso.export.ProfileHelper;
@@ -354,7 +354,7 @@ public class RetrievedDataPanel extends Composite {
 		if (currentPerso == null || editing) {
 			return;
 		}
-		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
+		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
 		fileDialog.setText("Export profile to JSON");
 		fileDialog.setFilterExtensions(new String[] { "*.json", "*.*" });
 		fileDialog.setFilterNames(new String[] { "JSON files (*.json)", "All files (*.*)" });
@@ -364,7 +364,7 @@ public class RetrievedDataPanel extends Composite {
 			fileDialog.setFileName(base + ".json");
 		}
 		fileDialog.setOverwrite(true);
-		String targetPath = fileDialog.open();
+		String targetPath = fileDialog.openDlg();
 		if (targetPath == null || targetPath.trim().isEmpty()) {
 			return;
 		}
@@ -447,7 +447,8 @@ public class RetrievedDataPanel extends Composite {
 
 	/** Opens a standard "Save As" file dialog for the profile and returns the chosen path (or {@code null}). */
 	private String openSaveFileDialog() {
-		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
+		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
+		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_PROFILES);
 		fileDialog.setText("Save profile file");
 		fileDialog.setFilterExtensions(new String[] { "*.perso", "*.*" });
 		fileDialog.setFilterNames(new String[] { "Perso files (*.perso)", "All files (*.*)" });
@@ -455,7 +456,7 @@ public class RetrievedDataPanel extends Composite {
 			fileDialog.setFileName(profileName);
 		}
 		fileDialog.setOverwrite(true);
-		return fileDialog.open();
+		return fileDialog.openDlg();
 	}
 
 	/**

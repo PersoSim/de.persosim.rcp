@@ -16,11 +16,11 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.rcp.dialogs.PersoSimFileDialog;
 import de.persosim.simulator.cardobjects.TrustPointCardObject;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.ProfileHelper;
@@ -271,11 +271,12 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 
 	/** Imports a CVCA certificate file into the store and assigns it as the trust anchor. */
 	private void onImport() {
-		FileDialog fileDialog = new FileDialog(getShell(), SWT.OPEN);
+		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.OPEN);
+		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_TRUST_POINTS);
 		fileDialog.setText("Import CVCA certificate");
 		fileDialog.setFilterExtensions(new String[] { "*.cvcert", "*.*" });
 		fileDialog.setFilterNames(new String[] { "CV certificate files (*.cvcert)", "All files (*.*)" });
-		String selection = fileDialog.open();
+		String selection = fileDialog.openDlg();
 		if (selection == null) {
 			return;
 		}
@@ -311,12 +312,13 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 			MessageDialog.openWarning(getShell(), "No trust anchor", "This profile has no trust anchor to save.");
 			return;
 		}
-		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
+		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
+		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_TRUST_POINTS);
 		fileDialog.setText("Save trust anchor");
 		fileDialog.setFilterExtensions(new String[] { "*.cvcert", "*.*" });
 		fileDialog.setFilterNames(new String[] { "CV certificate files (*.cvcert)", "All files (*.*)" });
 		fileDialog.setOverwrite(true);
-		String selection = fileDialog.open();
+		String selection = fileDialog.openDlg();
 		if (selection == null) {
 			return;
 		}

@@ -26,7 +26,6 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
@@ -34,6 +33,7 @@ import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
 import org.osgi.framework.Bundle;
 
+import de.persosim.rcp.dialogs.PersoSimFileDialog;
 import de.persosim.simulator.CommandParser;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.DefaultPersonalization;
@@ -579,12 +579,15 @@ public class ProfileSelection extends Composite {
 
 
 	private void onProfileFileSelected() {
-		FileDialog fileDialog = new FileDialog(getShell(), SWT.OPEN);
+		// The own file chooser: unlike SWT's native FileDialog its labels and buttons are English
+		// regardless of the operating system's display language.
+		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.OPEN);
+		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_PROFILES);
 		fileDialog.setText("Select a profile file");
 		fileDialog.setFilterExtensions(new String[] { "*.perso", "*.*" });
 		fileDialog.setFilterNames(new String[] { "Perso files (*.perso)", "All files (*.*)" });
 
-		String filePath = fileDialog.open();
+		String filePath = fileDialog.openDlg();
 		if (filePath != null && !filePath.trim().isEmpty()) {
 			clearProfileCombos();
 			ProfileMetadata metadata = new ProfileMetadata(filePath.trim().replace("\\", "/"), false);

@@ -21,7 +21,6 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.ScrollBar;
@@ -30,6 +29,7 @@ import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
 
+import de.persosim.rcp.dialogs.PersoSimFileDialog;
 import de.persosim.simulator.checkers.AndChecker;
 import de.persosim.simulator.checkers.FieldCheckResult;
 import de.persosim.simulator.checkers.HexChecker;
@@ -384,11 +384,12 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** Loads a binary file and stores its hex encoding as the Municipality ID (DG18) field value. */
 	private void browseMunicipalityReplacement(int index) {
-		FileDialog fileDialog = new FileDialog(getShell(), SWT.OPEN);
+		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.OPEN);
+		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_MUNICIPALITY_ID);
 		fileDialog.setText("Open");
 		fileDialog.setFilterExtensions(new String[] { "*.bin", "*.*" });
 		fileDialog.setFilterNames(new String[] { "Binary files (*.bin)", "All files (*.*)" });
-		String selection = fileDialog.open();
+		String selection = fileDialog.openDlg();
 		if (selection == null) {
 			return;
 		}
@@ -403,12 +404,13 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** Writes the Municipality ID (DG18) field value (interpreted as hex) back to a binary file. */
 	private void saveMunicipalityData(int index) {
-		FileDialog fileDialog = new FileDialog(getShell(), SWT.SAVE);
+		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
+		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_MUNICIPALITY_ID);
 		fileDialog.setText("Save");
 		fileDialog.setFilterExtensions(new String[] { "*.bin", "*.*" });
 		fileDialog.setFilterNames(new String[] { "Binary files (*.bin)", "All files (*.*)" });
 		fileDialog.setOverwrite(true);
-		String selection = fileDialog.open();
+		String selection = fileDialog.openDlg();
 		if (selection == null) {
 			return;
 		}

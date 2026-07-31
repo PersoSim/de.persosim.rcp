@@ -15,11 +15,11 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.rcp.dialogs.PersoSimFileDialog;
 import de.persosim.rcp.signing.SecInfoCmsBuilder;
 import de.persosim.rcp.signing.SecInfoFileUpdater;
 import de.persosim.rcp.signing.SignedSecInfoFileUpdater;
@@ -252,11 +252,12 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 	}
 
 	private void browse(Text target, String filterExtension, String filterName) {
-		FileDialog fileDialog = new FileDialog(getShell(), SWT.OPEN);
+		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.OPEN);
+		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_DS_FILES);
 		fileDialog.setText("Open");
 		fileDialog.setFilterExtensions(new String[] { filterExtension, "*.*" });
 		fileDialog.setFilterNames(new String[] { filterName + " (" + filterExtension + ")", "All files (*.*)" });
-		String selection = fileDialog.open();
+		String selection = fileDialog.openDlg();
 		if (selection != null) {
 			target.setText(selection);
 		}

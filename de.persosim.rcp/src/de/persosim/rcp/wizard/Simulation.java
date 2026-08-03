@@ -110,6 +110,19 @@ public class Simulation extends Composite {
 	/**
 	 * Moves keyboard focus to the password input field.
 	 */
+	/**
+	 * Highlights the password field because the reader waits for a password to be entered and
+	 * confirmed (flashes yellow, then stays yellow).
+	 */
+	public void requestPasswordAttention() {
+		autoPasswordPanel.requestAttention();
+	}
+
+	/** Restores the password field's regular colour. */
+	public void clearPasswordAttention() {
+		autoPasswordPanel.clearAttention();
+	}
+
 	public void focusAutoPassword() {
 		autoPasswordPanel.focusPassword();
 	}

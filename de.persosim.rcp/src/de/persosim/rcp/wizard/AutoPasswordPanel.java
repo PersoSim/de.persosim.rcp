@@ -1,20 +1,28 @@
 package de.persosim.rcp.wizard;
 
+import java.util.List;
+
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.KeyListener;
 import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
-import de.persosim.driver.connector.ui.parts.PasswordModelProvider;
 import de.persosim.rcp.utils.PreferencesHelper;
+import de.persosim.simulator.checkers.FieldCheckResult;
+import de.persosim.simulator.checkers.FieldCheckResult.State;
+import de.persosim.simulator.checkers.PasswordChecker;
+import de.persosim.simulator.checkers.PasswordChecker.PasswordType;
+import de.persosim.simulator.checkers.ValueChecker;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.preferences.PreferenceConstants;
+import de.persosim.simulator.preferences.PasswordHistory;
 import de.persosim.simulator.protocols.Tr03110;
 
 /**
@@ -30,6 +38,17 @@ public class AutoPasswordPanel extends Composite {
 
 	private static final String DEFAULT_PASSWORD_PROMPT = "Enter Password:";
 
+	/** Number of yellow flashes shown when the reader asks for a password. */
+	private static final int ATTENTION_FLASHES = 3;
+	/** Duration of one flash phase (yellow or default) in milliseconds. */
+	private static final int ATTENTION_FLASH_INTERVAL = 250;
+
+	/** Gap between the input field and its validation message, as in the other panels. */
+	private static final int MESSAGE_SPACING = 3;
+
+	/** Password types offered by the small type selector, in the order of the drop-down. */
+	private static final PasswordType[] SELECTABLE_TYPES = { PasswordType.PIN, PasswordType.CAN, PasswordType.PUK };
+
 	private final ProcessWizard wizard;
 
 	/** Holds all controls. A plain {@link Composite} so the {@code rightPanel} CSS class applies. */
@@ -38,6 +57,24 @@ public class AutoPasswordPanel extends Composite {
 	private Text passwordText;
 	private Button okButton;
 	private Button automaticInputCheckbox;
+	/** Selects which password is entered. Follows the reader's prompt while one is pending. */
+	private Combo typeCombo;
+	/** The reader's last prompt, so a type switch can re-evaluate the automatic answer for it. */
+	private String lastPrompt;
+	/** Drop-down offering the last entered passwords of the requested type. */
+	private PasswordHistoryPicker historyPicker;
+	/** Validation message shown below the input row, hidden while the value is fine. */
+	private Label passwordWarning;
+
+	/** Checks the entered value: digits only, length according to the selected type. */
+	private final ValueChecker passwordChecker = new PasswordChecker(this::selectedType);
+	/** State of the last check, so the field colour can combine it with the attention highlight. */
+	private State passwordState = State.OK;
+
+	/** {@code true} while the reader waits for a password, i.e. the field stays highlighted. */
+	private boolean attentionRequested;
+	/** Remaining flash phases of the running blink sequence; 0 when it is not blinking. */
+	private int remainingFlashPhases;
 
 	/**
 	 * @param parent the parent composite
@@ -71,38 +108,84 @@ public class AutoPasswordPanel extends Composite {
 		promptLabel.setText(DEFAULT_PASSWORD_PROMPT);
 		promptLabel.setToolTipText("Enter the appropriate password (PIN, PUK, or CAN) for automatic input.");
 
+		// Input row and its validation message form one block, so the message sits as close below the
+		// field as in the other panels (verticalSpacing 3) while the block keeps the panel's spacing to
+		// the prompt above and the "Automatic Input" row below.
+		Composite inputBlock = new Composite(content, SWT.NONE);
+		inputBlock.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		inputBlock.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		GridLayout inputBlockLayout = new GridLayout(1, false);
+		inputBlockLayout.marginWidth = 0;
+		inputBlockLayout.marginHeight = 0;
+		inputBlockLayout.verticalSpacing = MESSAGE_SPACING;
+		inputBlock.setLayout(inputBlockLayout);
+
 		// Row holding the password input field and an OK button to confirm and
 		// submit the entered value to the running process.
-		Composite inputRow = new Composite(content, SWT.NONE);
+		Composite inputRow = new Composite(inputBlock, SWT.NONE);
 		// Same CSS class as the panel itself, so the row does not show up as a lighter block.
 		inputRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 		inputRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-		GridLayout inputLayout = new GridLayout(2, false);
+		GridLayout inputLayout = new GridLayout(4, false);
 		inputLayout.marginWidth = 0;
 		inputLayout.marginHeight = 0;
 		inputLayout.horizontalSpacing = 10;
 		inputRow.setLayout(inputLayout);
 
+		// Which password is being entered. While the reader asks for one this follows its prompt;
+		// beforehand it is the user's choice, so an entered value can be stored for the right type.
+		typeCombo = new Combo(inputRow, SWT.READ_ONLY);
+		for (PasswordType type : SELECTABLE_TYPES) {
+			typeCombo.add(type.name());
+		}
+		typeCombo.select(0);
+		// The selector takes its natural width without a hint: just the widest entry
+		// ("PIN"/"CAN"/"PUK") plus the drop-down arrow. A hint computed here would use the pre-CSS font.
+		typeCombo.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
+		typeCombo.setToolTipText("Password type the entered value belongs to (PIN, CAN or PUK).");
+		// Switching the type shows the value belonging to it (fires on user interaction only, not on
+		// the programmatic select() that follows the reader's prompt).
+		typeCombo.addListener(SWT.Selection, e -> {
+			showStoredValue(selectedType());
+			refreshHistory();
+			// Re-arm the automatic answer with the value now shown, so switching the type during a
+			// request also changes what is submitted automatically.
+			prefill(lastPrompt);
+			validatePassword();
+		});
+
 		passwordText = new Text(inputRow, SWT.BORDER);
 		passwordText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		passwordText.setToolTipText("Context-related password value (PIN, PUK, or CAN).");
-		// Prefill at start with the password persisted in the preferences (nodePwd/0).
-		String savedPassword = PasswordModelProvider.getInstance().getAutoPassword();
-		if (savedPassword != null) {
-			passwordText.setText(savedPassword);
-		}
-		// Persist the password on every keyboard input, creating/updating nodePwd/0.
-		passwordText.addKeyListener(KeyListener.keyReleasedAdapter(e -> persist()));
+		// The value is saved by the OK button (see submit), not while typing.
 		// Allow confirming with the Enter key as well as the OK button.
 		passwordText.addSelectionListener(SelectionListener.widgetDefaultSelectedAdapter(e -> submit()));
+
+		// Drop-down with the last entered passwords of the requested type, right at the field.
+		historyPicker = new PasswordHistoryPicker(inputRow);
+		historyPicker.setLayoutData(new GridData(SWT.LEFT, SWT.FILL, false, false));
+		historyPicker.setSelectionListener(this::applyHistoryValue);
 
 		okButton = new Button(inputRow, SWT.PUSH);
 		okButton.setText("OK");
 		GridData okData = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
-		okData.widthHint = 60;
+		// Slightly narrower than before, so the input field left of it gains the space.
+		okData.widthHint = 46;
 		okButton.setLayoutData(okData);
-		okButton.setToolTipText("Confirm the entered password and submit it to the running simulation.");
+		okButton.setToolTipText(
+				"Save the entered password and, while the simulation waits for it, submit it as well.");
 		okButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> submit()));
+
+		// Validation message below the input row. Its line is reserved permanently (no exclude), so the
+		// panel is one line taller and the "Automatic Input" row below stays fully readable when a
+		// message appears and is not pushed out of the area.
+		passwordWarning = new Label(inputBlock, SWT.WRAP);
+		passwordWarning.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		passwordWarning.setForeground(getDisplay().getSystemColor(SWT.COLOR_RED));
+		passwordWarning.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+
+		// Validate on every change, also on the programmatic pre-fill.
+		passwordText.addListener(SWT.Modify, e -> validatePassword());
 
 		automaticInputCheckbox = new Button(content, SWT.CHECK);
 		automaticInputCheckbox.setText("Automatic Input   "); // SWT-CHECK-Button-Clipping-Bug: do not remove trailing
@@ -110,8 +193,12 @@ public class AutoPasswordPanel extends Composite {
 		automaticInputCheckbox.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		automaticInputCheckbox
 				.setToolTipText("Enable automatic input of the appropriate password (PIN, PUK, or CAN).");
+		// With automatic input the password is answered without the user, so OK is not needed.
+		automaticInputCheckbox
+				.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateOkButtonEnablement()));
 
 		updateStatus();
+		initialisePassword();
 	}
 
 	/**
@@ -120,6 +207,7 @@ public class AutoPasswordPanel extends Composite {
 	 * is left alone, so it comes back with the next profile.
 	 */
 	public void clearPassword() {
+		clearAttention();
 		if (passwordText != null && !passwordText.isDisposed()) {
 			passwordText.setText("");
 		}
@@ -136,34 +224,182 @@ public class AutoPasswordPanel extends Composite {
 			// Activate Panel
 			setEnabled(true);
 			passwordText.setEnabled(true);
-			okButton.setEnabled(true);
+			typeCombo.setEnabled(true);
 			automaticInputCheckbox.setEnabled(true);
 			automaticInputCheckbox.setGrayed(false);
 			if (wizard.getSelectedPerso() == null) {
 				// Without a profile the field has to stay empty.
 				clearPassword();
+			} else {
+				// The panel is built before a profile is selected, so the initial value may only become
+				// available now. Fills the field only while it is still empty.
+				initialisePassword();
 			}
 
-			for (var child : content.getChildren()) {
-				if (child instanceof Label label) {
-					label.setEnabled(true);
-				}
-			}
+			setLabelsEnabled(content, true);
 		} else {
 			// Deactivate Panel and all Components
 			setEnabled(false);
 			passwordText.setEnabled(false);
-			okButton.setEnabled(false);
+			typeCombo.setEnabled(false);
 			automaticInputCheckbox.setEnabled(false);
 			automaticInputCheckbox.setGrayed(true);
 			automaticInputCheckbox.setSelection(false);
 			passwordText.setText("");
 
 			// Optional: Grey label
-			for (var child : content.getChildren()) {
-				if (child instanceof Label label) {
-					label.setEnabled(false);
-				}
+			setLabelsEnabled(content, false);
+		}
+		updateOkButtonEnablement();
+		refreshHistory();
+	}
+
+	/**
+	 * "OK" saves the entered password and, while the workflow waits for one, submits it. It is
+	 * therefore enabled whenever the user may enter a password at all, also before the workflow asks
+	 * for one, but not with "Automatic Input" checked, where the value is answered without the user,
+	 * nor for a reader type without password entry.
+	 */
+	private void updateOkButtonEnablement() {
+		if (okButton == null || okButton.isDisposed()) {
+			return;
+		}
+		okButton.setEnabled(isEntryAllowed());
+	}
+
+	/**
+	 * Fills the empty field with a PIN to start from: the most recently entered one if the PIN history
+	 * holds any, otherwise the PIN of the selected profile. An entry already in the field (typed or
+	 * picked) is never overwritten.
+	 */
+	private void initialisePassword() {
+		if (passwordText == null || passwordText.isDisposed() || !passwordText.getText().trim().isEmpty()) {
+			return;
+		}
+		if (wizard.getSelectedPerso() == null) {
+			// Without a selected profile the panel stays empty, as everywhere else on this page.
+			return;
+		}
+		selectType(PasswordType.PIN);
+		showStoredValue(PasswordType.PIN);
+		refreshHistory();
+	}
+
+	/**
+	 * Shows the value belonging to the given type: the most recently entered one of its history, or
+	 * else the value read from the selected profile. Leaves the field as it is when neither exists, so
+	 * nothing is silently cleared.
+	 *
+	 * @param type the password type to show a value for
+	 */
+	private void showStoredValue(PasswordType type) {
+		if (passwordText == null || passwordText.isDisposed()) {
+			return;
+		}
+		List<String> stored = PasswordHistory.get(type);
+		String value = stored.isEmpty() ? profilePassword(type) : stored.get(0);
+		if (value == null || value.isBlank()) {
+			return;
+		}
+		passwordText.setText(value);
+		passwordText.setSelection(passwordText.getCharCount());
+	}
+
+	/**
+	 * @param type the password type
+	 * @return that password of the selected profile, or {@code null} without a profile or for an
+	 *         unknown type
+	 */
+	private String profilePassword(PasswordType type) {
+		Personalization perso = wizard.getSelectedPerso();
+		if (perso == null) {
+			return null;
+		}
+		Byte passwordId = switch (type) {
+		case PIN -> Tr03110.ID_PIN;
+		case CAN -> Tr03110.ID_CAN;
+		case PUK -> Tr03110.ID_PUK;
+		default -> null;
+		};
+		return passwordId == null ? null : PersonalizationHelper.getPasswordFromMasterFile(perso, passwordId);
+	}
+
+	/** @return the password type currently selected in the type selector */
+	private PasswordType selectedType() {
+		if (typeCombo == null || typeCombo.isDisposed()) {
+			return PasswordType.UNKNOWN;
+		}
+		int index = typeCombo.getSelectionIndex();
+		return index < 0 ? PasswordType.UNKNOWN : SELECTABLE_TYPES[index];
+	}
+
+	/**
+	 * Selects the given type in the selector, so the checker, the history and the offered list follow
+	 * the password the reader asks for. An unknown type leaves the user's choice untouched.
+	 *
+	 * @param type the type the reader asked for
+	 */
+	private void selectType(PasswordType type) {
+		if (typeCombo == null || typeCombo.isDisposed() || type == null || type == PasswordType.UNKNOWN) {
+			return;
+		}
+		for (int i = 0; i < SELECTABLE_TYPES.length; i++) {
+			if (SELECTABLE_TYPES[i] == type) {
+				typeCombo.select(i);
+				return;
+			}
+		}
+	}
+
+	/** Puts a picked value into the field, so it can be confirmed (or edited) as if it was typed. */
+	private void applyHistoryValue(String value) {
+		if (passwordText == null || passwordText.isDisposed() || value == null) {
+			return;
+		}
+		passwordText.setText(value);
+		passwordText.setSelection(passwordText.getCharCount());
+		passwordText.setFocus();
+	}
+
+	/**
+	 * Reloads the offered passwords for the currently requested type. The drop-down is only usable for
+	 * the Standard Reader and only while something is stored.
+	 */
+	private void refreshHistory() {
+		if (historyPicker == null || historyPicker.isDisposed()) {
+			return;
+		}
+		boolean standardReader = PreferenceConstants.ReaderType.STANDARD.equals(PreferencesHelper.getReaderType());
+		historyPicker.setItems(standardReader ? PasswordHistory.get(selectedType()) : List.of());
+		historyPicker.setEnabled(standardReader);
+	}
+
+	/**
+	 * @return whether the user may enter and save a password at all: the Standard Reader is selected and
+	 *         "Automatic Input" is unchecked, i.e. the value is not answered without the user.
+	 *         Independent of a running request, because OK also saves a password before the workflow
+	 *         asks for one.
+	 */
+	private boolean isEntryAllowed() {
+		boolean standardReader = PreferenceConstants.ReaderType.STANDARD.equals(PreferencesHelper.getReaderType());
+		boolean automaticInput = automaticInputCheckbox != null && !automaticInputCheckbox.isDisposed()
+				&& automaticInputCheckbox.getSelection();
+		return standardReader && !automaticInput;
+	}
+
+	/**
+	 * Enables or disables every label below the given composite, including the ones nested in the
+	 * input block (prompt and validation message).
+	 *
+	 * @param parent  the composite to walk
+	 * @param enabled whether the labels are enabled
+	 */
+	private static void setLabelsEnabled(Composite parent, boolean enabled) {
+		for (Control child : parent.getChildren()) {
+			if (child instanceof Label label) {
+				label.setEnabled(enabled);
+			} else if (child instanceof Composite composite) {
+				setLabelsEnabled(composite, enabled);
 			}
 		}
 	}
@@ -175,6 +411,126 @@ public class AutoPasswordPanel extends Composite {
 	public boolean isPasswordMissing() {
 		return PreferenceConstants.ReaderType.STANDARD.equals(PreferencesHelper.getReaderType())
 				&& passwordText.getText().trim().isEmpty();
+	}
+
+	/**
+	 * Highlights the input field because the reader waits for a password (PIN/CAN/PUK) to be entered
+	 * and confirmed with OK: the field flashes yellow {@value #ATTENTION_FLASHES} times and then stays
+	 * yellow until {@link #clearAttention()}.
+	 */
+	public void requestAttention() {
+		if (passwordText == null || passwordText.isDisposed()) {
+			return;
+		}
+		attentionRequested = true;
+		updateOkButtonEnablement();
+		// Two phases per flash (highlighted, plain). The sequence ends highlighted, see flashStep.
+		remainingFlashPhases = ATTENTION_FLASHES * 2;
+		flashStep();
+	}
+
+	/**
+	 * Restores the input field's regular colour once the password was entered/confirmed or nothing is
+	 * requested.
+	 */
+	public void clearAttention() {
+		attentionRequested = false;
+		remainingFlashPhases = 0;
+		applyFieldColour();
+		updateOkButtonEnablement();
+	}
+
+	/** @return {@code true} while the field is highlighted because a password is awaited */
+	public boolean isAttentionRequested() {
+		return attentionRequested;
+	}
+
+	/** One phase of the blink sequence. The last phase leaves the field in its resting colour. */
+	private void flashStep() {
+		if (passwordText == null || passwordText.isDisposed() || !attentionRequested) {
+			return;
+		}
+		if (remainingFlashPhases > 0) {
+			boolean highlighted = remainingFlashPhases % 2 == 0;
+			passwordText.setBackground(
+					highlighted ? passwordText.getDisplay().getSystemColor(SWT.COLOR_YELLOW) : null);
+			remainingFlashPhases--;
+			passwordText.getDisplay().timerExec(ATTENTION_FLASH_INTERVAL, this::flashStep);
+			return;
+		}
+		// Sequence finished: the field stays highlighted (or red if the entry is invalid).
+		applyFieldColour();
+	}
+
+	/**
+	 * Checks the entered value against the requested password and shows the result: a non-digit is an
+	 * error (red), a wrong length a warning (yellow), and the reason appears below the input row.
+	 *
+	 * @return the check result
+	 */
+	private FieldCheckResult validatePassword() {
+		if (passwordText == null || passwordText.isDisposed()) {
+			return FieldCheckResult.OK;
+		}
+		FieldCheckResult result = passwordChecker.check(passwordText.getText().trim());
+		passwordState = result.getState();
+
+		if (passwordWarning != null && !passwordWarning.isDisposed()) {
+			String reason = result.getReason();
+			passwordWarning.setText(reason);
+			passwordWarning.setToolTipText(reason.isEmpty() ? null : reason);
+			passwordWarning.getParent().layout(true, true);
+			// Let the panel (and with it the surrounding page) grow should the message wrap.
+			requestLayout();
+		}
+		applyFieldColour();
+		return result;
+	}
+
+	/**
+	 * Colours the input field: an invalid entry wins (red for a non-digit, yellow for a wrong length),
+	 * otherwise the field stays yellow while a password is awaited and plain when it is not.
+	 */
+	private void applyFieldColour() {
+		if (passwordText == null || passwordText.isDisposed()) {
+			return;
+		}
+		if (passwordState == State.ERROR) {
+			passwordText.setBackground(passwordText.getDisplay().getSystemColor(SWT.COLOR_RED));
+		} else if (passwordState == State.WARNING || attentionRequested) {
+			passwordText.setBackground(passwordText.getDisplay().getSystemColor(SWT.COLOR_YELLOW));
+		} else {
+			passwordText.setBackground(null);
+		}
+	}
+
+	/**
+	 * @param prompt the reader's prompt
+	 * @return whether it asks for a *new* password (Change PIN), which no stored value can answer
+	 */
+	private static boolean asksForNewPassword(String prompt) {
+		return prompt != null && prompt.toUpperCase().contains("NEW");
+	}
+
+	/**
+	 * @param prompt the reader's prompt, e.g. "Enter PIN"
+	 * @return the password the prompt asks for, {@link PasswordType#UNKNOWN} if it names none
+	 */
+	private static PasswordType passwordTypeOf(String prompt) {
+		if (prompt == null) {
+			return PasswordType.UNKNOWN;
+		}
+		String upper = prompt.toUpperCase();
+		if (upper.contains("PUK")) {
+			return PasswordType.PUK;
+		}
+		if (upper.contains("CAN")) {
+			return PasswordType.CAN;
+		}
+		if (upper.contains("PIN")) {
+			return PasswordType.PIN;
+		}
+		return PasswordType.UNKNOWN;
 	}
 
 	/**
@@ -198,9 +554,19 @@ public class AutoPasswordPanel extends Composite {
 		if (promptLabel == null || promptLabel.isDisposed()) {
 			return;
 		}
+		lastPrompt = prompt;
 		promptLabel.setText(prompt == null || prompt.isBlank() ? DEFAULT_PASSWORD_PROMPT : prompt);
 		promptLabel.getParent().layout(true, true);
+		selectType(passwordTypeOf(prompt));
+		// Whichever type the request switched to, the field shows that type's current value, which OK then
+		// submits and the automatic answer below uses. A prompt asking for a *new* password is left alone;
+		// there is nothing stored to answer it with.
+		if (!asksForNewPassword(prompt)) {
+			showStoredValue(selectedType());
+		}
+		refreshHistory();
 		prefill(prompt);
+		validatePassword();
 	}
 
 	/**
@@ -209,28 +575,24 @@ public class AutoPasswordPanel extends Composite {
 	 * value is ignored.
 	 */
 	private void submit() {
-		if (passwordText == null || passwordText.isDisposed()) {
+		if (passwordText == null || passwordText.isDisposed() || !isEntryAllowed()) {
 			return;
 		}
 		String value = passwordText.getText().trim();
 		if (value.isEmpty()) {
 			return;
 		}
-		// Persist the password (nodePwd/0) so it is restored on the next start.
-		persist();
-		wizard.submitStandardReaderPassword(value);
-	}
+		// Saving is what OK does in the first place. The password history is the single place PIN/CAN/PUK
+		// are stored in the preferences, so the value is restored from there on the next start as well.
+		PasswordHistory.remember(selectedType(), value);
+		refreshHistory();
 
-	/**
-	 * Writes the current password field content to the preferences as
-	 * {@code nodePwd/0}, creating the {@code de.persosim.driver.connector.ui.prefs}
-	 * file on first write. Triggered on every keyboard input in the field.
-	 */
-	private void persist() {
-		if (passwordText == null || passwordText.isDisposed()) {
-			return;
+		// Only a running request can be answered. Before the workflow asks for anything, OK just saves.
+		if (attentionRequested) {
+			// The request is answered: back to the default colours here and in the flow bar.
+			clearAttention();
+			wizard.submitStandardReaderPassword(value);
 		}
-		PasswordModelProvider.getInstance().saveAutoPassword(passwordText.getText().trim());
 	}
 
 	/**
@@ -262,24 +624,13 @@ public class AutoPasswordPanel extends Composite {
 		if (wizard.isPinManagementRequested()) {
 			return;
 		}
-		String upper = prompt.toUpperCase();
-		if (upper.contains("NEW")) {
+		if (asksForNewPassword(prompt) || passwordTypeOf(prompt) == PasswordType.UNKNOWN) {
 			return;
 		}
-		Byte passwordId = null;
-		if (upper.contains("PIN")) {
-			passwordId = Tr03110.ID_PIN;
-		} else if (upper.contains("CAN")) {
-			passwordId = Tr03110.ID_CAN;
-		} else if (upper.contains("PUK")) {
-			passwordId = Tr03110.ID_PUK;
-		}
-		if (passwordId == null) {
-			return;
-		}
-		String value = PersonalizationHelper.getPasswordFromMasterFile(perso, passwordId);
-		if (value != null) {
-			passwordText.setText(value);
+		// Exactly the value shown in the field (put there for the requested type by setPrompt or picked
+		// by the user), so the automatic answer and OK always submit the same thing.
+		String value = passwordText.getText().trim();
+		if (!value.isEmpty()) {
 			// Automatic Input + verify: provide the value so getPin() returns it directly,
 			// without the user pressing OK (same behaviour for Remote IFD and Virtual
 			// PCSC).

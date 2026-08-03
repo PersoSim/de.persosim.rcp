@@ -121,6 +121,13 @@ public class ProcessWizard {
 	/** Whether the Profile Selection page currently permits starting (a profile is selected, no edit in progress). */
 	private boolean profileReadyForStart = true;
 	/**
+	 * Whether the reader currently waits for a password (PIN/CAN/PUK) to be entered and confirmed with
+	 * OK on the Simulation page. While it does, the password field and the simulation step of the flow
+	 * bar are highlighted yellow.
+	 */
+	private boolean passwordRequestPending;
+
+	/**
 	 * Whether the selected technology's comm was started already. It is not started at application
 	 * startup (see {@link ReaderPart#prepareReaderType}) but on the first visit of the Technology
 	 * Selection page or when the simulation is started. A comm stopped afterwards stays stopped until
@@ -567,6 +574,9 @@ public class ProcessWizard {
 	}
 
 	public void startSimulation() {
+		// A new run starts without a pending password request.
+		clearPasswordRequest();
+
 		// A profile must be selected/loaded before the simulation can start.
 		// Otherwise send the user back to the Profile Selection page.
 		if (!profileSelected) {
@@ -601,10 +611,12 @@ public class ProcessWizard {
 					// Standard Reader (Remote IFD or Virtual PCSC Driver): focus/prefill the
 					// Simulation password field whenever the reader requests a password (PIN/CAN/PUK).
 					readerPart.setPasswordRequestListener(this::handlePasswordRequest);
+					readerPart.setPasswordRequestFinishedListener(this::handlePasswordRequestFinished);
 				} else {
 					// Any other reader keeps the previous behaviour. The PIN/CAN/PUK entered
 					// on the Simulation page is not used.
 					readerPart.setPasswordRequestListener(null);
+					readerPart.setPasswordRequestFinishedListener(null);
 				}
 			}
 			// (Re)start the selected technology's comm so Start Simulation works uniformly
@@ -703,8 +715,50 @@ public class ProcessWizard {
 			if (!parent.isDisposed()) {
 				simulation.setPasswordPrompt(prompt);
 				simulation.focusAutoPassword();
+				if (asksForPassword(prompt)) {
+					// The user has to act: flash the input field and mark the simulation step.
+					simulation.requestPasswordAttention();
+					setPasswordRequestPending(true);
+				} else {
+					// The reader shows something else, so nothing is awaited right now.
+					clearPasswordRequest();
+				}
 			}
 		});
+	}
+
+	/**
+	 * Invoked when the reader's password request ended (the value was delivered, also via Automatic
+	 * Input, the entry was cancelled or the request aborted), i.e. the protocol carries on. Restores
+	 * the default colours of the password field and the flow bar. May run off the UI thread.
+	 */
+	private void handlePasswordRequestFinished() {
+		if (parent.isDisposed()) {
+			return;
+		}
+		parent.getDisplay().asyncExec(() -> {
+			if (!parent.isDisposed()) {
+				clearPasswordRequest();
+			}
+		});
+	}
+
+	/** Drops the password highlighting of the input field and the flow bar. */
+	private void clearPasswordRequest() {
+		setPasswordRequestPending(false);
+		simulation.clearPasswordAttention();
+	}
+
+	/**
+	 * @param prompt the text the reader displays
+	 * @return whether it asks for a password the user has to enter (PIN, CAN or PUK)
+	 */
+	private static boolean asksForPassword(String prompt) {
+		if (prompt == null) {
+			return false;
+		}
+		String upper = prompt.toUpperCase();
+		return upper.contains("PIN") || upper.contains("CAN") || upper.contains("PUK");
 	}
 
 	public void stopSimulation() {
@@ -730,6 +784,8 @@ public class ProcessWizard {
 		}
 
 		if (stopped) {
+			// No password request is pending.
+			clearPasswordRequest();
 			setStartSimulationText(START_SIMULATION);
 			setSimulation(SIMULATION_STOPPED);
 		} else {
@@ -779,6 +835,7 @@ public class ProcessWizard {
 	public void setSimulation(String status) {
 		flowLabels[2].setText(status);
 		flowLabels[2].setToolTipText(status);
+		applyPasswordRequestState();
 		flowLabels[2].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
 	}
@@ -899,6 +956,9 @@ public class ProcessWizard {
 		if (index == TECHNOLOGY_SELECTION_PAGE_INDEX) {
 			return configStateColor();
 		}
+		if (index == SIMULATION_PAGE_INDEX) {
+			return passwordRequestPending ? flowDisplay().getSystemColor(SWT.COLOR_YELLOW) : null;
+		}
 		return null;
 	}
 
@@ -964,7 +1024,32 @@ public class ProcessWizard {
 	 * @param password the password value entered by the user
 	 */
 	public void submitStandardReaderPassword(String password) {
+		// Password entered and confirmed: drop the highlighting again.
+		setPasswordRequestPending(false);
 		getReaderPart().submitPassword(password);
+	}
+
+	/**
+	 * Marks (or unmarks) the simulation step of the flow bar while a password is awaited: the dot
+	 * turns yellow and the label keeps its black text on a yellow box, exactly like the warning
+	 * marking of the other steps.
+	 *
+	 * @param pending whether the reader waits for a password
+	 */
+	private void setPasswordRequestPending(boolean pending) {
+		passwordRequestPending = pending;
+		applyPasswordRequestState();
+	}
+
+	/** Applies the current password-request state to the simulation step's label and dot. */
+	private void applyPasswordRequestState() {
+		if (flowLabels[SIMULATION_PAGE_INDEX] == null || flowLabels[SIMULATION_PAGE_INDEX].isDisposed()) {
+			return;
+		}
+		flowLabels[SIMULATION_PAGE_INDEX].setBackground(stepMarkColor(SIMULATION_PAGE_INDEX));
+		if (flowCanvas != null && !flowCanvas.isDisposed()) {
+			flowCanvas.redraw();
+		}
 	}
 
 	/**

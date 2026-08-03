@@ -34,6 +34,7 @@ import org.globaltester.logging.tags.LogTag;
 import org.osgi.framework.Bundle;
 
 import de.persosim.rcp.dialogs.PersoSimFileDialog;
+import de.persosim.rcp.utils.ProfileHistory;
 import de.persosim.simulator.CommandParser;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.DefaultPersonalization;
@@ -108,11 +109,22 @@ public class ProfileSelection extends Composite {
 
 	private Button predefinedPersoTemplate;
 	private Button predefinedUbPersoTemplate;
+	/** Offers the profiles selected last, across all sources. See {@link ProfileHistory}. */
+	private Button favouriteProfile;
 	private Button persoFromFile;
 
 	private final ProcessWizard wizard;
 
 	private List<ProfileMetadata> profileMetadataList = new ArrayList<>();
+
+	/**
+	 * The profiles currently offered under "Favourite Profile", in the order of the dropdown. The
+	 * selection is resolved by index, because two favourites may share a file name.
+	 */
+	private List<ProfileMetadata> favouriteMetadataList = new ArrayList<>();
+
+	/** Folder of the profiles shipped with the simulator bundle, used to spot bundled favourites. */
+	private String profilesRootPath = "";
 
 	/** The personalization of the currently selected profile, or {@code null} if none is selected. */
 	private DefaultPersonalization selectedPerso;
@@ -176,6 +188,7 @@ public class ProfileSelection extends Composite {
 			File folder = new File(resolvedUrl.getFile());
 
 			if (folder.isDirectory()) {
+				profilesRootPath = folder.getAbsolutePath().trim().replace("\\", "/");
 				profileMetadataList = populateProfileList(folder);
 			}
 		} catch (IOException e) {
@@ -221,10 +234,12 @@ public class ProfileSelection extends Composite {
 		ubProfiles = profileMetadataList.stream().map(ProfileMetadata::getFileName)
 				.filter(name -> name.startsWith(UB_PROFILE_PREFIX)).toArray(String[]::new);
 
-		// The two predefined-template radios sit directly one below the other, and a single dropdown follows.
+		// The three list-based sources (default, UB, favourites) sit directly one below the other. The
+		// single dropdown below them offers whichever set the active radio selects.
 		predefinedPersoTemplate = new Button(leftComposite, SWT.RADIO);
-		predefinedPersoTemplate.setText("Predefined Perso Template");
-		predefinedPersoTemplate.setToolTipText("Use a predefined personalization template");
+		predefinedPersoTemplate.setText("Default profile  "); // SWT-RADIO-Button-Clipping-Bug: do not remove trailing
+																// spaces!
+		predefinedPersoTemplate.setToolTipText("Use one of the default profiles shipped with PersoSim");
 		predefinedPersoTemplate.setSelection(true);
 		predefinedPersoTemplate.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
 			if (predefinedPersoTemplate.getSelection()) {
@@ -233,11 +248,23 @@ public class ProfileSelection extends Composite {
 		}));
 
 		predefinedUbPersoTemplate = new Button(leftComposite, SWT.RADIO);
-		predefinedUbPersoTemplate.setText("Predefined UB Perso Template");
-		predefinedUbPersoTemplate.setToolTipText("Use a predefined UB personalization template");
+		predefinedUbPersoTemplate.setText("Default UB profile  "); // SWT-RADIO-Button-Clipping-Bug: do not remove
+																	// trailing spaces!
+		predefinedUbPersoTemplate.setToolTipText("Use one of the default UB profiles shipped with PersoSim");
 		predefinedUbPersoTemplate.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
 			if (predefinedUbPersoTemplate.getSelection()) {
 				showPredefinedProfiles(true);
+			}
+		}));
+
+		favouriteProfile = new Button(leftComposite, SWT.RADIO);
+		favouriteProfile.setText("Favourite Profile  "); // SWT-RADIO-Button-Clipping-Bug: do not remove trailing
+														// spaces!
+		favouriteProfile.setToolTipText(
+				"Offer the " + ProfileHistory.MAX_ENTRIES + " profiles selected last, most recent first");
+		favouriteProfile.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+			if (favouriteProfile.getSelection()) {
+				showFavouriteProfiles();
 			}
 		}));
 
@@ -258,6 +285,11 @@ public class ProfileSelection extends Composite {
 		profileCombo.setLayoutData(comboData);
 		profileCombo.setToolTipText("Available profiles: " + String.join(", ", nonUbProfiles));
 		profileCombo.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+			if (favouriteProfile.getSelection()) {
+				// The favourites are resolved by index, since two of them may share a file name.
+				onFavouriteSelected(profileCombo.getSelectionIndex());
+				return;
+			}
 			String selected = profileCombo.getText().trim();
 			if (!selected.isEmpty()) {
 				onProfileSelected(selected);
@@ -265,8 +297,9 @@ public class ProfileSelection extends Composite {
 		}));
 
 		persoFromFile = new Button(leftComposite, SWT.RADIO);
-		persoFromFile.setText("Perso from file ");
-		persoFromFile.setToolTipText("Load a personalization profile from disk (open file dialog)");
+		persoFromFile.setText("Profile from file  "); // SWT-RADIO-Button-Clipping-Bug: do not remove trailing
+															  // spaces!
+		persoFromFile.setToolTipText("Load a profile from disk (open file dialog)");
 		persoFromFile.addSelectionListener(new SelectionAdapter() {
 			@Override
 			public void widgetSelected(SelectionEvent e) {
@@ -457,13 +490,13 @@ public class ProfileSelection extends Composite {
 					"Could not save the profile to '" + targetPath + "':\n" + ex.getMessage());
 			return;
 		}
-		// The just-saved file is now the selected profile source: switch to "Perso from file",
+		// The just-saved file is now the selected profile source: switch to "Profile from file",
 		// show its path under "Selected File" and its name in the flow bar / Retrieved Data header.
 		selectSavedFile(targetPath);
 	}
 
 	/**
-	 * Switches the profile source to "Perso from file" pointing at the just-saved file: selects the
+	 * Switches the profile source to "Profile from file" pointing at the just-saved file: selects the
 	 * radio, fills the "Selected File" field, and sets the file name in the flow bar and the Retrieved
 	 * Data header. The Retrieved Data already shows the adapted (edited) profile, so it is not
 	 * reloaded here.
@@ -474,6 +507,7 @@ public class ProfileSelection extends Composite {
 		ProfileMetadata metadata = new ProfileMetadata(targetPath.trim().replace("\\", "/"), false);
 		predefinedPersoTemplate.setSelection(false);
 		predefinedUbPersoTemplate.setSelection(false);
+		favouriteProfile.setSelection(false);
 		persoFromFile.setSelection(true);
 		clearProfileCombos();
 		wizard.setProfileSelection(metadata.getFileName());
@@ -521,24 +555,52 @@ public class ProfileSelection extends Composite {
 
 	private void onProfileSelected(String profileName) {
 		// Selecting a profile from a dropdown implies one of the predefined-template sources;
-		// UB profiles belong to the "Predefined UB Perso Template" radio, all others to the
-		// "Predefined Perso Template" radio. Switch the radio group accordingly (SWT does not
+		// UB profiles belong to the "Default UB profile" radio, all others to the
+		// "Default profile" radio. Switch the radio group accordingly (SWT does not
 		// deselect sibling radios on programmatic setSelection, so do it manually).
 		boolean isUbProfile = profileName.startsWith(UB_PROFILE_PREFIX);
 		predefinedPersoTemplate.setSelection(!isUbProfile);
 		predefinedUbPersoTemplate.setSelection(isUbProfile);
+		favouriteProfile.setSelection(false);
 		persoFromFile.setSelection(false);
-
-		wizard.setProfileSelection(profileName);
-		retrievedData.setProfileName(profileName);
-		if (profileFile != null) {
-			String absolutePath = profileMetadataList.stream().filter(n -> profileName.equals(n.getFileName()))
-					.map(ProfileMetadata::getAbsolutePath).findFirst().orElse("");
-			setProfileFileText(absolutePath); // full path in tooltip
-		}
 
 		ProfileMetadata metadata = profileMetadataList.stream().filter(n -> profileName.equals(n.getFileName()))
 				.findFirst().orElse(null);
+		applySelectedProfile(metadata, profileName);
+	}
+
+	/**
+	 * Applies the profile picked under "Favourite Profile".
+	 *
+	 * @param index the index within the dropdown, i.e. within {@link #favouriteMetadataList}
+	 */
+	private void onFavouriteSelected(int index) {
+		if (index < 0 || index >= favouriteMetadataList.size()) {
+			return;
+		}
+		predefinedPersoTemplate.setSelection(false);
+		predefinedUbPersoTemplate.setSelection(false);
+		favouriteProfile.setSelection(true);
+		persoFromFile.setSelection(false);
+
+		ProfileMetadata metadata = favouriteMetadataList.get(index);
+		applySelectedProfile(metadata, metadata.getFileName());
+	}
+
+	/**
+	 * Loads and shows the given profile and records it as the most recently selected one, so it is
+	 * offered under "Favourite Profile" next time.
+	 *
+	 * @param metadata    the profile to apply, or {@code null} if the name could not be resolved
+	 * @param profileName the name shown in the wizard and the Retrieved Data header
+	 */
+	private void applySelectedProfile(ProfileMetadata metadata, String profileName) {
+		wizard.setProfileSelection(profileName);
+		retrievedData.setProfileName(profileName);
+		if (profileFile != null) {
+			setProfileFileText(metadata == null ? "" : metadata.getAbsolutePath()); // full path in tooltip
+		}
+
 		if (metadata == null) {
 			// If nothing can be loaded for that name, treat it as "no profile selected" so the previously
 			// shown data is cleared.
@@ -551,19 +613,82 @@ public class ProfileSelection extends Composite {
 			MessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '" + metadata.getAbsolutePath()
 					+ "' could not be loaded.\n\nPlease load a valid profile!");
 			handleNoProfileSelected();
+			return;
 		}
+		rememberSelectedProfile(metadata.getAbsolutePath());
 		updateRightArea(perso);
 	}
 
 	/**
+	 * Records a successfully loaded profile in the {@link ProfileHistory} and keeps the favourites
+	 * dropdown in sync while it is the active source.
+	 *
+	 * @param absolutePath the profile's absolute path
+	 */
+	private void rememberSelectedProfile(String absolutePath) {
+		ProfileHistory.remember(absolutePath);
+		if (favouriteProfile.getSelection()) {
+			// Rebuild the list so the just-selected profile is at the top, keeping it selected.
+			showFavouriteProfiles(absolutePath);
+		}
+	}
+
+	/** Offers the profiles selected last and applies the first one. */
+	private void showFavouriteProfiles() {
+		showFavouriteProfiles(null);
+	}
+
+	/**
+	 * Fills the dropdown with the profiles selected last, most recent first.
+	 *
+	 * @param pathToSelect the profile to keep selected, or {@code null} to apply the most recent one
+	 */
+	private void showFavouriteProfiles(String pathToSelect) {
+		favouriteMetadataList = new ArrayList<>();
+		for (String path : ProfileHistory.get()) {
+			// Prefer the metadata of the bundled profiles (they are created with their overlay profile
+			// applied). Everything else is a file the user picked and is loaded as such.
+			favouriteMetadataList.add(profileMetadataList.stream()
+					.filter(candidate -> path.equals(candidate.getAbsolutePath())).findFirst()
+					.orElseGet(() -> new ProfileMetadata(path, path.startsWith(profilesRootPath))));
+		}
+
+		String[] items = favouriteMetadataList.stream().map(ProfileMetadata::getFileName).toArray(String[]::new);
+		profileCombo.setItems(items);
+		profileCombo.setToolTipText(favouriteMetadataList.isEmpty() ? "No profile selected yet"
+				: "Profiles selected last: " + favouriteMetadataList.stream().map(ProfileMetadata::getAbsolutePath)
+						.reduce((a, b) -> a + ", " + b).orElse(""));
+		if (items.length == 0) {
+			profileCombo.deselectAll();
+			return;
+		}
+
+		int index = 0;
+		if (pathToSelect != null) {
+			for (int i = 0; i < favouriteMetadataList.size(); i++) {
+				if (pathToSelect.equals(favouriteMetadataList.get(i).getAbsolutePath())) {
+					index = i;
+					break;
+				}
+			}
+		}
+		profileCombo.select(index);
+		if (pathToSelect == null) {
+			// Freshly switched to the favourites: apply the most recent profile.
+			onFavouriteSelected(index);
+		}
+	}
+
+	/**
 	 * Clears the predefined-template dropdown selection. When neither predefined radio is selected
-	 * (e.g. the "Perso from file" source is active), the dropdown is emptied entirely so it offers no
+	 * (e.g. the "Profile from file" source is active), the dropdown is emptied entirely so it offers no
 	 * profiles until a predefined radio is chosen again.
 	 */
 	private void clearProfileCombos() {
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
-		if (!predefinedPersoTemplate.getSelection() && !predefinedUbPersoTemplate.getSelection()) {
+		if (!predefinedPersoTemplate.getSelection() && !predefinedUbPersoTemplate.getSelection()
+				&& !favouriteProfile.getSelection()) {
 			profileCombo.setItems(new String[0]);
 			profileCombo.setToolTipText("");
 		}
@@ -600,7 +725,10 @@ public class ProfileSelection extends Composite {
 				MessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '"
 						+ metadata.getAbsolutePath() + "' could not be loaded.\n\nPlease load a valid profile!");
 				handleNoProfileSelected();
+				return;
 			}
+			// A profile loaded from a file counts for the favourites just like a predefined one.
+			rememberSelectedProfile(metadata.getAbsolutePath());
 			updateRightArea(perso);
 		} else {
 			// File dialog cancelled with no file chosen: no profile is selected.

@@ -355,6 +355,7 @@ public class RetrievedDataPanel extends Composite {
 			return;
 		}
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
+		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_JSON_EXPORT);
 		fileDialog.setText("Export profile to JSON");
 		fileDialog.setFilterExtensions(new String[] { "*.json", "*.*" });
 		fileDialog.setFilterNames(new String[] { "JSON files (*.json)", "All files (*.*)" });

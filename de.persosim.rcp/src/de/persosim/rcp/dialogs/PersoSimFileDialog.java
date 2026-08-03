@@ -63,6 +63,8 @@ public class PersoSimFileDialog extends Dialog {
 	public static final String MEMORY_PROFILES = "PROFILES";
 	/** Own path memory of the trust point dialogs (import / save a {@code .cvcert}). */
 	public static final String MEMORY_TRUST_POINTS = "TRUSTPOINTS";
+	/** Own path memory of the "Export to JSON" dialog. */
+	public static final String MEMORY_JSON_EXPORT = "JSONEXPORT";
 	/** Own path memory of the DS certificate / DS key dialogs of the signature settings. */
 	public static final String MEMORY_DS_FILES = "DSFILES";
 	/** Own path memory of the Municipality ID (DG18) binary load / save dialogs. */

@@ -21,6 +21,12 @@ public class Simulation extends Composite {
 	private AutoPasswordPanel autoPasswordPanel;
 	private RetrievedDataPanel retrievedData;
 
+	/**
+	 * The profile whose data are currently shown in the Retrieved Data view. They are read only once
+	 * per profile, see {@link #refreshCredentials()}.
+	 */
+	private Personalization displayedPerso;
+
 	public Simulation(Composite parent, int style, ProcessWizard wizard) {
 		super(parent, style);
 		this.wizard = wizard;
@@ -119,12 +125,20 @@ public class Simulation extends Composite {
 	}
 
 	/**
+	 * Clears the note which profile's data are on display, so the next
+	 * {@link #refreshCredentials()} reads the profile data again. Called when the profile selection
+	 * changed.
+	 */
+	public void invalidateDisplayedData() {
+		displayedPerso = null;
+	}
+
+	/**
 	 * Refreshes the live credential-counter status of the running simulation and keeps the Retrieved
 	 * Data view in sync with the selected profile.
 	 */
 	public void refreshCredentials() {
-  Personalization perso;
-		perso = wizard.getSelectedPerso();
+		Personalization perso = wizard.getSelectedPerso();
 		if (credentialStatusPanel != null && !credentialStatusPanel.isDisposed()) {
 			// The perso decides whether anything is shown at all. The name is only used in the warning.
 			credentialStatusPanel.setPerso(perso);
@@ -135,9 +149,15 @@ public class Simulation extends Composite {
 			autoPasswordPanel.clearPassword();
 		}
 		if (retrievedData != null && !retrievedData.isDisposed()) {
-			// Keep the Retrieved Data view in sync with the selected profile
-			// (null clears it), including the profile name shown in its header.
-			retrievedData.update(perso);
+			// Keep the Retrieved Data view in sync with the selected profile (null clears it),
+			// including the profile name shown in its header. The profile data are read only once per
+			// selected profile: once it is loaded into the running simulator, its object tree
+			// enforces the files' reading conditions, so a re-read would blank every protected data
+			// group. The credential status above is refreshed every time, since those are the live values.
+			if (perso != displayedPerso) {
+				retrievedData.update(perso);
+				displayedPerso = perso;
+			}
 			retrievedData.setProfileName(perso == null ? null : wizard.getSelectedProfileName());
 		}
 	}

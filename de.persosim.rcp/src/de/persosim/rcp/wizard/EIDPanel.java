@@ -1292,8 +1292,12 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			extractPrimitiveStrings(joiner, obj);
 			dgContent = joiner.toString();
 		} catch (AccessDeniedException e) {
-			logException(e.getMessage(), e, LogLevel.ERROR,
-					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+			// Once the profile is loaded into the running simulator, its object tree leaves the
+			// personalization life-cycle phase and enforces the files' reading conditions: a protected
+			// data group (e.g. one requiring Terminal Authentication) can then no longer be read just to
+			// display it. That is expected here and not an error. The field stays empty.
+			BasicLogger.log("Data group " + fidAsString + " is not readable for display: " + e.getMessage(),
+					LogLevel.DEBUG, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
 		}
 		return dgContent;
 	}

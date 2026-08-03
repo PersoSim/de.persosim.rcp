@@ -1,5 +1,8 @@
 package de.persosim.rcp.wizard;
 
+import java.io.StringReader;
+import java.io.StringWriter;
+
 import org.eclipse.e4.ui.di.UISynchronize;
 import org.eclipse.e4.ui.model.application.ui.basic.MPart;
 import org.eclipse.e4.ui.workbench.modeling.EPartService;
@@ -20,6 +23,7 @@ import org.eclipse.swt.widgets.Layout;
 import org.eclipse.swt.widgets.Shell;
 
 import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
@@ -28,6 +32,7 @@ import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.PersoSim;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
 import de.persosim.simulator.perso.Personalization;
+import de.persosim.simulator.perso.PersonalizationFactory;
 import de.persosim.simulator.preferences.PreferenceConstants;
 import de.persosim.simulator.preferences.PreferenceConstants.ReaderType;
 import jakarta.inject.Inject;
@@ -115,6 +120,14 @@ public class ProcessWizard {
 	private final Button btnStartSimulation;
 	/** Whether the Profile Selection page currently permits starting (a profile is selected, no edit in progress). */
 	private boolean profileReadyForStart = true;
+	/**
+	 * Whether the selected technology's comm was started already. It is not started at application
+	 * startup (see {@link ReaderPart#prepareReaderType}) but on the first visit of the Technology
+	 * Selection page or when the simulation is started. A comm stopped afterwards stays stopped until
+	 * the simulation is started again.
+	 */
+	private boolean technologyStarted;
+
 	/**
 	 * Most severe check state of the technology configuration shown on the Technology Selection page.
 	 * Anything but {@link State#OK} blocks the start and colours the technology step of the flow bar.
@@ -467,6 +480,12 @@ public class ProcessWizard {
 			simulation.refreshCredentials();
 		}
 
+		// The technology is not started at application startup, so start it now that the
+		// user looks at it.
+		if (index == TECHNOLOGY_SELECTION_PAGE_INDEX) {
+			ensureTechnologyStarted();
+		}
+
 		currentIndex = index;
 		stackLayout.topControl = pages[index];
 		selectionLabel.setText(selectionTitles[index]);
@@ -558,6 +577,11 @@ public class ProcessWizard {
 			return;
 		}
 
+		// Show the profile data on the Simulation page while the profile is still readable: loading it
+		// into the simulator activates its object tree, after which protected data groups can no longer
+		// be read for display (Simulation keeps this snapshot).
+		simulation.refreshCredentials();
+
 		// Load the selected profile into the running simulator so the simulation and the live
 		// credential-status view reflect the chosen profile (fresh card state), not the
 		// default profile loaded at startup.
@@ -586,6 +610,7 @@ public class ProcessWizard {
 			// (Re)start the selected technology's comm so Start Simulation works uniformly
 			// for Remote IFD, Virtual PCSC Driver, VSmartcard and CL Verify A.
 			readerPart.restartReader();
+			technologyStarted = true;
 			// Only reflect "started" once the comm is actually running.
 			started = readerPart.isCommRunning();
 		} else {
@@ -617,9 +642,46 @@ public class ProcessWizard {
 		}
 		de.persosim.simulator.Activator simulatorActivator = de.persosim.simulator.Activator.getDefault();
 		PersoSim sim = simulatorActivator == null ? null : simulatorActivator.getSim();
-		if (sim != null) {
-			sim.loadPersonalization(perso);
+		if (sim == null) {
+			return;
 		}
+		Personalization forSimulator = copyForSimulator(perso);
+		if (forSimulator == null) {
+			// Keep the simulator on the profile it already runs. The wizard's instance must not be
+			// handed over, see copyForSimulator.
+			return;
+		}
+		sim.loadPersonalization(forSimulator);
+	}
+
+	/**
+	 * Copies the profile for the simulator, because loading activates the object tree: afterwards
+	 * {@code setSecStatus} is denied ("cannot be set after leaving the personalization phase"), so the
+	 * same instance cannot be loaded a second time, as every further "Start Simulation" would do. The
+	 * wizard therefore keeps its own instance (still editable and fully readable for the Retrieved Data
+	 * view) and each start gets a fresh copy with a fresh card state.
+	 * <p>
+	 * The copy is the XStream round trip that also writes/reads the {@code .perso} files, so unsaved
+	 * edits are copied along.
+	 *
+	 * @param perso the profile shown in the wizard
+	 * @return the copy, or {@code null} if it could not be created
+	 */
+	private static Personalization copyForSimulator(Personalization perso) {
+		try {
+			StringWriter writer = new StringWriter();
+			PersonalizationFactory.marshal(perso, writer);
+			Object copy = PersonalizationFactory.unmarshal(new StringReader(writer.toString()));
+			if (copy instanceof Personalization copiedPerso) {
+				return copiedPerso;
+			}
+			BasicLogger.log(ProcessWizard.class,
+					"Copy of the selected profile is not a personalization: " + copy, LogLevel.WARN);
+		} catch (RuntimeException e) {
+			BasicLogger.logException(ProcessWizard.class, "Selected profile could not be copied for the simulator", e,
+					LogLevel.WARN);
+		}
+		return null;
 	}
 
 	/**
@@ -687,6 +749,10 @@ public class ProcessWizard {
 		boolean noProfile = name == null || name.isBlank();
 		profileSelected = !noProfile;
 		selectedProfileName = noProfile ? null : name;
+		if (simulation != null) {
+			// A different profile (or none) must be read again on the Simulation page.
+			simulation.invalidateDisplayedData();
+		}
 		String text = PROFILE_LABEL_PREFIX + (noProfile ? NO_PROFILE_SELECTED : name);
 		flowLabels[0].setText(text);
 		flowLabels[0].setToolTipText(text);
@@ -864,6 +930,19 @@ public class ProcessWizard {
 	/** @return the display to take the marking colours from, also usable before the canvas exists. */
 	private Display flowDisplay() {
 		return flowCanvas != null && !flowCanvas.isDisposed() ? flowCanvas.getDisplay() : parent.getDisplay();
+	}
+
+	/**
+	 * Starts the comm of the technology restored from the preferences, unless it was started before.
+	 * At application startup only the reader UI is prepared, so PersoSim does not occupy ports or
+	 * hardware until the user asks for the technology.
+	 */
+	private void ensureTechnologyStarted() {
+		if (technologyStarted) {
+			return;
+		}
+		technologyStarted = true;
+		getReaderPart().switchReaderType(PreferencesHelper.getReaderType(), PreferencesHelper.getComm(), false);
 	}
 
 	/** Applies the collected conditions to the "Start Simulation" button's enablement. */

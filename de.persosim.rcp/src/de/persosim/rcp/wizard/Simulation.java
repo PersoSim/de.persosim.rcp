@@ -16,7 +16,6 @@ public class Simulation extends Composite {
 	 * panel.
 	 */
 
-
 	private CredentialStatusPanel credentialStatusPanel;
 	private AutoPasswordPanel autoPasswordPanel;
 	private RetrievedDataPanel retrievedData;
@@ -100,17 +99,6 @@ public class Simulation extends Composite {
 	}
 
 	/**
-	 * @return {@code true} if the Standard Reader is selected (i.e. the password
-	 *         panel is active) but no password has been entered yet.
-	 */
-	public boolean isStandardReaderPasswordMissing() {
-		return autoPasswordPanel.isPasswordMissing();
-	}
-
-	/**
-	 * Moves keyboard focus to the password input field.
-	 */
-	/**
 	 * Highlights the password field because the reader waits for a password to be entered and
 	 * confirmed (flashes yellow, then stays yellow).
 	 */
@@ -123,6 +111,7 @@ public class Simulation extends Composite {
 		autoPasswordPanel.clearAttention();
 	}
 
+	/** Moves keyboard focus to the password input field. */
 	public void focusAutoPassword() {
 		autoPasswordPanel.focusPassword();
 	}

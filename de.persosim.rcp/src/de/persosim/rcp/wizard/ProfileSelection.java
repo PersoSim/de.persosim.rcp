@@ -34,11 +34,11 @@ import org.globaltester.logging.tags.LogTag;
 import org.osgi.framework.Bundle;
 
 import de.persosim.rcp.dialogs.PersoSimFileDialog;
-import de.persosim.rcp.utils.ProfileHistory;
 import de.persosim.simulator.CommandParser;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.DefaultPersonalization;
 import de.persosim.simulator.perso.PersonalizationFactory;
+import de.persosim.simulator.preferences.ProfileHistory;
 
 class ProfileMetadata {
 	private final String absolutePath;

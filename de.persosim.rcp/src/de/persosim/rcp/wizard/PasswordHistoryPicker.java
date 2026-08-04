@@ -129,11 +129,15 @@ public class PasswordHistoryPicker extends Composite {
 		});
 		popup.addListener(SWT.Deactivate, e -> closePopup());
 
-		Point preferred = table.computeSize(SWT.DEFAULT, SWT.DEFAULT);
+		// The width of the longest entry decides: the column is set to it explicitly (pack() can come out a
+		// few pixels short), and the shell adds borders plus the vertical scrollbar, which claims client
+		// width even while it is not visible and would otherwise cut the entries off ("50054...").
+		int columnWidth = Math.max(column.getWidth(), measureWidestEntry(table) + ROW_TEXT_PADDING);
+		column.setWidth(columnWidth);
 		boolean scrolls = entries.size() > MAX_VISIBLE_ROWS;
-		int width = computePopupWidth(table, Math.max(preferred.x, column.getWidth()), scrolls);
+		int width = columnWidth + 2 * table.getBorderWidth() + SCROLLBAR_ALLOWANCE;
 		int height = scrolls ? MAX_VISIBLE_ROWS * table.getItemHeight() + 2 * table.getBorderWidth() + 4
-				: preferred.y;
+				: table.computeSize(SWT.DEFAULT, SWT.DEFAULT).y;
 		// Below the button, aligned to its right edge, and kept on screen.
 		Point location = toDisplay(getSize().x - width, getSize().y);
 		int screenLeft = getDisplay().getClientArea().x;
@@ -141,15 +145,17 @@ public class PasswordHistoryPicker extends Composite {
 		int x = Math.max(screenLeft, Math.min(location.x, screenRight - width));
 		popup.setBounds(x, location.y, width, height);
 		popup.open();
+		// Now that the table has its real client area, let the column use all of it: no entry can be
+		// clipped, and the selection highlight spans the full row.
+		column.setWidth(Math.max(columnWidth, table.getClientArea().width));
 		table.setFocus();
 	}
 
 	/**
-	 * @param preferredWidth the table's own preferred width (packed column included)
-	 * @param scrolls        whether a vertical scrollbar is shown
-	 * @return a width just wide enough for the longest value, so no entry is cut off
+	 * @param table the popup's table, whose font is the one its rows are drawn in
+	 * @return the width of the longest entry's text
 	 */
-	private int computePopupWidth(Table table, int preferredWidth, boolean scrolls) {
+	private int measureWidestEntry(Table table) {
 		int textWidth = 0;
 		GC gc = new GC(table);
 		try {
@@ -160,8 +166,7 @@ public class PasswordHistoryPicker extends Composite {
 		} finally {
 			gc.dispose();
 		}
-		int width = Math.max(textWidth + ROW_TEXT_PADDING + 2 * table.getBorderWidth(), preferredWidth);
-		return scrolls ? width + SCROLLBAR_ALLOWANCE : width;
+		return textWidth;
 	}
 
 	private void choose(TableItem item) {

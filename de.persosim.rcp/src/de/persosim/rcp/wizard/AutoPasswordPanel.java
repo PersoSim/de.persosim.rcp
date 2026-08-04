@@ -219,8 +219,7 @@ public class AutoPasswordPanel extends Composite {
 	 * clears them.
 	 */
 	public void updateStatus() {
-		PreferenceConstants.ReaderType lastReaderType = PreferencesHelper.getReaderType();
-		if (PreferenceConstants.ReaderType.STANDARD.equals(lastReaderType)) {
+		if (isStandardReader()) {
 			// Activate Panel
 			setEnabled(true);
 			passwordText.setEnabled(true);
@@ -240,6 +239,8 @@ public class AutoPasswordPanel extends Composite {
 		} else {
 			// Deactivate Panel and all Components
 			setEnabled(false);
+			// This panel requests no password now, so drop any highlighting.
+			clearAttention();
 			passwordText.setEnabled(false);
 			typeCombo.setEnabled(false);
 			automaticInputCheckbox.setEnabled(false);
@@ -369,7 +370,7 @@ public class AutoPasswordPanel extends Composite {
 		if (historyPicker == null || historyPicker.isDisposed()) {
 			return;
 		}
-		boolean standardReader = PreferenceConstants.ReaderType.STANDARD.equals(PreferencesHelper.getReaderType());
+		boolean standardReader = isStandardReader();
 		historyPicker.setItems(standardReader ? PasswordHistory.get(selectedType()) : List.of());
 		historyPicker.setEnabled(standardReader);
 	}
@@ -381,10 +382,14 @@ public class AutoPasswordPanel extends Composite {
 	 *         asks for one.
 	 */
 	private boolean isEntryAllowed() {
-		boolean standardReader = PreferenceConstants.ReaderType.STANDARD.equals(PreferencesHelper.getReaderType());
 		boolean automaticInput = automaticInputCheckbox != null && !automaticInputCheckbox.isDisposed()
 				&& automaticInputCheckbox.getSelection();
-		return standardReader && !automaticInput;
+		return isStandardReader() && !automaticInput;
+	}
+
+	/** @return whether the Standard Reader is selected, i.e. this panel's password is used at all */
+	private static boolean isStandardReader() {
+		return PreferenceConstants.ReaderType.STANDARD.equals(PreferencesHelper.getReaderType());
 	}
 
 	/**
@@ -402,15 +407,6 @@ public class AutoPasswordPanel extends Composite {
 				setLabelsEnabled(composite, enabled);
 			}
 		}
-	}
-
-	/**
-	 * @return {@code true} if the Standard Reader is selected (i.e. the password
-	 *         panel is active) but no password has been entered yet.
-	 */
-	public boolean isPasswordMissing() {
-		return PreferenceConstants.ReaderType.STANDARD.equals(PreferencesHelper.getReaderType())
-				&& passwordText.getText().trim().isEmpty();
 	}
 
 	/**
@@ -472,7 +468,10 @@ public class AutoPasswordPanel extends Composite {
 		if (passwordText == null || passwordText.isDisposed()) {
 			return FieldCheckResult.OK;
 		}
-		FieldCheckResult result = passwordChecker.check(passwordText.getText().trim());
+		// Only the Standard Reader takes a PIN/CAN/PUK from this panel. For a Basic Reader (or any other
+		// type) there is nothing to check, so neither a message nor a colour must appear.
+		FieldCheckResult result = isStandardReader() ? passwordChecker.check(passwordText.getText().trim())
+				: FieldCheckResult.OK;
 		passwordState = result.getState();
 
 		if (passwordWarning != null && !passwordWarning.isDisposed()) {

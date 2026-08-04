@@ -1,0 +1,11 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: PersoSim RCP Test
+Bundle-SymbolicName: de.persosim.rcp.test
+Bundle-Version: 1.6.5.qualifier
+Bundle-Vendor: secunet Security Networks AG
+Fragment-Host: de.persosim.rcp;bundle-version="1.6.5"
+Require-Bundle: org.junit,
+ org.eclipse.swt
+Bundle-RequiredExecutionEnvironment: JavaSE-17
+Automatic-Module-Name: de.persosim.rcp.test

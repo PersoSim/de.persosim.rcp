@@ -136,8 +136,10 @@ public class PasswordHistoryPicker extends Composite {
 		column.setWidth(columnWidth);
 		boolean scrolls = entries.size() > MAX_VISIBLE_ROWS;
 		int width = columnWidth + 2 * table.getBorderWidth() + SCROLLBAR_ALLOWANCE;
-		int height = scrolls ? MAX_VISIBLE_ROWS * table.getItemHeight() + 2 * table.getBorderWidth() + 4
-				: table.computeSize(SWT.DEFAULT, SWT.DEFAULT).y;
+		// Height for exactly the rows shown (computeTrim knows the table's borders/insets), so there is no
+		// empty strip below the last entry.
+		int visibleRows = scrolls ? MAX_VISIBLE_ROWS : entries.size();
+		int height = table.computeTrim(0, 0, columnWidth, visibleRows * table.getItemHeight()).height;
 		// Below the button, aligned to its right edge, and kept on screen.
 		Point location = toDisplay(getSize().x - width, getSize().y);
 		int screenLeft = getDisplay().getClientArea().x;
@@ -148,7 +150,32 @@ public class PasswordHistoryPicker extends Composite {
 		// Now that the table has its real client area, let the column use all of it: no entry can be
 		// clipped, and the selection highlight spans the full row.
 		column.setWidth(Math.max(columnWidth, table.getClientArea().width));
+		fitPopupHeight(table, visibleRows);
 		table.setFocus();
+	}
+
+	/**
+	 * Trims the opened popup to the rows it shows: a height computed before opening is an estimate (item
+	 * height, borders and insets are exact only once the table is realized), and a surplus shows up as an
+	 * empty strip below the last row.
+	 *
+	 * @param table       the popup's table
+	 * @param visibleRows the number of rows the popup is meant to show
+	 */
+	private void fitPopupHeight(Table table, int visibleRows) {
+		if (table.getItemCount() == 0) {
+			return;
+		}
+		table.setTopIndex(0); // measure from the first row, so nothing is scrolled out of view
+		int lastRow = Math.min(visibleRows, table.getItemCount()) - 1;
+		int contentHeight = table.getItem(lastRow).getBounds().y + table.getItemHeight();
+		// The frame's real height: computeTrim over-reserves on GTK (6px in a WSLg run), which would leave
+		// exactly the empty strip below the last row that this correction is about.
+		int frameHeight = popup.getSize().y - table.getClientArea().height;
+		int height = contentHeight + frameHeight;
+		if (height > 0 && height != popup.getSize().y) {
+			popup.setSize(popup.getSize().x, height);
+		}
 	}
 
 	/**

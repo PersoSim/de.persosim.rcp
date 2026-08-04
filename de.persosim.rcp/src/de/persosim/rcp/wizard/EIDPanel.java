@@ -99,12 +99,14 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** The Document Type (DG1) "Types" dropdown: each entry is {@code {code, description (tooltip)}}. */
 	private static final String[][] DOC_TYPES = {
-			{ "", "" },
 			{ "AR", "Residence Permit" },
 			{ "AS", "Residence Permit" },
 			{ "ID", "nPA" },
 			{ "UB", "eID card for union citizens" },
 			{ "OU", "Smart eID" } };
+
+	/** Label of the Document Type (DG1) dropdown row that switches the field to free-text entry. */
+	private static final String FREE_TEXT_ROW = "<Free text>";
 
 	/** Marker appended to a header when its value has been changed while editing. */
 	private static final String CHANGED_MARKER = " *";
@@ -146,14 +148,10 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private CodeSuggestionCombo docTypeCombo;
 	/** Index of the Document Type (DG1) field in {@link #FIELDS}, or -1. */
 	private int docTypeFieldIndex = -1;
-	/** Guards against re-entrancy while syncing the DG1 value field and its "Types" dropdown. */
-	private boolean syncingDocType;
 	/** The country-code dropdown next to the Nationality (DG10) value field, shown only while editing. */
 	private CodeSuggestionCombo nationalityCombo;
 	/** Index of the Nationality (DG10) field in {@link #FIELDS}, or -1. */
 	private int nationalityFieldIndex = -1;
-	/** Guards against re-entrancy while syncing the DG10 value field and its country dropdown. */
-	private boolean syncingNationality;
 	/** Lazily loaded ICAO country codes/names; {@code icaoCountriesLoaded} guards one-time init. */
 	private IcaoCountryList icaoCountryList;
 	private boolean icaoCountriesLoaded;
@@ -224,9 +222,6 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private static String docTypeTooltipDetail() {
 		StringBuilder sb = new StringBuilder();
 		for (String[] entry : DOC_TYPES) {
-			if (entry[0].isEmpty()) {
-				continue; // skip the empty entry
-			}
 			if (sb.length() > 0) {
 				sb.append('\n');
 			}
@@ -262,40 +257,39 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 		fieldGroups[index] = fieldGroup;
 
-		// The Document Type (DG1) and Nationality (DG10) value fields share a row with a suggestion
-		// dropdown (edit mode only).
+		// Document Type (DG1) and Nationality (DG10) have no field of their own: the editable row of their
+		// suggestion dropdown is the field.
 		boolean isDocType = OrderedFileList.FID_DG1.equals(FIELDS[index][1]);
 		boolean isNationality = OrderedFileList.FID_DG10.equals(FIELDS[index][1]);
-		boolean hasCombo = isDocType || isNationality;
-		Composite valueParent = fieldGroup;
-		if (hasCombo) {
-			if (isDocType) {
-				docTypeFieldIndex = index;
-			} else {
-				nationalityFieldIndex = index;
-			}
-			valueParent = new Composite(fieldGroup, SWT.NONE);
-			valueParent.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-			valueParent.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-			GridLayout rowLayout = new GridLayout(2, false);
-			rowLayout.marginWidth = 0;
-			rowLayout.marginHeight = 0;
-			rowLayout.horizontalSpacing = 6;
-			valueParent.setLayout(rowLayout);
+		if (isDocType) {
+			docTypeFieldIndex = index;
+		} else if (isNationality) {
+			nationalityFieldIndex = index;
 		}
 
-		// Multi-line, wrapping value sized to its content but capped at MAX_VISIBLE_LINES lines. Longer
-		// content scrolls within the field (V_SCROLL). Read-only until the Edit button is pressed.
-		Text value = new Text(valueParent, SWT.MULTI | SWT.WRAP | SWT.V_SCROLL);
-		value.setEditable(false);
-		value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
-		GridData valueData = new GridData(SWT.FILL, SWT.TOP, true, false);
-		valueData.widthHint = VALUE_WIDTH;
-		if (hasCombo) {
-			// Full width until edit mode reveals the dropdown next to it (see updateComboFieldEditing).
-			valueData.horizontalSpan = 2;
+		Text value;
+		if (isDocType || isNationality) {
+			// Document Type (DG1) and Nationality (DG10) have no input field of their own: the dropdown's
+			// top row is the value field. In edit mode it is typeable and thus doubles as the free-text
+			// entry, and whatever it shows (a picked code or free text) is the value. The checker is attached
+			// to that field.
+			if (isDocType) {
+				createDocTypeCombo(fieldGroup);
+				value = docTypeCombo.getTextControl();
+			} else {
+				createNationalityCombo(fieldGroup);
+				value = nationalityCombo.getTextControl();
+			}
+		} else {
+			// Multi-line, wrapping value sized to its content but capped at MAX_VISIBLE_LINES lines. Longer
+			// content scrolls within the field (V_SCROLL). Read-only until the Edit button is pressed.
+			value = new Text(fieldGroup, SWT.MULTI | SWT.WRAP | SWT.V_SCROLL);
+			value.setEditable(false);
+			value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+			GridData valueData = new GridData(SWT.FILL, SWT.TOP, true, false);
+			valueData.widthHint = VALUE_WIDTH;
+			value.setLayoutData(valueData);
 		}
-		value.setLayoutData(valueData);
 		// While editing, let the field grow with the typed text and mark changes.
 		value.addModifyListener(e -> {
 			if (!updating) {
@@ -304,11 +298,13 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				if (editing) {
 					validateField(index);
 				}
-				if (isDocType && editing && !syncingDocType) {
-					syncDocTypeComboFromText();
+				if (isDocType) {
+					// One widget for value and picker: only the tooltip (the entry's description) follows.
+					updateDocTypeComboTooltip();
 				}
-				if (isNationality && editing && !syncingNationality) {
-					syncNationalityComboFromText();
+				if (isNationality) {
+					// One widget for value and picker: only the tooltip (the country name) follows.
+					updateNationalityTooltips(value.getText().trim());
 				}
 				content.layout(true, true);
 				refreshScrollMinSize();
@@ -316,12 +312,6 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		});
 
 		valueFields[index] = value;
-
-		if (isDocType) {
-			createDocTypeCombo(valueParent);
-		} else if (isNationality) {
-			createNationalityCombo(valueParent);
-		}
 
 		// Validation message, shown below the value only while a checker rejects the input.
 		Label warning = new Label(fieldGroup, SWT.WRAP);
@@ -422,71 +412,61 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	/**
-	 * Creates the "Types" dropdown shown next to the Document Type (DG1) value field while editing.
-	 * The items are the codes ({@link #DOC_TYPES}). The combo's tooltip reflects the selected entry's
-	 * description. Selecting an entry writes its code into the value field (which then marks the field
-	 * changed as usual).
+	 * Creates the Document Type (DG1) dropdown. Its editable top row is the value field (see
+	 * {@link CodeSuggestionCombo#getTextControl()}), so a code can be picked from {@link #DOC_TYPES} or
+	 * typed as free text in the same place. The tooltip reflects the shown entry's description.
 	 */
 	private void createDocTypeCombo(Composite parent) {
 		docTypeCombo = new CodeSuggestionCombo(parent);
 		List<String> codes = new ArrayList<>();
 		List<String> descriptions = new ArrayList<>();
+		// A row in front of the predefined ones, shown as FREE_TEXT_ROW: its code is empty, so picking it
+		// clears the value and makes the top row typeable for entering free text. Picking a predefined
+		// code keeps the row read-only.
+		codes.add("");
+		descriptions.add(FREE_TEXT_ROW);
 		for (String[] docType : DOC_TYPES) {
 			codes.add(docType[0]);
 			descriptions.add(docType[1]);
 		}
 		docTypeCombo.setItems(codes, descriptions);
 		docTypeCombo.setSelectedCode("");
-		GridData comboData = new GridData(SWT.FILL, SWT.CENTER, true, false);
-		comboData.exclude = true; // shown only in edit mode
+		GridData comboData = new GridData(SWT.FILL, SWT.TOP, true, false);
+		comboData.widthHint = VALUE_WIDTH;
 		docTypeCombo.setLayoutData(comboData);
-		docTypeCombo.setVisible(false);
 		docTypeCombo.setSelectionListener(this::onDocTypeComboSelected);
 	}
 
-	/** Applies the picked "Types" entry's code to the Document Type (DG1) value field. */
+	/**
+	 * Reacts to a picked entry. The code is already in the top row, which is the value field, so only
+	 * the tooltip and the row's editability have to follow: the empty row means "enter it yourself" and
+	 * makes the row typeable, a predefined code keeps it read-only. The field's modify listener marks the
+	 * change and validates.
+	 *
+	 * @param code the picked code, empty for the free-text row
+	 */
 	private void onDocTypeComboSelected(String code) {
-		if (syncingDocType || docTypeFieldIndex < 0) {
+		updateDocTypeComboTooltip();
+		if (!editing || docTypeCombo == null || docTypeCombo.isDisposed()) {
 			return;
 		}
-		syncingDocType = true;
-		try {
-			// Setting the text fires the modify listener (marks changed, validates, re-layouts).
-			valueFields[docTypeFieldIndex].setText(code == null ? "" : code);
-			updateDocTypeComboTooltip();
-		} finally {
-			syncingDocType = false;
+		boolean freeText = code == null || code.isBlank();
+		docTypeCombo.setEditable(freeText);
+		if (freeText) {
+			docTypeCombo.getTextControl().setFocus();
 		}
 	}
 
-	/** Shows the "Types" entry matching the current Document Type (DG1) value, or the empty entry. */
-	private void syncDocTypeComboFromText() {
-		if (docTypeCombo == null || docTypeCombo.isDisposed() || docTypeFieldIndex < 0) {
-			return;
-		}
-		syncingDocType = true;
-		try {
-			String current = valueFields[docTypeFieldIndex].getText().trim();
-			boolean known = false;
-			for (String[] docType : DOC_TYPES) {
-				if (!docType[0].isEmpty() && docType[0].equals(current)) {
-					known = true;
-					break;
-				}
-			}
-			docTypeCombo.setSelectedCode(known ? current : "");
-			updateDocTypeComboTooltip();
-		} finally {
-			syncingDocType = false;
-		}
-	}
-
-	/** Sets the "Types" dropdown tooltip to the shown entry's description (empty for the empty entry). */
+	/** Sets the dropdown tooltip to the shown entry's description. Free text has none. */
 	private void updateDocTypeComboTooltip() {
 		if (docTypeCombo == null || docTypeCombo.isDisposed()) {
 			return;
 		}
 		String description = docTypeCombo.getDescription(docTypeCombo.getSelectedCode());
+		if (FREE_TEXT_ROW.equals(description)) {
+			// The free-text row's label is a placeholder, not a description of the value.
+			description = "";
+		}
 		docTypeCombo.setToolTipText(description.isEmpty() ? null : description);
 	}
 
@@ -499,33 +479,41 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (docTypeCombo == null || docTypeCombo.isDisposed() || docTypeFieldIndex < 0) {
 			return;
 		}
-		Text value = valueFields[docTypeFieldIndex];
-		if (value != null && value.getLayoutData() instanceof GridData valueData) {
-			valueData.widthHint = editing ? VALUE_WIDTH / 2 : VALUE_WIDTH;
-			valueData.grabExcessHorizontalSpace = !editing;
-			valueData.horizontalSpan = editing ? 1 : 2;
-		}
-		if (docTypeCombo.getLayoutData() instanceof GridData comboData) {
-			comboData.exclude = !editing;
-		}
-		docTypeCombo.setVisible(editing);
-		if (editing) {
-			syncDocTypeComboFromText();
-		}
+		// Outside edit mode the dropdown button is hidden, so the value shows up as a plain text field. The
+		// row is typeable only for a value that is not one of the predefined codes, i.e. free text, the
+		// same rule the free-text row applies when picked.
+		docTypeCombo.setPickerVisible(editing);
+		docTypeCombo.setEditable(editing && !isPredefinedDocType(docTypeCombo.getSelectedCode()));
+		updateDocTypeComboTooltip();
 	}
 
 	/**
-	 * Creates the country-code dropdown shown next to the Nationality (DG10) value field while editing.
-	 * Its items are the ICAO codes from {@code iso3166-1.json} (plus an empty entry, since DG10 may be
-	 * empty). The tooltip always shows the country name of the selected code. Picking an entry
-	 * writes its code into the value field (which then marks the field changed as usual).
+	 * @param value the shown Document Type (DG1) value
+	 * @return whether it is one of the predefined codes, which are picked from the list, not typed
+	 */
+	private static boolean isPredefinedDocType(String value) {
+		String candidate = value == null ? "" : value.trim();
+		for (String[] docType : DOC_TYPES) {
+			if (docType[0].equals(candidate)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Creates the Nationality (DG10) dropdown. Its editable top row is the value field (see
+	 * {@link CodeSuggestionCombo#getTextControl()}), so an ICAO code from {@code iso3166-1.json} can be
+	 * picked or free text typed in the same place. The tooltip always shows the country name of
+	 * the shown code. The leading {@link #FREE_TEXT_ROW} entry switches the row to free-text entry, which
+	 * also covers an empty DG10 (e.g. ID cards issued before 01.11.2019).
 	 */
 	private void createNationalityCombo(Composite parent) {
 		nationalityCombo = new CodeSuggestionCombo(parent);
 		List<String> codes = new ArrayList<>();
 		List<String> names = new ArrayList<>();
-		codes.add(""); // DG10 may be empty (e.g. ID cards issued before 01.11.2019)
-		names.add("");
+		codes.add(""); // no code: picking this row clears the value and makes the field typeable
+		names.add(FREE_TEXT_ROW);
 		IcaoCountryList countries = icaoCountryList();
 		if (countries != null) {
 			for (String code : countries.getIcaoCodes()) {
@@ -536,41 +524,28 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		}
 		nationalityCombo.setItems(codes, names);
 		nationalityCombo.setSelectedCode("");
-		GridData comboData = new GridData(SWT.FILL, SWT.CENTER, true, false);
-		comboData.exclude = true; // shown only in edit mode
+		GridData comboData = new GridData(SWT.FILL, SWT.TOP, true, false);
+		comboData.widthHint = VALUE_WIDTH;
 		nationalityCombo.setLayoutData(comboData);
-		nationalityCombo.setVisible(false);
 		nationalityCombo.setSelectionListener(this::onNationalityComboSelected);
 	}
 
-	/** Applies the picked country code to the Nationality (DG10) value field. */
+	/**
+	 * Reacts to a picked country. The code is already in the top row, which is the value field, so only
+	 * the tooltip and the row's editability follow: the {@link #FREE_TEXT_ROW} entry means "enter it
+	 * yourself" and makes the row typeable, a picked code keeps it read-only.
+	 *
+	 * @param code the picked ICAO code, empty for the free-text row
+	 */
 	private void onNationalityComboSelected(String code) {
-		if (syncingNationality || nationalityFieldIndex < 0) {
+		updateNationalityTooltips(code);
+		if (!editing || nationalityCombo == null || nationalityCombo.isDisposed()) {
 			return;
 		}
-		syncingNationality = true;
-		try {
-			// Setting the text fires the modify listener (marks changed, validates, re-layouts).
-			valueFields[nationalityFieldIndex].setText(code == null ? "" : code);
-			updateNationalityTooltips(code);
-		} finally {
-			syncingNationality = false;
-		}
-	}
-
-	/** Shows the country entry matching the current Nationality (DG10) value, or the empty entry. */
-	private void syncNationalityComboFromText() {
-		if (nationalityCombo == null || nationalityCombo.isDisposed() || nationalityFieldIndex < 0) {
-			return;
-		}
-		syncingNationality = true;
-		try {
-			String current = valueFields[nationalityFieldIndex].getText().trim();
-			boolean known = !current.isEmpty() && !nationalityCombo.getDescription(current).isEmpty();
-			nationalityCombo.setSelectedCode(known ? current : "");
-			updateNationalityTooltips(current);
-		} finally {
-			syncingNationality = false;
+		boolean freeText = code == null || code.isBlank();
+		nationalityCombo.setEditable(freeText);
+		if (freeText) {
+			nationalityCombo.getTextControl().setFocus();
 		}
 	}
 
@@ -578,7 +553,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private void updateNationalityTooltips(String code) {
 		IcaoCountryList countries = icaoCountryList();
 		String name = countries == null ? null : countries.getName(code);
-		String tooltip = name == null ? "" : name;
+		String tooltip = name == null || FREE_TEXT_ROW.equals(name) ? "" : name;
 		if (nationalityCombo != null && !nationalityCombo.isDisposed()) {
 			nationalityCombo.setToolTipText(tooltip.isEmpty() ? null : tooltip);
 		}
@@ -591,27 +566,26 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	/**
-	 * Shows the country dropdown only while editing. The Nationality (DG10) value field is half width
-	 * (dropdown beside it) in edit mode and full width otherwise. On entering edit mode the dropdown is
-	 * synced to the current value.
+	 * The Nationality (DG10) dropdown: the list can only be opened while editing, and its top row (the
+	 * value field) is typeable only for a value that is not one of the ICAO codes, i.e. free text.
 	 */
 	private void updateNationalityEditing(boolean editing) {
 		if (nationalityCombo == null || nationalityCombo.isDisposed() || nationalityFieldIndex < 0) {
 			return;
 		}
-		Text value = valueFields[nationalityFieldIndex];
-		if (value != null && value.getLayoutData() instanceof GridData valueData) {
-			valueData.widthHint = editing ? VALUE_WIDTH / 2 : VALUE_WIDTH;
-			valueData.grabExcessHorizontalSpace = !editing;
-			valueData.horizontalSpan = editing ? 1 : 2;
-		}
-		if (nationalityCombo.getLayoutData() instanceof GridData comboData) {
-			comboData.exclude = !editing;
-		}
-		nationalityCombo.setVisible(editing);
-		if (editing) {
-			syncNationalityComboFromText();
-		}
+		nationalityCombo.setPickerVisible(editing);
+		nationalityCombo.setEditable(editing && !isPredefinedNationality(nationalityCombo.getSelectedCode()));
+		updateNationalityTooltips(nationalityCombo.getSelectedCode());
+	}
+
+	/**
+	 * @param value the shown Nationality (DG10) value
+	 * @return whether it is one of the ICAO codes, which are picked from the list, not typed
+	 */
+	private boolean isPredefinedNationality(String value) {
+		String candidate = value == null ? "" : value.trim();
+		return !candidate.isEmpty() && nationalityCombo != null && !nationalityCombo.isDisposed()
+				&& !nationalityCombo.getDescription(candidate).isEmpty();
 	}
 
 	/** Lazily loads the ICAO country codes/names from the mapping resource of the simulator bundle. */
@@ -990,7 +964,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		updatePlaceEditing(editing);
 		// The Municipality ID (DG18) file browse/save buttons only make sense while editing.
 		setCellVisible(municipalityButtons, editing);
-		// The Document Type (DG1) "Types" dropdown (and the half-width value field) only in edit mode.
+		// The Document Type (DG1) dropdown: its row is typeable and the list openable only in edit mode.
 		updateDocTypeEditing(editing);
 		// The Nationality (DG10) country dropdown (and the half-width value field) only in edit mode.
 		updateNationalityEditing(editing);
@@ -1226,7 +1200,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 */
 	private void applyFieldHeight(int index) {
 		Text value = valueFields[index];
-		if (value == null || value.isDisposed()) {
+		if (value == null || value.isDisposed() || index == docTypeFieldIndex || index == nationalityFieldIndex) {
+			// Document Type (DG1) and Nationality (DG10) are the dropdowns' single-line rows: no growing
+			// height to apply.
 			return;
 		}
 		int natural = value.computeSize(VALUE_WIDTH, SWT.DEFAULT).y;

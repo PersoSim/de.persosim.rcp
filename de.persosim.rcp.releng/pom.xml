@@ -23,6 +23,7 @@
     <module>../../de.persosim.remoteifd/de.persosim.remoteifd</module>
     <module>../../de.persosim.remoteifd/de.persosim.remoteifd.ui</module>
     <module>../../de.persosim.rcp/de.persosim.rcp</module>
+    <module>../../de.persosim.rcp/de.persosim.rcp.test</module>
     <module>../../de.persosim.rcp/de.persosim.rcp.feature</module>
     <module>../../de.persosim.rcp/de.persosim.rcp.product</module>
     <module>../../de.persosim.rcp/de.persosim.rcp.coverage</module>

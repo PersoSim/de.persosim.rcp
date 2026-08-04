@@ -186,6 +186,16 @@ public class RetrievedDataPanel extends Composite {
 		header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
 		if (showEditButton) {
+			// Order in the row: title, "Export to JSON", "Edit", "Expert Mode". The export button sits left
+			// of Edit, not at the right end, so showing it in expert mode does not shift the two controls
+			// the user works with all the time.
+			// Export the displayed profile to a JSON file (only in expert mode, only outside edit mode).
+			exportButton = new Button(headerBar, SWT.PUSH);
+			exportButton.setText("Export to JSON");
+			exportButton.setToolTipText("Export the displayed profile to a JSON file");
+			exportButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
+			exportButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleExportButton()));
+
 			editButton = new Button(headerBar, SWT.PUSH);
 			editButton.setText("Edit");
 			editButton.setToolTipText("Make the fields editable");
@@ -200,13 +210,6 @@ public class RetrievedDataPanel extends Composite {
 			expertModeCheckbox.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
 			expertModeCheckbox.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
 			expertModeCheckbox.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> applyExpertModeVisibility()));
-
-			// Export the displayed profile to a JSON file (only in expert mode, only outside edit mode).
-			exportButton = new Button(headerBar, SWT.PUSH);
-			exportButton.setText("Export to JSON");
-			exportButton.setToolTipText("Export the displayed profile to a JSON file");
-			exportButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
-			exportButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleExportButton()));
 		}
 	}
 

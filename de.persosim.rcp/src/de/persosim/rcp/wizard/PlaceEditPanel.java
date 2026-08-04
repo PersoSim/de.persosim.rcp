@@ -155,7 +155,8 @@ public class PlaceEditPanel extends Composite {
 		frame = new Group(this, SWT.NONE);
 		frame.setText(headerText.replace("\n", " "));
 		frame.setToolTipText(headerText.replace("\n", " "));
-		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "eidTitle");
+		// The Address (DG17) frame is a field-level frame, so its title is not bold.
+		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldTitle");
 		frame.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		GridLayout layout = new GridLayout(1, false);
 		layout.marginWidth = 6;

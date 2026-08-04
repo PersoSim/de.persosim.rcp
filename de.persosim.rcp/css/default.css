@@ -21,12 +21,16 @@ CodeSuggestionCombo, PasswordHistoryPicker{
     font-family: "Atkinson Hyperlegible";
 }
 
+/* SWT children inherit the parent's font, so a widget inside a bold Group would be drawn bold: the weight
+   is reset explicitly wherever content, not a title, is shown. */
 Combo{
 	background-color: white;
+	font-weight: normal;
 	font-size:11px;
 }
 
 Text {
+    font-weight: normal;
     font-size: 12px;
 }
 
@@ -42,6 +46,8 @@ Label.headerTable {
     font-size: 12px;
 }
 
+/* Section frames (eID, Credentials, RI Key Pairs, Signature Settings, Trust Point) - their titles are the
+   bold level of the hierarchy. */
 Group {
     background-color: #f8fbf6;
     color: #195bac;
@@ -49,20 +55,31 @@ Group {
     font-size: 12px;
 }
 
-Label.fieldHeader {
+/* Frames used *within* a section for a single field or a group of settings ("DG5: …", "DS Certificate", …):
+   same colour, but not bold. */
+Group.fieldTitle {
+    font-weight: normal;
+}
+
+/* Field-level captions (PIN/CAN/PUK, "Retries left", "Public Key", "Current trust anchor", "Enter Password",
+   …): coloured like the section titles but *not* bold; only the section titles themselves are. A checkbox
+   whose text is such a caption ("Automatic Input") carries the same class, hence the Button selector. */
+Label.fieldHeader, Button.fieldHeader {
     color: #195bac;
-    font-weight: bold;
+    font-weight: normal;
     font-size: 11px;
 }
 
 Label.fieldValue {
     background-color: #ebebeb;
     color: black;
+    font-weight: normal;
     font-size: 10px;
 }
 
 Button{
 	background-color: rgb(200, 230, 255);
+	font-weight: normal;
 	font-size: 12px;
 }
 
@@ -77,5 +94,6 @@ Button[style~='SWT.CHECK'] {
 }
 
 Label{
+    font-weight: normal;
     font-size: 11px;
 }

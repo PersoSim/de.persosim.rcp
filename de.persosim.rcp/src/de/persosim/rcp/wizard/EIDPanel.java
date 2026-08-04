@@ -244,7 +244,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			tooltip += "\n" + docTypeTooltipDetail();
 		}
 		fieldGroup.setToolTipText(tooltip);
-		fieldGroup.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "eidTitle");
+		// A field-level frame: same colour as the section title, but not bold (see css/default.css).
+		fieldGroup.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldTitle");
 		GridData fieldData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		fieldData.widthHint = FIELD_WIDTH;
 		fieldGroup.setLayoutData(fieldData);

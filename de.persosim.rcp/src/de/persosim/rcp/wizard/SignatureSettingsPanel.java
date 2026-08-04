@@ -115,7 +115,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		// Group "Data Groups to be updated".
 		Group dgGroup = new Group(frame, SWT.NONE);
 		dgGroup.setText("Data Groups to be updated");
-		dgGroup.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "signatureTitle");
+		dgGroup.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldTitle");
 		dgGroup.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		GridLayout dgLayout = new GridLayout(1, false);
 		dgLayout.marginWidth = 8;
@@ -135,7 +135,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		// Group "DS Certificate".
 		Group certGroup = new Group(frame, SWT.NONE);
 		certGroup.setText("DS Certificate");
-		certGroup.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "signatureTitle");
+		certGroup.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldTitle");
 		certGroup.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		GridLayout certLayout = new GridLayout(3, false);
 		certLayout.marginWidth = 8;

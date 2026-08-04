@@ -105,6 +105,8 @@ public class AutoPasswordPanel extends Composite {
 		content.setLayout(layout);
 
 		promptLabel = new Label(content, SWT.NONE);
+		// Same blue as the field captions of the other panels (e.g. Credential Status).
+		promptLabel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 		promptLabel.setText(DEFAULT_PASSWORD_PROMPT);
 		promptLabel.setToolTipText("Enter the appropriate password (PIN, PUK, or CAN) for automatic input.");
 
@@ -188,6 +190,7 @@ public class AutoPasswordPanel extends Composite {
 		passwordText.addListener(SWT.Modify, e -> validatePassword());
 
 		automaticInputCheckbox = new Button(content, SWT.CHECK);
+		automaticInputCheckbox.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldHeader");
 		automaticInputCheckbox.setText("Automatic Input   "); // SWT-CHECK-Button-Clipping-Bug: do not remove trailing
 																// spaces!
 		automaticInputCheckbox.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));

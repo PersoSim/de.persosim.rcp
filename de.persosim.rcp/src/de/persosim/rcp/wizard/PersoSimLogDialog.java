@@ -29,19 +29,19 @@ public class PersoSimLogDialog extends Dialog {
 
 	private final UISynchronize sync;
 	/**
-	 * The grey of the header box / flow bar on the wizard pages, owned by {@code ProcessWizard} and passed
+	 * The background of the header box / flow bar on the wizard pages, owned by {@code ProcessWizard} and passed
 	 * in so the dialog matches the pages. Applied programmatically: the e4 CSS engine does not
 	 * style this dialog, so a stylesheet rule would have no effect. Not disposed here, since the dialog does
 	 * not own it.
 	 */
-	private final Color panelGray;
+	private final Color panelBackgroundHeaderAndFooter;
 	private PersoSimPart persoSimLogPart;
 	private Image[] shellIcons = new Image[0];
 
-	public PersoSimLogDialog(Shell parentShell, UISynchronize sync, Color panelGray) {
+	public PersoSimLogDialog(Shell parentShell, UISynchronize sync, Color panelBackgroundHeaderAndFooter) {
 		super(parentShell);
 		this.sync = sync;
-		this.panelGray = panelGray;
+		this.panelBackgroundHeaderAndFooter = panelBackgroundHeaderAndFooter;
 		setShellStyle(SWT.DIALOG_TRIM | SWT.RESIZE | SWT.MODELESS);
 		setBlockOnOpen(false);
 	}
@@ -51,8 +51,8 @@ public class PersoSimLogDialog extends Dialog {
 		Composite container = (Composite) super.createDialogArea(parent);
 		container.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 		// Set before the part is created: it copies this background onto the log table and its header.
-		applyPanelGray(parent);
-		applyPanelGray(container);
+		applyPanelBackground(parent);
+		applyPanelBackground(container);
 		persoSimLogPart = new PersoSimPart(sync);
 		persoSimLogPart.createComposite(container);
 		styleLogTable(container);
@@ -62,20 +62,20 @@ public class PersoSimLogDialog extends Dialog {
 	/** Colours the log table's rows/columns and its column header like the wizard pages. */
 	private void styleLogTable(Composite container) {
 		Table table = findTable(container);
-		if (table == null || panelGray == null || panelGray.isDisposed()) {
+		if (table == null || panelBackgroundHeaderAndFooter == null || panelBackgroundHeaderAndFooter.isDisposed()) {
 			return;
 		}
-		table.setBackground(panelGray);
-		table.setHeaderBackground(panelGray);
+		table.setBackground(panelBackgroundHeaderAndFooter);
+		table.setHeaderBackground(panelBackgroundHeaderAndFooter);
 		if (table.getParent() != null) {
-			table.getParent().setBackground(panelGray);
+			table.getParent().setBackground(panelBackgroundHeaderAndFooter);
 		}
 	}
 
-	/** Applies the pages' grey to the given composite (no-op without a usable colour). */
-	private void applyPanelGray(Composite composite) {
-		if (composite != null && !composite.isDisposed() && panelGray != null && !panelGray.isDisposed()) {
-			composite.setBackground(panelGray);
+	/** Applies the pages' background colour to the given composite (no-op without a usable colour). */
+	private void applyPanelBackground(Composite composite) {
+		if (composite != null && !composite.isDisposed() && panelBackgroundHeaderAndFooter != null && !panelBackgroundHeaderAndFooter.isDisposed()) {
+			composite.setBackground(panelBackgroundHeaderAndFooter);
 		}
 	}
 
@@ -146,7 +146,7 @@ public class PersoSimLogDialog extends Dialog {
 		// The bar stays empty, but JFace still creates it. Colour it too, so no system-grey strip shows.
 		Control buttonBar = super.createButtonBar(parent);
 		if (buttonBar instanceof Composite composite) {
-			applyPanelGray(composite);
+			applyPanelBackground(composite);
 		}
 		return buttonBar;
 	}

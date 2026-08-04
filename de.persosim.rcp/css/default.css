@@ -3,10 +3,18 @@ Shell {
     background-color: white;
 }
 
-/* The element name is the widget's own class name, so a Composite *subclass* is not matched by
-   "Composite.rightPanel" - custom panels that should look like a panel are listed explicitly. */
-Composite.leftPanel, Composite.rightPanel, AutoPasswordPanel{
-    background-color: #f8f8fb;
+/* Panel background: a pale green (#9ecc84 blended far towards white). Steps
+   along that line, from full colour to almost white: #9ecc84, #cfe6c2 (half), #e6f2de (three quarters),
+   #f2f8ef (seven eighths), #f8fbf6 (current). The boxes of the header and the flow bar (and with them the
+   log dialog) are set in code (ProcessWizard.panelBackgroundHeaderAndFooter, RGB 248/251/246) and have to
+   be changed along with this value.
+   The element name is the widget's own class name, so a Composite *subclass* is not matched by
+   "Composite.rightPanel"; custom panels that should look like a panel are listed explicitly. */
+Composite.leftPanel, Composite.rightPanel,
+AutoPasswordPanel, CredentialPanel, CredentialStatusPanel, EIDPanel, RetrievedDataPanel,
+RIKeyPairPanel, SignatureSettingsPanel, TrustPointsPanel, PlaceEditPanel,
+CodeSuggestionCombo, PasswordHistoryPicker{
+    background-color: #f8fbf6;
 }
 
 * {
@@ -35,7 +43,7 @@ Label.headerTable {
 }
 
 Group {
-    background-color: #f8f8fb;
+    background-color: #f8fbf6;
     color: #195bac;
     font-weight: bold;
     font-size: 12px;
@@ -59,12 +67,12 @@ Button{
 }
 
 Button[style~='SWT.RADIO'] {
-    background-color: #f8f8f8;
+    background-color: #f8fbf6;
     font-size: 11px;
 }
 
 Button[style~='SWT.CHECK'] {
-    background-color: #f8f8fb;
+    background-color: #f8fbf6;
 	font-size: 11px;
 }
 

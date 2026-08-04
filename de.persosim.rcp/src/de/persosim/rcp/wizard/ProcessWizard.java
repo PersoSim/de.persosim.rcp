@@ -146,8 +146,11 @@ public class ProcessWizard {
 	private IndeterminateProgressBar startStopProgress;
 
 	private final Color activeBlue;
-	/** Light grey of the header box and the flow bar at the bottom. */
-	private final Color panelGray;
+	/**
+	 * Background of the header box and the flow bar at the bottom, and of the log dialog, which is handed
+	 * this colour. The same colour as the panels, so header, footer and content look uniform.
+	 */
+	private final Color panelBackgroundHeaderAndFooter;
 
 	private Canvas flowCanvas;
 
@@ -180,7 +183,9 @@ public class ProcessWizard {
 		Shell parentShell = parent.getShell();
 
 		activeBlue = new Color(parent.getDisplay(), 25, 91, 172);
-		panelGray = new Color(parent.getDisplay(), 240, 240, 245);
+		// A pale tint of the AusweisApp logo green (#9ecc84 blended far towards white), matching the panel
+		// background in css/default.css. Keep the two in step when the shade is changed.
+		panelBackgroundHeaderAndFooter = new Color(parent.getDisplay(), 248, 251, 246);
 
 		parent.addDisposeListener(e -> {
 			// On window close cleanly end the running simulation and the active
@@ -194,8 +199,8 @@ public class ProcessWizard {
 			if (!activeBlue.isDisposed()) {
 				activeBlue.dispose();
 			}
-			if (!panelGray.isDisposed()) {
-				panelGray.dispose();
+			if (!panelBackgroundHeaderAndFooter.isDisposed()) {
+				panelBackgroundHeaderAndFooter.dispose();
 			}
 		});
 
@@ -214,7 +219,7 @@ public class ProcessWizard {
 		// takes over the former bottom margin, which shrinks the gap to the page content below.
 		Composite headerPanel = new Composite(headerComposite, SWT.NONE);
 		headerPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		headerPanel.setBackground(panelGray);
+		headerPanel.setBackground(panelBackgroundHeaderAndFooter);
 
 		GridLayout headerLayout = new GridLayout(2, false);
 		// Title and "Info" are inset from the box edges by the same gap the box has to the window.
@@ -229,7 +234,7 @@ public class ProcessWizard {
 		GridData labelData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		selectionLabel.setLayoutData(labelData);
 		selectionLabel.setData(ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerSite");
-		selectionLabel.setBackground(panelGray);
+		selectionLabel.setBackground(panelBackgroundHeaderAndFooter);
 
 		Button btnInfo = new Button(headerPanel, SWT.PUSH);
 		btnInfo.setText("Info");
@@ -328,7 +333,7 @@ public class ProcessWizard {
 
 		Composite flowPanel = new Composite(flowDiagramComposite, SWT.NONE);
 		flowPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		flowPanel.setBackground(panelGray);
+		flowPanel.setBackground(panelBackgroundHeaderAndFooter);
 
 		GridLayout flowPanelLayout = new GridLayout(1, false);
 		flowPanelLayout.marginWidth = 0;
@@ -394,7 +399,7 @@ public class ProcessWizard {
 
 	private void openLogDialog(Shell parentShell) {
 		if (persoSimLogDialog == null || persoSimLogDialog.getShell().isDisposed()) {
-			persoSimLogDialog = new PersoSimLogDialog(parentShell, sync, panelGray);
+			persoSimLogDialog = new PersoSimLogDialog(parentShell, sync, panelBackgroundHeaderAndFooter);
 			persoSimLogDialog.open();
 		}
 	}

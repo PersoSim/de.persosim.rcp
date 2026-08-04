@@ -222,7 +222,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private static String docTypeTooltipDetail() {
 		StringBuilder sb = new StringBuilder();
 		for (String[] entry : DOC_TYPES) {
-			if (sb.length() > 0) {
+			if (!sb.isEmpty()) {
 				sb.append('\n');
 			}
 			sb.append(entry[0]).append(" = ").append(entry[1]);

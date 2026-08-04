@@ -9,3 +9,4 @@ Require-Bundle: org.junit,
  org.eclipse.swt
 Bundle-RequiredExecutionEnvironment: JavaSE-17
 Automatic-Module-Name: de.persosim.rcp.test
+Import-Package: de.persosim.driver.connector.pcsc

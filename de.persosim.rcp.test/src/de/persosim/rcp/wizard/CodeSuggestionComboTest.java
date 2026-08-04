@@ -8,21 +8,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.SWTError;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Table;
 import org.junit.After;
-import org.junit.AfterClass;
 import org.junit.Assume;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Test;
+
+import de.persosim.rcp.test.SwtTestSupport;
+
 
 /**
  * Tests the dropdown behind the Document Type (DG1) and Nationality (DG10) fields: the value row that
@@ -33,7 +32,7 @@ import org.junit.Test;
  * These are real SWT widgets, so the tests need a display. Without one they are skipped via
  * {@link Assume}, which keeps a headless build green.
  */
-public class CodeSuggestionComboTest {
+public class CodeSuggestionComboTest extends SwtTestSupport {
 
 	/** Label of the row that switches the field to free-text entry, as the EIDPanel uses it. */
 	private static final String FREE_TEXT_ROW = "<Free text>";
@@ -42,28 +41,8 @@ public class CodeSuggestionComboTest {
 	/** Rows the popup shows before it starts scrolling (see CodeSuggestionCombo). */
 	private static final int MAX_VISIBLE_ROWS = 12;
 
-	/** One display for the whole class: creating and disposing one per test upsets GTK. */
-	private static Display display;
-
 	private Shell shell;
 	private CodeSuggestionCombo combo;
-
-	@BeforeClass
-	public static void requireDisplay() {
-		try {
-			display = new Display();
-		} catch (SWTError | UnsatisfiedLinkError e) {
-			Assume.assumeNoException("SWT needs a display, skipping the UI tests", e);
-		}
-	}
-
-	@AfterClass
-	public static void disposeDisplay() {
-		if (display != null && !display.isDisposed()) {
-			display.dispose();
-		}
-		display = null;
-	}
 
 	@Before
 	public void setUp() {
@@ -261,12 +240,6 @@ public class CodeSuggestionComboTest {
 		table.setSelection(index);
 		table.notifyListeners(SWT.DefaultSelection, new Event());
 		pump();
-	}
-
-	private static void pump() {
-		while (display.readAndDispatch()) {
-			// let the widgets settle before measuring
-		}
 	}
 
 }

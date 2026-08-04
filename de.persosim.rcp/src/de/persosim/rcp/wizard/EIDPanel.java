@@ -708,6 +708,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (nationalityFieldIndex >= 0) {
 			updateNationalityTooltips(valueFields[nationalityFieldIndex].getText().trim());
 		}
+		clearWarnings();
 		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
@@ -727,9 +728,20 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (placePanel != null && !placePanel.isDisposed()) {
 			placePanel.clear();
 		}
+		clearWarnings();
 		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
+	}
+
+	/**
+	 * Drops the validation feedback of every field. Used after (re)loading a profile: the values shown then
+	 * are the ones stored in it, not something the user typed, so they are marked only once edited.
+	 */
+	private void clearWarnings() {
+		for (int i = 0; i < valueFields.length; i++) {
+			clearWarning(i);
+		}
 	}
 
 	/** Resets the dirty status and notifies the container (so it clears its header marker). */
@@ -955,12 +967,10 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				value.setEditable(editing);
 				value.setBackground(bg);
 			}
-			// Entering edit mode: validate current values. Leaving: clear any validation feedback.
-			if (editing) {
-				validateField(i);
-			} else {
-				clearWarning(i);
-			}
+			// Show no validation feedback here: the fields are editable from the start, i.e. before a profile
+			// is even loaded, so validating now would flag every (still empty) value. A field is checked when
+			// it is changed and again by "Done".
+			clearWarning(i);
 		}
 		updatePlaceEditing(editing);
 		// The Municipality ID (DG18) file browse/save buttons only make sense while editing.
@@ -1154,6 +1164,12 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** Hides and clears a field's validation message (used when leaving edit mode). */
 	private void clearWarning(int index) {
+		Text value = valueFields[index];
+		if (value != null && !value.isDisposed()) {
+			// Drop a red/yellow highlight together with the message.
+			value.setBackground(getDisplay()
+					.getSystemColor(editing ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND));
+		}
 		Label warning = fieldWarnings[index];
 		if (warning != null && !warning.isDisposed()) {
 			warning.setText("");

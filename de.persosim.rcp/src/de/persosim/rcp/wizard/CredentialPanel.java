@@ -184,9 +184,20 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		} finally {
 			updating = false;
 		}
+		clearWarnings();
 		updateChangeMarkers();
 		frame.layout(true, true);
 		layout(true, true);
+	}
+
+	/**
+	 * Drops the validation feedback of every field. Used after (re)loading a profile: the values shown then
+	 * are the ones stored in it, not something the user typed, so they are marked only once edited.
+	 */
+	private void clearWarnings() {
+		for (CredentialField field : fields) {
+			clearWarning(field);
+		}
 	}
 
 	@Override
@@ -196,11 +207,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		for (CredentialField field : fields) {
 			field.value.setEditable(editing);
 			field.value.setBackground(bg);
-			if (editing) {
-				validateField(field);
-			} else {
-				clearWarning(field);
-			}
+			// Show no validation feedback here: the fields are editable from the start, i.e. before a profile
+			// is even loaded, so validating now would flag every (still empty) value. A field is checked when
+			// it is changed and again by "Done".
+			clearWarning(field);
 		}
 		// The "T-PIN" checkbox is editable only in edit mode. Its loaded state is set by update().
 		if (tPinCheckbox != null && !tPinCheckbox.isDisposed()) {
@@ -414,6 +424,11 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	private void clearWarning(CredentialField field) {
+		if (!field.value.isDisposed()) {
+			// Drop a red/yellow highlight together with the message.
+			field.value.setBackground(getDisplay()
+					.getSystemColor(editing ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND));
+		}
 		if (field.warning != null && !field.warning.isDisposed()) {
 			field.warning.setText("");
 			field.warning.setToolTipText(null);

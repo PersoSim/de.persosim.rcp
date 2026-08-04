@@ -169,17 +169,16 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 
 	/**
 	 * Sets whether the "Generate new key material" / "Persist" action row is offered at all. It is
-	 * turned off on the view-only Simulation page, where those actions make no sense. Even when
-	 * allowed, the row is only shown while in edit mode.
+	 * turned off on the view-only Simulation page, where those actions make no sense.
 	 *
-	 * @param visible {@code true} to offer the actions (in edit mode), {@code false} to hide them
+	 * @param visible {@code true} to offer the actions, {@code false} to hide them
 	 */
 	public void setActionsVisible(boolean visible) {
 		this.actionsAllowed = visible;
 		updateActionRowVisibility();
 	}
 
-	/** Shows the Generate/Persist actions only when they are allowed (Profile Selection) and in edit mode. */
+	/** Shows the Generate/Persist actions where they are allowed (Profile Selection) and editing is possible. */
 	private void updateActionRowVisibility() {
 		boolean visible = actionsAllowed && editing;
 		actionRow.setVisible(visible);

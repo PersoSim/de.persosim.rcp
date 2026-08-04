@@ -35,10 +35,11 @@ import de.persosim.simulator.perso.export.ProfileMapper;
  * anchor) exist only where the edit button is shown (Profile Selection), not on the view-only
  * Simulation page, and are shown only with the "Expert Mode" checkbox checked.
  * <p>
- * The Edit/Done button drives editing across all contained {@link ProfileSectionPanel} sections
- * (and any future ones): entering edit mode makes every section editable; "Done" validates, offers
- * to save the changes of all sections into one profile file, and leaves edit mode. One shared
- * vertical scrollbar covers all elements of all sections.
+ * Editing needs no explicit "Edit": the fields are editable right away, and the first change puts the panel
+ * into edit mode, which shows the "Done" button and blocks the simulation. Done drives saving across all
+ * contained {@link ProfileSectionPanel} sections (and any future ones): entering edit mode makes every
+ * section editable; "Done" validates, offers to save the changes of all sections into one profile file,
+ * and leaves edit mode. One shared vertical scrollbar covers all elements of all sections.
  */
 public class RetrievedDataPanel extends Composite {
 
@@ -106,12 +107,12 @@ public class RetrievedDataPanel extends Composite {
 		// When a section's height changes, recompute the shared scrollbar. When its dirty state
 		// changes, refresh the header's change marker.
 		eidPanel.setLayoutListener(this::refreshScrollMinSize);
-		eidPanel.setChangeListener(this::updateHeaderText);
+		eidPanel.setChangeListener(this::handleSectionChanged);
 
 		credentialPanel = new CredentialPanel(content, SWT.NONE);
 		credentialPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		credentialPanel.setChangeListener(() -> {
-			updateHeaderText();
+			handleSectionChanged();
 			refreshScrollMinSize();
 		});
 
@@ -125,7 +126,7 @@ public class RetrievedDataPanel extends Composite {
 			riKeyPairPanel.setLayoutData(riLayout);
 			riKeyPairPanel.setVisible(false);
 			riKeyPairPanel.setChangeListener(() -> {
-				updateHeaderText();
+				handleSectionChanged();
 				refreshScrollMinSize();
 			});
 			riKeyPairPanel.setActionsVisible(true);
@@ -138,7 +139,7 @@ public class RetrievedDataPanel extends Composite {
 			signatureSettingsPanel.setLayoutData(sigLayout);
 			signatureSettingsPanel.setVisible(false);
 			signatureSettingsPanel.setChangeListener(() -> {
-				updateHeaderText();
+				handleSectionChanged();
 				refreshScrollMinSize();
 			});
 
@@ -149,7 +150,7 @@ public class RetrievedDataPanel extends Composite {
 			trustPointsPanel.setLayoutData(trustLayout);
 			trustPointsPanel.setVisible(false);
 			trustPointsPanel.setChangeListener(() -> {
-				updateHeaderText();
+				handleSectionChanged();
 				refreshScrollMinSize();
 			});
 
@@ -163,13 +164,18 @@ public class RetrievedDataPanel extends Composite {
 
 		scroll.setContent(content);
 		scroll.addListener(SWT.Resize, e -> refreshScrollMinSize());
+		if (showEditButton) {
+			// The fields are editable from the start: that is how the first change can start edit mode.
+			// The view-only instance on the Simulation page stays read-only.
+			makeSectionsEditable();
+		}
 		refreshScrollMinSize();
 		updateHeaderText();
 		updateEditButtonEnabled();
 		applyExpertModeVisibility(); // start with expert features hidden (checkbox unchecked)
 	}
 
-	/** Fixed title row with the "Retrieved Data" label and (optionally) the "Edit" button. */
+	/** Fixed title row with the "Retrieved Data" label and (optionally) the "Done" button. */
 	private void createHeaderBar(boolean showEditButton) {
 		Composite headerBar = new Composite(this, SWT.NONE);
 		headerBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
@@ -196,11 +202,16 @@ public class RetrievedDataPanel extends Composite {
 			exportButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
 			exportButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleExportButton()));
 
+			// There is no Edit button: the fields are editable right away and edit mode starts with the first
+			// change (see handleSectionChanged). This button only finishes it, so it appears with edit mode.
 			editButton = new Button(headerBar, SWT.PUSH);
-			editButton.setText("Edit");
-			editButton.setToolTipText("Make the fields editable");
-			editButton.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
-			editButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleEditButton()));
+			editButton.setText("Done");
+			editButton.setToolTipText("Finish editing and save the changes");
+			GridData doneData = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
+			doneData.exclude = true;
+			editButton.setLayoutData(doneData);
+			editButton.setVisible(false);
+			editButton.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> handleDoneButton()));
 
 			// Expert Mode gates the expert-only features (signature settings + JSON export). It can only
 			// be toggled outside edit mode (greyed out while editing).
@@ -236,6 +247,8 @@ public class RetrievedDataPanel extends Composite {
 		for (ProfileSectionPanel section : sections) {
 			section.update(perso);
 		}
+		// A freshly loaded profile has no changes yet, so edit mode ends (the fields stay editable).
+		setEditing(false);
 		updateEditButtonEnabled();
 		updateHeaderText();
 		refreshScrollMinSize();
@@ -290,18 +303,13 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Handles the Edit/Done button across all sections. Entering edit mode simply makes the sections
-	 * editable. Pressing "Done" validates every section (a yellow warning is saved as entered, a red
-	 * error is saved with the previous value). With unsaved changes it asks whether to save and, on a
-	 * chosen file, applies the changes of all sections into the shared personalization and invokes
-	 * the save handler. Cancelling the save question discards the edits and finishes edit mode, while
-	 * cancelling the file dialog keeps edit mode active so the user can retry.
+	 * Finishes editing across all sections. Pressing "Done" validates every section (a yellow warning is
+	 * saved as entered, a red error is saved with the previous value). With unsaved changes it asks whether
+	 * to save and, on a chosen file, applies the changes of all sections into the shared personalization
+	 * and invokes the save handler. Cancelling the save question discards the edits and finishes edit mode,
+	 * while cancelling the file dialog keeps edit mode active so the user can retry.
 	 */
-	private void handleEditButton() {
-		if (!editing) {
-			setEditing(true);
-			return;
-		}
+	private void handleDoneButton() {
 		boolean hasInvalid = !validateSections();
 		if (hasInvalid) {
 			MessageDialog dialog = new MessageDialog(getShell(), "Invalid data", null,
@@ -391,24 +399,41 @@ public class RetrievedDataPanel extends Composite {
 		return cfg != null && ("true".equalsIgnoreCase(cfg.trim()) || "yes".equalsIgnoreCase(cfg.trim()));
 	}
 
-	/** Toggles edit mode for all sections and updates the button label, header and edit listener. */
+	/**
+	 * Enters or leaves edit mode. The sections themselves stay editable either way, so the first change can
+	 * start edit mode. This only drives the Done button, the header, the expert sections, the export button
+	 * and the edit listener. The wizard uses the latter to block the simulation while editing.
+	 *
+	 * @param editing whether the displayed data has unsaved changes
+	 */
 	private void setEditing(boolean editing) {
+		if (this.editing == editing) {
+			return;
+		}
 		this.editing = editing;
-		for (ProfileSectionPanel section : sections) {
-			section.setEditing(editing);
-		}
-		// The signature settings show only while editing and in expert mode. The export button and the
-		// Expert Mode checkbox depend on edit/expert state too.
 		applyExpertModeVisibility();
-		if (editButton != null && !editButton.isDisposed()) {
-			editButton.setText(editing ? "Done" : "Edit");
-			editButton.setToolTipText(editing ? "Stop editing the fields" : "Make the fields editable");
-		}
+		setControlExcluded(editButton, !editing);
 		updateEditButtonEnabled();
 		updateHeaderText();
 		refreshScrollMinSize();
 		if (editListener != null) {
 			editListener.accept(editing);
+		}
+	}
+
+	/**
+	 * Reacts to a change in any section: the first one starts edit mode (so no explicit "Edit" is needed),
+	 * and the header's change marker follows. Reverting the last change also leaves edit mode again.
+	 */
+	private void handleSectionChanged() {
+		setEditing(isDirty());
+		updateHeaderText();
+	}
+
+	/** Makes every section editable. The panel is in edit mode only once something was changed. */
+	private void makeSectionsEditable() {
+		for (ProfileSectionPanel section : sections) {
+			section.setEditing(true);
 		}
 	}
 
@@ -482,13 +507,13 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Enables the "Edit" button only when a profile is loaded, the "Export to JSON" button only when a
-	 * profile is loaded and edit mode is off, and the "Expert Mode" checkbox only outside edit mode;
-	 * greys them out otherwise.
+	 * Enables the "Done" button only while a loaded profile is being edited, the "Export to JSON" button
+	 * only when a profile is loaded and edit mode is off, and the "Expert Mode" checkbox only outside
+	 * edit mode. All three are greyed out otherwise.
 	 */
 	private void updateEditButtonEnabled() {
 		if (editButton != null && !editButton.isDisposed()) {
-			editButton.setEnabled(currentPerso != null);
+			editButton.setEnabled(currentPerso != null && editing);
 		}
 		if (exportButton != null && !exportButton.isDisposed()) {
 			exportButton.setEnabled(currentPerso != null && !editing);
@@ -513,8 +538,10 @@ public class RetrievedDataPanel extends Composite {
 		boolean expert = isExpertMode();
 		setControlExcluded(exportButton, !expert);
 		setControlExcluded(riKeyPairPanel, !expert);
-		setControlExcluded(signatureSettingsPanel, !(editing && expert));
-		setControlExcluded(trustPointsPanel, !(editing && expert));
+		// Expert sections depend on the checkbox only: they are edit actions themselves, so requiring edit
+		// mode first would leave no way to reach them now that edit mode starts with the first change.
+		setControlExcluded(signatureSettingsPanel, !expert);
+		setControlExcluded(trustPointsPanel, !expert);
 		if (header != null && !header.isDisposed()) {
 			header.getParent().layout(true, true);
 		}

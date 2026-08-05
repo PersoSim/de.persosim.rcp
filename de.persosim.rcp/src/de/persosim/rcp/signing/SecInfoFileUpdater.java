@@ -2,6 +2,10 @@ package de.persosim.rcp.signing;
 
 import java.util.Collection;
 
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
+import org.globaltester.logging.tags.LogTag;
+
 import de.persosim.simulator.cardobjects.CardObject;
 import de.persosim.simulator.cardobjects.CardObjectIdentifier;
 import de.persosim.simulator.cardobjects.DedicatedFile;
@@ -9,6 +13,7 @@ import de.persosim.simulator.cardobjects.ElementaryFile;
 import de.persosim.simulator.cardobjects.FileIdentifier;
 import de.persosim.simulator.cardobjects.MasterFile;
 import de.persosim.simulator.exception.AccessDeniedException;
+import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.platform.CommandProcessor;
 import de.persosim.simulator.platform.PersonalizationHelper;
@@ -47,8 +52,11 @@ public class SecInfoFileUpdater {
 	}
 
 	public void execute(Personalization perso) {
+		if (perso == null) {
+			BasicLogger.log("No personalization given", LogLevel.ERROR, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+			return;
+		}
 		DedicatedFile parent;
-
 		MasterFile mf = PersonalizationHelper.getUniqueCompatibleLayer(perso.getLayerList(), CommandProcessor.class).getObjectTree();
 
 		if (parentIdentifier != null) {
@@ -115,6 +123,10 @@ public class SecInfoFileUpdater {
 	 * @return the security infos as delivered by the protocols
 	 */
 	protected ConstructedTlvDataObject getSecInfos(Personalization perso, SecInfoPublicity secInfoPublicity) {
+		if (perso == null) {
+			BasicLogger.log("No personalization given", LogLevel.ERROR, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+			return null;
+		}
 		CommandProcessor cp = PersonalizationHelper.getUniqueCompatibleLayer(perso.getLayerList(), CommandProcessor.class);
 
 		// collect SecInfos from protocols

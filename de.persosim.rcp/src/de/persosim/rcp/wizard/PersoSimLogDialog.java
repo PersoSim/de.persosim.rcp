@@ -12,9 +12,12 @@ import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Table;
 import org.osgi.framework.Bundle;
@@ -23,6 +26,9 @@ import org.osgi.framework.FrameworkUtil;
 import de.persosim.simulator.ui.parts.PersoSimPart;
 
 public class PersoSimLogDialog extends Dialog {
+
+	/** Size used while the application window's size is unknown. */
+	private static final Point DEFAULT_SIZE = new Point(1200, 800);
 
 	/** PersoSim icons for the dialog title bar, disposed in {@link #close()}. */
 	private static final String[] ICON_PATHS = { "icons/persosim16.png", "icons/persosim32.png", "icons/persosim48.png" };
@@ -35,6 +41,11 @@ public class PersoSimLogDialog extends Dialog {
 	 * not own it.
 	 */
 	private final Color panelBackgroundHeaderAndFooter;
+	/**
+	 * The application window. Only used to place the log window over it and to close the log with the
+	 * application. It is not the log shell's parent, see {@link #getParentShell()}.
+	 */
+	private final Shell mainShell;
 	private PersoSimPart persoSimLogPart;
 	private Image[] shellIcons = new Image[0];
 
@@ -42,8 +53,38 @@ public class PersoSimLogDialog extends Dialog {
 		super(parentShell);
 		this.sync = sync;
 		this.panelBackgroundHeaderAndFooter = panelBackgroundHeaderAndFooter;
-		setShellStyle(SWT.DIALOG_TRIM | SWT.RESIZE | SWT.MODELESS);
+		this.mainShell = parentShell;
+		// SHELL_TRIM, not DIALOG_TRIM: as a window of its own the log gets minimize/maximize and
+		// its own task-bar entry, so it can be sent behind the main window and raised again.
+		setShellStyle(SWT.SHELL_TRIM | SWT.MODELESS);
 		setBlockOnOpen(false);
+		if (parentShell != null && !parentShell.isDisposed()) {
+			// Without a parent shell nobody would dispose the log window when the application closes.
+			parentShell.addDisposeListener(e -> close());
+		}
+	}
+
+	/**
+	 * Returns {@code null}: a shell parented to the application window is always kept above
+	 * it by the window manager, so the main window could not be brought to the front while the log is
+	 * open. An unparented shell is an independent top-level window, which can be raised and lowered
+	 * freely. It is still opened over the application window (see {@link #getInitialLocation(Point)})
+	 * and closed with it (see the constructor).
+	 */
+	@Override
+	protected Shell getParentShell() {
+		return null;
+	}
+
+	/** Centres the log window over the application window, as a parented dialog would appear. */
+	@Override
+	protected Point getInitialLocation(Point initialSize) {
+		if (mainShell == null || mainShell.isDisposed()) {
+			return super.getInitialLocation(initialSize);
+		}
+		Rectangle parentBounds = mainShell.getBounds();
+		return new Point(parentBounds.x + (parentBounds.width - initialSize.x) / 2,
+				parentBounds.y + (parentBounds.height - initialSize.y) / 2);
 	}
 
 	@Override
@@ -55,8 +96,35 @@ public class PersoSimLogDialog extends Dialog {
 		applyPanelBackground(container);
 		persoSimLogPart = new PersoSimPart(sync);
 		persoSimLogPart.createComposite(container);
+		// The part builds its own panel(s) around the log table, which would keep the system grey.
+		applyPanelBackgroundDeep(container);
 		styleLogTable(container);
 		return container;
+	}
+
+	/**
+	 * Applies the pages' background to the given composite and to every panel below it, so the whole
+	 * dialog looks like a wizard page. Input/action widgets (a text field, a button, the log table
+	 * itself) are left alone. The table is coloured by {@link #styleLogTable(Composite)}.
+	 *
+	 * @param composite the root of the widget tree to colour
+	 */
+	private void applyPanelBackgroundDeep(Composite composite) {
+		if (composite == null || composite.isDisposed()) {
+			return;
+		}
+		applyPanelBackground(composite);
+		for (Control child : composite.getChildren()) {
+			if (child instanceof Label label) {
+				if (panelBackgroundHeaderAndFooter != null && !panelBackgroundHeaderAndFooter.isDisposed()) {
+					label.setBackground(panelBackgroundHeaderAndFooter);
+				}
+			} else if (child instanceof Table) {
+				continue; // rows and header are styled separately
+			} else if (child instanceof Composite nested && !(child instanceof Combo)) {
+				applyPanelBackgroundDeep(nested);
+			}
+		}
 	}
 
 	/** Colours the log table's rows/columns and its column header like the wizard pages. */
@@ -95,15 +163,28 @@ public class PersoSimLogDialog extends Dialog {
 		return null;
 	}
 
+	/**
+	 * Opens the log window in the size of the application window, so both cover the same area. This is only
+	 * the initial size: the log window stays freely resizable (SHELL_TRIM) and, unlike the main window, gets
+	 * no minimum size.
+	 */
 	@Override
 	protected Point getInitialSize() {
-		return new Point(1200, 800);
+		if (mainShell == null || mainShell.isDisposed()) {
+			return DEFAULT_SIZE;
+		}
+		Point mainSize = mainShell.getSize();
+		return new Point(mainSize.x, mainSize.y);
 	}
 
 	@Override
 	protected void configureShell(Shell newShell) {
 		super.configureShell(newShell);
 		newShell.setText("PersoSim Log");
+		// The shell itself, so no system-grey shows through where a child does not cover it.
+		if (panelBackgroundHeaderAndFooter != null && !panelBackgroundHeaderAndFooter.isDisposed()) {
+			newShell.setBackground(panelBackgroundHeaderAndFooter);
+		}
 		// Set before the contents are created: every child control (and the fonts PersoSimPart derives from
 		// them) then inherits the pages' typeface, since the CSS engine does not style this dialog.
 		Font pageFont = FontManager.getFont();

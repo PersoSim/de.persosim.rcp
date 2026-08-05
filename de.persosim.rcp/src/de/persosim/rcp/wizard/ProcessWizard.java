@@ -128,14 +128,6 @@ public class ProcessWizard {
 	private boolean passwordRequestPending;
 
 	/**
-	 * Whether the selected technology's comm was started already. It is not started at application
-	 * startup (see {@link ReaderPart#prepareReaderType}) but on the first visit of the Technology
-	 * Selection page or when the simulation is started. A comm stopped afterwards stays stopped until
-	 * the simulation is started again.
-	 */
-	private boolean technologyStarted;
-
-	/**
 	 * Most severe check state of the technology configuration shown on the Technology Selection page.
 	 * Anything but {@link State#OK} blocks the start and colours the technology step of the flow bar.
 	 */
@@ -397,11 +389,21 @@ public class ProcessWizard {
 		technologySelection.init();
 	}
 
+	/**
+	 * Opens the log window, or raises the one that is already open. The log is an independent top-level
+	 * window (see {@link PersoSimLogDialog#getParentShell()}), so it may sit behind the application
+	 * window. In that case the Logging button brings it back to the front. A closed dialog leaves
+	 * {@code getShell() == null} behind, hence the null check.
+	 */
 	private void openLogDialog(Shell parentShell) {
-		if (persoSimLogDialog == null || persoSimLogDialog.getShell().isDisposed()) {
-			persoSimLogDialog = new PersoSimLogDialog(parentShell, sync, panelBackgroundHeaderAndFooter);
-			persoSimLogDialog.open();
+		Shell logShell = persoSimLogDialog == null ? null : persoSimLogDialog.getShell();
+		if (logShell != null && !logShell.isDisposed()) {
+			logShell.setMinimized(false);
+			logShell.setActive();
+			return;
 		}
+		persoSimLogDialog = new PersoSimLogDialog(parentShell, sync, panelBackgroundHeaderAndFooter);
+		persoSimLogDialog.open();
 	}
 
 	/**
@@ -490,12 +492,6 @@ public class ProcessWizard {
 		// Keep the Simulation page's credential data in sync with the selected profile.
 		if (index == SIMULATION_PAGE_INDEX) {
 			simulation.refreshCredentials();
-		}
-
-		// The technology is not started at application startup, so start it now that the
-		// user looks at it.
-		if (index == TECHNOLOGY_SELECTION_PAGE_INDEX) {
-			ensureTechnologyStarted();
 		}
 
 		currentIndex = index;
@@ -627,7 +623,6 @@ public class ProcessWizard {
 			// (Re)start the selected technology's comm so Start Simulation works uniformly
 			// for Remote IFD, Virtual PCSC Driver, VSmartcard and CL Verify A.
 			readerPart.restartReader();
-			technologyStarted = true;
 			// Only reflect "started" once the comm is actually running.
 			started = readerPart.isCommRunning();
 		} else {
@@ -995,19 +990,6 @@ public class ProcessWizard {
 	/** @return the display to take the marking colours from, also usable before the canvas exists. */
 	private Display flowDisplay() {
 		return flowCanvas != null && !flowCanvas.isDisposed() ? flowCanvas.getDisplay() : parent.getDisplay();
-	}
-
-	/**
-	 * Starts the comm of the technology restored from the preferences, unless it was started before.
-	 * At application startup only the reader UI is prepared, so PersoSim does not occupy ports or
-	 * hardware until the user asks for the technology.
-	 */
-	private void ensureTechnologyStarted() {
-		if (technologyStarted) {
-			return;
-		}
-		technologyStarted = true;
-		getReaderPart().switchReaderType(PreferencesHelper.getReaderType(), PreferencesHelper.getComm(), false);
 	}
 
 	/** Applies the collected conditions to the "Start Simulation" button's enablement. */

@@ -30,6 +30,7 @@ import de.persosim.simulator.tlv.TlvConstants;
 import de.persosim.simulator.tlv.TlvDataObject;
 import de.persosim.simulator.tlv.TlvDataObjectFactory;
 import de.persosim.simulator.tlv.TlvTag;
+import de.persosim.simulator.utils.HexString;
 
 /**
  * Own editing area for the eID "Normal Place of Residence" (DG17), used inside
@@ -335,11 +336,28 @@ public class PlaceEditPanel extends Composite {
 							region = valueOf(place, TlvConstants.TAG_AC, StandardCharsets.UTF_8);
 							country = valueOf(place, TlvConstants.TAG_AD, StandardCharsets.US_ASCII);
 							zip = valueOf(place, TlvConstants.TAG_AE, StandardCharsets.US_ASCII);
+							if (street.isEmpty() && city.isEmpty() && region.isEmpty() && country.isEmpty()
+									&& zip.isEmpty()) {
+								// None of the structured tags was present, so the individual fields cannot
+								// show this address: offer it as free text so that it is not hidden.
+								free = true;
+								freeText = readableContent(place);
+							}
 						}
+					} else {
+						// A wrapper without a place TLV: show whatever it carries as free text.
+						free = true;
+						freeText = readableContent(wrapper);
 					}
+				} else {
+					// A primitive DG17: its value is the whole address.
+					free = true;
+					freeText = readableBytes(obj == null ? content : obj.getValueField());
 				}
 			} catch (RuntimeException e) {
-				// Unparseable DG17: fall back to an empty structured place.
+				// Unparseable DG17: keep the data visible as free text so that nothing is dropped.
+				free = true;
+				freeText = readableBytes(content);
 			}
 		}
 
@@ -474,6 +492,55 @@ public class PlaceEditPanel extends Composite {
 		return "";
 	}
 
+	/**
+	 * Renders a place TLV whose tags the structured fields do not know: the strings of all primitive
+	 * parts (nested ones included), joined like the free-text concatenation, else the encoded bytes.
+	 *
+	 * @param place the place TLV to render
+	 * @return a readable representation, never {@code null}
+	 */
+	private static String readableContent(ConstructedTlvDataObject place) {
+		List<String> parts = new ArrayList<>();
+		collectPrimitiveStrings(place, parts);
+		if (parts.isEmpty()) {
+			return readableBytes(place.getValueField());
+		}
+		return String.join(FREE_TEXT_SEPARATOR, parts);
+	}
+
+	/** Collects the non-empty strings of every primitive part below the given TLV, in document order. */
+	private static void collectPrimitiveStrings(ConstructedTlvDataObject constructed, List<String> parts) {
+		for (TlvDataObject child : constructed.getTlvDataObjectContainer().getTlvObjects()) {
+			if (child instanceof ConstructedTlvDataObject nested) {
+				collectPrimitiveStrings(nested, parts);
+			} else {
+				String value = readableBytes(child.getValueField()).trim();
+				if (!value.isEmpty()) {
+					parts.add(value);
+				}
+			}
+		}
+	}
+
+	/**
+	 * @param bytes the bytes to render
+	 * @return the bytes as text if they are printable, otherwise their hex encoding (so nothing is
+	 *         silently lost), and {@code ""} for no bytes
+	 */
+	private static String readableBytes(byte[] bytes) {
+		if (bytes == null || bytes.length == 0) {
+			return "";
+		}
+		String text = new String(bytes, StandardCharsets.UTF_8);
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (Character.isISOControl(c) || c == '\uFFFD') {
+				return HexString.encode(bytes);
+			}
+		}
+		return text.trim();
+	}
+
 	/** Reads the string carried by the first primitive child of the given constructed TLV. */
 	private String firstPrimitiveString(ConstructedTlvDataObject constructed, Charset charset) {
 		List<TlvDataObject> children = constructed.getTlvDataObjectContainer().getTlvObjects();
@@ -520,7 +587,8 @@ public class PlaceEditPanel extends Composite {
 	/**
 	 * Splits the free-text field back into the five structured fields. Requires exactly
 	 * {@value #EXPECTED_COMMAS} commas. A blank free text simply clears the fields. Otherwise a
-	 * warning dialog lets the user reuse the remembered values or discard everything.
+	 * warning dialog lets the user keep the free text as it is ("Use old values", which returns the
+	 * panel to free-text mode) or discard everything.
 	 */
 	private void applyFreeTextUncheck() {
 		String text = freeTextField.getText();
@@ -539,7 +607,10 @@ public class PlaceEditPanel extends Composite {
 		} else if (openMappingWarning() == DISCARD_VALUES) {
 			clearStructured();
 		} else {
-			writeStructured(structuredMemento.clone());
+			// "Use old values": keep the free text itself. The individual fields cannot show it (the reason
+			// for this dialog), so the panel goes back to free-text mode with the old content unchanged and
+			// does not substitute a remembered structured tuple.
+			freeTextCheck.setSelection(true);
 		}
 	}
 
@@ -588,8 +659,8 @@ public class PlaceEditPanel extends Composite {
 	}
 
 	/**
-	 * Warns that the free text cannot be mapped onto the five fields and offers to reuse the
-	 * remembered values or discard everything.
+	 * Warns that the free text cannot be mapped onto the five fields and offers to keep the free text
+	 * unchanged or to discard everything.
 	 *
 	 * @return {@link #USE_OLD_VALUES} or {@link #DISCARD_VALUES}
 	 */
@@ -597,7 +668,7 @@ public class PlaceEditPanel extends Composite {
 		MessageDialog dialog = new MessageDialog(getShell(), "Mapping not possible", null,
 				"The free text cannot be mapped onto the individual address fields because it does not "
 						+ "contain exactly " + EXPECTED_COMMAS + " commas.\n\n"
-						+ "Reuse the previously remembered values, or discard all values and clear the fields?",
+						+ "Keep the free text as it is, or discard all values and clear the fields?",
 				MessageDialog.WARNING, new String[] { "Discard values", "Use old values" }, USE_OLD_VALUES) {
 			@Override
 			protected Button createButton(Composite parent, int id, String label, boolean defaultButton) {

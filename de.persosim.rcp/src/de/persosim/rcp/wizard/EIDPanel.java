@@ -704,6 +704,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		} finally {
 			updating = false;
 		}
+		// The Address (DG17) panel is fed here, where the profile arrives: the fields are editable from
+		// the start, so setEditing does not run after a profile is loaded.
+		loadPlace(perso, dfApplEID);
 		// The Nationality (DG10) tooltip always shows the country name, not the raw code.
 		if (nationalityFieldIndex >= 0) {
 			updateNationalityTooltips(valueFields[nationalityFieldIndex].getText().trim());
@@ -994,9 +997,13 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			return;
 		}
 		if (editing) {
-			DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
-					HexString.toByteArray(DefaultPersonalization.AID_EID));
-			loadPlace(currentPerso, dfApplEID);
+			// Only with a profile at hand: this runs from the constructor too, where there is none yet
+			// (loading from a null personalization would find no MasterFile). update() does the load.
+			if (currentPerso != null) {
+				DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
+						HexString.toByteArray(DefaultPersonalization.AID_EID));
+				loadPlace(currentPerso, dfApplEID);
+			}
 			placePanel.setEditable(true);
 		}
 		setCellVisible(placePanel, editing);
@@ -1291,8 +1298,28 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			// display it. That is expected here and not an error. The field stays empty.
 			BasicLogger.log("Data group " + fidAsString + " is not readable for display: " + e.getMessage(),
 					LogLevel.DEBUG, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+		} catch (RuntimeException e) {
+			// A data group whose content is no valid TLV (any profile may be loaded here) must not abort
+			// the whole load and leave every other field empty: show its bytes and carry on.
+			logException("Data group " + fidAsString + " could not be decoded for display", e, LogLevel.WARN,
+					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
+			dgContent = rawContentOf(perso, fidAsString, dfParent);
 		}
 		return dgContent;
+	}
+
+	/**
+	 * @return the hex encoding of a data group's raw content, used when it cannot be decoded as TLV, or
+	 *         {@code null} if even that fails
+	 */
+	private String rawContentOf(Personalization perso, String fidAsString, CardObjectIdentifier dfParent) {
+		try {
+			ElementaryFile ef = PersonalizationHelper.getElementaryFileFromPerso(perso,
+					new FileIdentifier(HexString.toByteArray(fidAsString)).getFileIdentifier(), dfParent);
+			return ef == null ? null : HexString.encode(ef.getContent());
+		} catch (AccessDeniedException | RuntimeException e) {
+			return null;
+		}
 	}
 
 	private void extractPrimitiveStrings(StringJoiner joiner, TlvDataObject data) {

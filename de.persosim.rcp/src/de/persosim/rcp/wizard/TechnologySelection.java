@@ -10,11 +10,13 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
+import de.persosim.driver.connector.ui.checkers.CheckableTechnology;
 import de.persosim.driver.connector.ui.checkers.ValidatedConfiguration;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.remoteifd.ui.parts.ConfigRemoteIfdComposite;
+import de.persosim.driver.connector.ui.parts.ConfigVirtualDriverComposite;
 import de.persosim.simulator.adapter.socket.ui.parts.ConfigCLVerifyAComposite;
 import de.persosim.simulator.adapter.socket.ui.parts.ConfigVSmartcardComposite;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
@@ -268,9 +270,11 @@ public class TechnologySelection extends Composite {
 		activeConfiguration = null;
 
 		if (buttonVirtualPCSCDriver.getSelection()) {
-			Label title = new Label(rightPanel, SWT.NONE);
-			title.setText("<No configuration necessary>");
-			title.setToolTipText("Nothing to configure for Virtual PCSC Driver.");
+			// Nothing to configure, but the native driver's availability can be checked in advance.
+			ConfigVirtualDriverComposite virtualDriverComposite = new ConfigVirtualDriverComposite(rightPanel,
+					SWT.NONE);
+			virtualDriverComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+			activeConfiguration = virtualDriverComposite;
 		} else if (butonRemoteIFD.getSelection()) {
 			remoteIfdComposite = new ConfigRemoteIfdComposite(rightPanel, SWT.NONE, wizard.getPartService(),
 					wizard.getReaderPart());
@@ -293,6 +297,22 @@ public class TechnologySelection extends Composite {
 
 		rightPanel.layout(true, true);
 		this.layout(true, true);
+	}
+
+	/**
+	 * Runs the checks of the currently shown technology configuration (what its "Check" button does),
+	 * synchronously, so the wizard can decide before it starts anything. A technology without checks,
+	 * or no selection, counts as fine.
+	 *
+	 * @param keepMessagesOnFailure whether failed results stay visible and do not disappear after a
+	 *                              few seconds. Used when the user was sent to this page because of them
+	 * @return {@code true} if nothing was found that prevents the simulation from running
+	 */
+	public boolean runTechnologyChecks(boolean keepMessagesOnFailure) {
+		if (activeConfiguration instanceof CheckableTechnology checkable) {
+			return checkable.checkTechnology(keepMessagesOnFailure);
+		}
+		return true;
 	}
 
 	/**

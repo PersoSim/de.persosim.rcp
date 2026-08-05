@@ -15,6 +15,7 @@
     <module>../../de.persosim.driver.connector/de.persosim.driver.connector</module>
     <module>../../de.persosim.driver.connector/de.persosim.driver.connector.test</module>
     <module>../../de.persosim.driver.connector/de.persosim.driver.connector.ui</module>
+    <module>../../de.persosim.driver.connector/de.persosim.driver.connector.ui.test</module>
     <module>../../de.persosim.editor/de.persosim.editor.ui</module>
     <module>../../de.persosim.editor/de.persosim.editor.rcp</module>
     <module>../../de.persosim.editor/de.persosim.editor.rcp.feature</module>
@@ -33,6 +34,7 @@
     <module>../../de.persosim.simulator/de.persosim.simulator.adapter.socket</module>
     <module>../../de.persosim.simulator/de.persosim.simulator.adapter.socket.test</module>
     <module>../../de.persosim.simulator/de.persosim.simulator.adapter.socket.ui</module>
+    <module>../../de.persosim.simulator/de.persosim.simulator.adapter.socket.ui.test</module>
     <module>../../de.persosim.simulator/de.persosim.simulator.controller</module>
     <module>../../de.persosim.simulator/de.persosim.simulator.test</module>
     <module>../../de.persosim.simulator/de.persosim.simulator.ui</module>

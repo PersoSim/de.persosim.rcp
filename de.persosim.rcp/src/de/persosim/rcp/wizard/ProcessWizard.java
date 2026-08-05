@@ -132,6 +132,13 @@ public class ProcessWizard {
 	 * Anything but {@link State#OK} blocks the start and colours the technology step of the flow bar.
 	 */
 	private State technologyConfigState = State.OK;
+
+	/**
+	 * Whether the last technology check failed, i.e. something outside the configuration itself (a
+	 * missing driver, an occupied port, no paired device) prevents the simulation from running. Marks
+	 * the technology step of the flow bar exactly like an invalid configuration value.
+	 */
+	private boolean technologyCheckFailed;
 	private final Button btnNext;
 
 	/** Indeterminate progress shown above the Start/Stop button while (de)starting. */
@@ -588,6 +595,21 @@ public class ProcessWizard {
 			return;
 		}
 
+		// The selected technology has to be usable before anything is started: run its checks (as the
+		// "Check" button of the configuration does). On a failure the user is sent to the Technology
+		// Selection page, the checks run again there with their messages staying visible, and the
+		// technology step of the flow bar is marked red.
+		if (!technologySelection.runTechnologyChecks(false)) {
+			switchPage(TECHNOLOGY_SELECTION_PAGE_INDEX);
+			// The second run may succeed (something outside PersoSim changed meanwhile). Either way this
+			// start is over (the user presses again) and the status line keeps the usual stopped text.
+			setTechnologyCheckFailed(!technologySelection.runTechnologyChecks(true));
+			setStartSimulationText(START_SIMULATION);
+			setSimulation(SIMULATION_STOPPED);
+			return;
+		}
+		setTechnologyCheckFailed(false);
+
 		// Show the profile data on the Simulation page while the profile is still readable: loading it
 		// into the simulator activates its object tree, after which protected data groups can no longer
 		// be read for display (Simulation keeps this snapshot).
@@ -921,7 +943,21 @@ public class ProcessWizard {
 	 */
 	public void setTechnologyConfigState(State state) {
 		technologyConfigState = state == null ? State.OK : state;
+		// A changed configuration invalidates the previous check result.
+		technologyCheckFailed = false;
 		updateStartSimulationEnabled();
+		applyTechnologyConfigState();
+	}
+
+	/**
+	 * Marks the technology step because a check of the selected technology failed: the configuration may
+	 * be valid, yet the technology is not usable (driver not running, port taken, no paired device). The
+	 * mark disappears with the next successful check or as soon as the configuration changes.
+	 *
+	 * @param failed whether the last check failed
+	 */
+	private void setTechnologyCheckFailed(boolean failed) {
+		technologyCheckFailed = failed;
 		applyTechnologyConfigState();
 	}
 
@@ -975,6 +1011,10 @@ public class ProcessWizard {
 	 *         {@link State#OK} (which restores the widget's inherited background)
 	 */
 	private Color configStateColor() {
+		if (technologyCheckFailed) {
+			// A failed check is as hard as an invalid value: the simulation cannot run like this.
+			return flowDisplay().getSystemColor(SWT.COLOR_RED);
+		}
 		var display = flowDisplay();
 		switch (technologyConfigState) {
 		case ERROR:

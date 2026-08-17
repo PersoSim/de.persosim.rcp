@@ -9,7 +9,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.eclipse.core.runtime.FileLocator;
@@ -93,6 +95,61 @@ public class ProfileSelection extends Composite {
 
 	/** Predefined profiles whose file name starts with this prefix are offered under the "UB" template. */
 	private static final String UB_PROFILE_PREFIX = "ProfileUB";
+	/** File-name prefix of the residence-permit profiles (elektronischer Aufenthaltstitel). */
+	private static final String EAT_PROFILE_PREFIX = "ProfileAT";
+	/** File-name prefix of the profiles that exercise special character encodings. */
+	private static final String SPECIAL_CHARACTERS_PROFILE_PREFIX = "ProfileSC";
+
+	/**
+	 * The kinds of bundled profiles the dropdown offers, in the order of their radio buttons. A profile's
+	 * kind is decided by its file name, with the same rule as for the UB profiles: the first kind whose
+	 * prefix matches wins, everything else is an nPA profile.
+	 */
+	private enum ProfileKind {
+
+		/** Profiles of the German ID card. This is the catch-all, so it has no prefix of its own. */
+		NPA("nPA Standard Profile  ", "Use one of the nPA standard profiles shipped with PersoSim", null),
+		/** Profiles of the electronic residence permit. */
+		EAT("eAT Standard Profile  ", "Use one of the eAT standard profiles shipped with PersoSim",
+				EAT_PROFILE_PREFIX),
+		/** Profiles of the eID card for union citizens. */
+		UB("UB Standard Profile  ", "Use one of the UB standard profiles shipped with PersoSim", UB_PROFILE_PREFIX),
+		/** Profiles whose data exercise special character encodings. */
+		SPECIAL_CHARACTERS("Profile with special character encoding  ",
+				"Use one of the profiles with special character encoding shipped with PersoSim",
+				SPECIAL_CHARACTERS_PROFILE_PREFIX);
+
+		// The trailing spaces of the labels work around the SWT radio-button clipping bug, so do not remove them.
+		private final String label;
+		private final String tooltip;
+		private final String prefix;
+
+		ProfileKind(String label, String tooltip, String prefix) {
+			this.label = label;
+			this.tooltip = tooltip;
+			this.prefix = prefix;
+		}
+
+		/**
+		 * @param fileName a profile's file name
+		 * @return the kind it belongs to; {@link #NPA} for everything that matches no prefix
+		 */
+		static ProfileKind of(String fileName) {
+			for (ProfileKind kind : values()) {
+				if (kind.prefix != null && fileName.startsWith(kind.prefix)) {
+					return kind;
+				}
+			}
+			return NPA;
+		}
+	}
+	/**
+	 * Bundled profiles that the dropdown does not offer: {@code DefaultPersoGt.perso} is the reference
+	 * card the simulator loads by itself and carries the same data as {@code Profile01.perso}, so
+	 * offering it as a second entry with the same content only invites confusion. It stays in
+	 * {@link #profileMetadataList}, so a favourite or a file selection pointing at it still resolves.
+	 */
+	private static final List<String> PROFILES_NOT_OFFERED = List.of("DefaultPersoGt.perso");
 
 	private static final int INPUT_WIDTH = 240;
 
@@ -103,12 +160,11 @@ public class ProfileSelection extends Composite {
 	private Text profileFile;
 
 	/** Predefined non-UB profile file names, offered by the single dropdown while the default radio is active. */
-	private String[] nonUbProfiles = new String[0];
+	/** The offered profiles per kind, filled once from {@link #profileMetadataList}. */
+	private final Map<ProfileKind, String[]> profilesByKind = new EnumMap<>(ProfileKind.class);
+	/** The radio button of each kind, in the order of the enum. */
+	private final Map<ProfileKind, Button> kindRadios = new EnumMap<>(ProfileKind.class);
 	/** Predefined UB profile file names, offered by the single dropdown while the UB radio is active. */
-	private String[] ubProfiles = new String[0];
-
-	private Button predefinedPersoTemplate;
-	private Button predefinedUbPersoTemplate;
 	/** Offers the profiles selected last, across all sources. See {@link ProfileHistory}. */
 	private Button favouriteProfile;
 	private Button persoFromFile;
@@ -196,6 +252,14 @@ public class ProfileSelection extends Composite {
 		}
 	}
 
+	/**
+	 * @param fileName a bundled profile's file name
+	 * @return whether the dropdown offers it (see {@link #PROFILES_NOT_OFFERED})
+	 */
+	private static boolean isOffered(String fileName) {
+		return !PROFILES_NOT_OFFERED.contains(fileName);
+	}
+
 	private List<ProfileMetadata> populateProfileList(File folder) {
 		if (!folder.isDirectory()) {
 			throw new IllegalArgumentException("provided File object must be a folder");
@@ -227,35 +291,27 @@ public class ProfileSelection extends Composite {
 
 		populateProfileList();
 
-		// Split the predefined profiles into the default and the "UB" set. The active radio decides which
-		// set the single dropdown below offers.
-		nonUbProfiles = profileMetadataList.stream().map(ProfileMetadata::getFileName)
-				.filter(name -> !name.startsWith(UB_PROFILE_PREFIX)).toArray(String[]::new);
-		ubProfiles = profileMetadataList.stream().map(ProfileMetadata::getFileName)
-				.filter(name -> name.startsWith(UB_PROFILE_PREFIX)).toArray(String[]::new);
+		// The bundled profiles per kind. The active radio decides which set the single dropdown offers.
+		for (ProfileKind kind : ProfileKind.values()) {
+			profilesByKind.put(kind, profileMetadataList.stream().map(ProfileMetadata::getFileName)
+					.filter(ProfileSelection::isOffered).filter(name -> ProfileKind.of(name) == kind)
+					.toArray(String[]::new));
+		}
 
-		// The three list-based sources (default, UB, favourites) sit directly one below the other. The
-		// single dropdown below them offers whichever set the active radio selects.
-		predefinedPersoTemplate = new Button(leftComposite, SWT.RADIO);
-		predefinedPersoTemplate.setText("Default profile  "); // SWT-RADIO-Button-Clipping-Bug: do not remove trailing
-																// spaces!
-		predefinedPersoTemplate.setToolTipText("Use one of the default profiles shipped with PersoSim");
-		predefinedPersoTemplate.setSelection(true);
-		predefinedPersoTemplate.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
-			if (predefinedPersoTemplate.getSelection()) {
-				showPredefinedProfiles(false);
-			}
-		}));
-
-		predefinedUbPersoTemplate = new Button(leftComposite, SWT.RADIO);
-		predefinedUbPersoTemplate.setText("Default UB profile  "); // SWT-RADIO-Button-Clipping-Bug: do not remove
-																	// trailing spaces!
-		predefinedUbPersoTemplate.setToolTipText("Use one of the default UB profiles shipped with PersoSim");
-		predefinedUbPersoTemplate.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
-			if (predefinedUbPersoTemplate.getSelection()) {
-				showPredefinedProfiles(true);
-			}
-		}));
+		// The list-based sources sit directly below each other, the profile kinds first and the favourites
+		// last. The single dropdown below them offers the set of the active radio.
+		for (ProfileKind kind : ProfileKind.values()) {
+			Button radio = new Button(leftComposite, SWT.RADIO);
+			radio.setText(kind.label);
+			radio.setToolTipText(kind.tooltip);
+			radio.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+				if (radio.getSelection()) {
+					showPredefinedProfiles(kind);
+				}
+			}));
+			kindRadios.put(kind, radio);
+		}
+		kindRadios.get(ProfileKind.NPA).setSelection(true);
 
 		favouriteProfile = new Button(leftComposite, SWT.RADIO);
 		favouriteProfile.setText("Favourite Profile  "); // SWT-RADIO-Button-Clipping-Bug: do not remove trailing
@@ -272,18 +328,17 @@ public class ProfileSelection extends Composite {
 		lblSelectTheProfile.setText("Select the profile:");
 		lblSelectTheProfile.setToolTipText("Choose a personalization profile from the list");
 
-		// Single dropdown, initially offering the default (non-UB) profiles since that radio starts selected.
+		// Single dropdown, initially offering the nPA profiles since that radio starts selected.
+		String[] initialItems = profilesByKind.get(ProfileKind.NPA);
 		profileCombo = new Combo(leftComposite, SWT.DROP_DOWN | SWT.READ_ONLY);
-		profileCombo.setItems(nonUbProfiles);
-		if (nonUbProfiles.length > 1) {
-			profileCombo.select(1);
-		} else if (nonUbProfiles.length > 0) {
+		profileCombo.setItems(initialItems);
+		if (initialItems.length > 0) {
 			profileCombo.select(0);
 		}
 		GridData comboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		comboData.widthHint = INPUT_WIDTH;
 		profileCombo.setLayoutData(comboData);
-		profileCombo.setToolTipText("Available profiles: " + String.join(", ", nonUbProfiles));
+		profileCombo.setToolTipText("Available profiles: " + String.join(", ", initialItems));
 		profileCombo.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
 			if (favouriteProfile.getSelection()) {
 				// The favourites are resolved by index, since two of them may share a file name.
@@ -505,8 +560,7 @@ public class ProfileSelection extends Composite {
 	 */
 	private void selectSavedFile(String targetPath) {
 		ProfileMetadata metadata = new ProfileMetadata(targetPath.trim().replace("\\", "/"), false);
-		predefinedPersoTemplate.setSelection(false);
-		predefinedUbPersoTemplate.setSelection(false);
+		selectKindRadio(null);
 		favouriteProfile.setSelection(false);
 		persoFromFile.setSelection(true);
 		clearProfileCombos();
@@ -538,8 +592,14 @@ public class ProfileSelection extends Composite {
 	 *
 	 * @param ub {@code true} for the "UB" profiles, {@code false} for the default profiles
 	 */
-	private void showPredefinedProfiles(boolean ub) {
-		String[] items = ub ? ubProfiles : nonUbProfiles;
+	/**
+	 * Fills the dropdown with the profiles of the given kind and selects its first entry. A kind without
+	 * profiles leaves the dropdown empty and the selection cleared.
+	 *
+	 * @param kind the profile kind whose radio was picked
+	 */
+	private void showPredefinedProfiles(ProfileKind kind) {
+		String[] items = profilesByKind.getOrDefault(kind, new String[0]);
 		profileCombo.setItems(items);
 		profileCombo.setToolTipText("Available profiles: " + String.join(", ", items));
 		if (items.length == 0) {
@@ -548,19 +608,31 @@ public class ProfileSelection extends Composite {
 			clearRightArea();
 			return;
 		}
-		// Keep the previous default: index 1 for the non-UB list (skips the default profile), else index 0.
-		profileCombo.select(!ub && items.length > 1 ? 1 : 0);
+		profileCombo.select(0);
 		onProfileSelected(profileCombo.getText().trim());
 	}
 
+	/**
+	 * Selects the radio of the given kind and deselects every other profile source (SWT does not
+	 * deselect sibling radios on a programmatic {@code setSelection}).
+	 *
+	 * @param kind the kind to select, or {@code null} for none of the kinds
+	 */
+	private void selectKindRadio(ProfileKind kind) {
+		for (Map.Entry<ProfileKind, Button> entry : kindRadios.entrySet()) {
+			entry.getValue().setSelection(entry.getKey() == kind);
+		}
+	}
+
+	/** @return whether one of the profile-kind radios is selected */
+	private boolean isKindSelected() {
+		return kindRadios.values().stream().anyMatch(Button::getSelection);
+	}
+
 	private void onProfileSelected(String profileName) {
-		// Selecting a profile from a dropdown implies one of the predefined-template sources;
-		// UB profiles belong to the "Default UB profile" radio, all others to the
-		// "Default profile" radio. Switch the radio group accordingly (SWT does not
-		// deselect sibling radios on programmatic setSelection, so do it manually).
-		boolean isUbProfile = profileName.startsWith(UB_PROFILE_PREFIX);
-		predefinedPersoTemplate.setSelection(!isUbProfile);
-		predefinedUbPersoTemplate.setSelection(isUbProfile);
+		// Selecting a profile from a dropdown implies one of the profile-kind sources, and the file name decides
+		// which one (see ProfileKind.of).
+		selectKindRadio(ProfileKind.of(profileName));
 		favouriteProfile.setSelection(false);
 		persoFromFile.setSelection(false);
 
@@ -578,8 +650,7 @@ public class ProfileSelection extends Composite {
 		if (index < 0 || index >= favouriteMetadataList.size()) {
 			return;
 		}
-		predefinedPersoTemplate.setSelection(false);
-		predefinedUbPersoTemplate.setSelection(false);
+		selectKindRadio(null);
 		favouriteProfile.setSelection(true);
 		persoFromFile.setSelection(false);
 
@@ -680,15 +751,14 @@ public class ProfileSelection extends Composite {
 	}
 
 	/**
-	 * Clears the predefined-template dropdown selection. When neither predefined radio is selected
-	 * (e.g. the "Profile from file" source is active), the dropdown is emptied entirely so it offers no
-	 * profiles until a predefined radio is chosen again.
+	 * Clears the predefined-template dropdown selection. When no list-based source is selected (e.g. the
+	 * "Profile from file" source is active), the dropdown is emptied entirely so it offers no profiles
+	 * until a profile kind or the favourites are chosen again.
 	 */
 	private void clearProfileCombos() {
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
-		if (!predefinedPersoTemplate.getSelection() && !predefinedUbPersoTemplate.getSelection()
-				&& !favouriteProfile.getSelection()) {
+		if (!isKindSelected() && !favouriteProfile.getSelection()) {
 			profileCombo.setItems(new String[0]);
 			profileCombo.setToolTipText("");
 		}

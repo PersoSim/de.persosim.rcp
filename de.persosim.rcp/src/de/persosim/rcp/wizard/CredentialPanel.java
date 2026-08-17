@@ -252,6 +252,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		}
 		// Discard a manual "T-PIN" toggle: reset the checkbox to the restored PIN length.
 		updateTPinFromPin();
+		// The fields hold the loaded values again, so no complaint applies to them.
+		clearWarnings();
 		updateChangeMarkers();
 		frame.layout(true, true);
 		layout(true, true);
@@ -265,6 +267,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 				if (field.checker != null
 						&& field.checker.check(field.value.getText()).getState() == FieldCheckResult.State.ERROR) {
 					field.value.setText(field.original);
+					// Restored to the loaded value: clear its red highlight and message.
+					clearWarning(field);
 				}
 			}
 		} finally {

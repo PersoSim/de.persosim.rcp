@@ -297,7 +297,14 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				applyFieldHeight(index);
 				markChanged(index);
 				if (editing) {
-					validateField(index);
+					if (value.getText().equals(originalValues[index])) {
+						// The field carries the loaded value again, so there is nothing the user did wrong.
+						// This also covers a widget re-applying its own text, which must not leave the
+						// verdict of the empty state behind. An invalid loaded value is still caught by Done.
+						clearWarning(index);
+					} else {
+						validateField(index);
+					}
 				}
 				if (isDocType) {
 					// One widget for value and picker: only the tooltip (the entry's description) follows.
@@ -933,6 +940,10 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (placePanel != null && !placePanel.isDisposed()) {
 			placePanel.revert();
 		}
+		// The fields hold the loaded values again, so no complaint applies to them. Without this the
+		// verdict of a discarded edit stays visible, e.g. "<Free text>" picked for DG1/DG10 and the save
+		// question answered with Cancel: the value is back, but the warning remains.
+		clearWarnings();
 		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
@@ -1209,6 +1220,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			for (int i = 0; i < valueFields.length; i++) {
 				if (isFieldInError(i)) {
 					setFieldValue(i, originalValues[i]);
+					// Restored to the loaded value: clear its red highlight and message.
+					clearWarning(i);
 				}
 			}
 		} finally {

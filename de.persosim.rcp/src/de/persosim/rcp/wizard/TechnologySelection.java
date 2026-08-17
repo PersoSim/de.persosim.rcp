@@ -8,17 +8,16 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.Label;
 
 import de.persosim.driver.connector.ui.checkers.CheckableTechnology;
 import de.persosim.driver.connector.ui.checkers.ValidatedConfiguration;
-import de.persosim.simulator.checkers.FieldCheckResult.State;
+import de.persosim.driver.connector.ui.parts.ConfigVirtualDriverComposite;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.remoteifd.ui.parts.ConfigRemoteIfdComposite;
-import de.persosim.driver.connector.ui.parts.ConfigVirtualDriverComposite;
 import de.persosim.simulator.adapter.socket.ui.parts.ConfigCLVerifyAComposite;
 import de.persosim.simulator.adapter.socket.ui.parts.ConfigVSmartcardComposite;
+import de.persosim.simulator.checkers.FieldCheckResult.State;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.preferences.PreferenceConstants;
 

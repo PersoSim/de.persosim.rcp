@@ -184,16 +184,26 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		} finally {
 			updating = false;
 		}
-		clearWarnings();
+		// Every field is checked, the loaded values included (a 5-digit PIN without T-PIN, for instance);
+		// without a profile the fields show a placeholder, which there is nothing to judge about.
+		if (perso == null) {
+			clearWarnings();
+		} else {
+			validateAllFields();
+		}
 		updateChangeMarkers();
 		frame.layout(true, true);
 		layout(true, true);
 	}
 
-	/**
-	 * Drops the validation feedback of every field. Used after (re)loading a profile: the values shown then
-	 * are the ones stored in it, not something the user typed, so they are marked only once edited.
-	 */
+	/** Checks every field and shows the verdict, including for the loaded values. */
+	private void validateAllFields() {
+		for (CredentialField field : fields) {
+			validateField(field);
+		}
+	}
+
+	/** Drops the validation feedback of every field. Used when there is no profile to judge. */
 	private void clearWarnings() {
 		for (CredentialField field : fields) {
 			clearWarning(field);
@@ -207,10 +217,12 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		for (CredentialField field : fields) {
 			field.value.setEditable(editing);
 			field.value.setBackground(bg);
-			// Show no validation feedback here: the fields are editable from the start, i.e. before a profile
-			// is even loaded, so validating now would flag every (still empty) value. A field is checked when
-			// it is changed and again by "Done".
-			clearWarning(field);
+			// Without a profile there is nothing to judge yet. With one, every field is checked.
+			if (perso == null) {
+				clearWarning(field);
+			} else {
+				validateField(field);
+			}
 		}
 		// The "T-PIN" checkbox is editable only in edit mode. Its loaded state is set by update().
 		if (tPinCheckbox != null && !tPinCheckbox.isDisposed()) {
@@ -252,8 +264,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		}
 		// Discard a manual "T-PIN" toggle: reset the checkbox to the restored PIN length.
 		updateTPinFromPin();
-		// The fields hold the loaded values again, so no complaint applies to them.
-		clearWarnings();
+		// The fields hold the loaded values again: judge those and drop the verdict of the discarded edit.
+		validateAllFields();
 		updateChangeMarkers();
 		frame.layout(true, true);
 		layout(true, true);
@@ -267,8 +279,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 				if (field.checker != null
 						&& field.checker.check(field.value.getText()).getState() == FieldCheckResult.State.ERROR) {
 					field.value.setText(field.original);
-					// Restored to the loaded value: clear its red highlight and message.
-					clearWarning(field);
+					// Judge the restored (loaded) value and drop the verdict of the discarded entry.
+					validateField(field);
 				}
 			}
 		} finally {

@@ -31,6 +31,8 @@ import org.globaltester.logging.tags.LogTag;
 
 import de.persosim.rcp.dialogs.PersoSimFileDialog;
 import de.persosim.simulator.checkers.AndChecker;
+import de.persosim.simulator.checkers.Din91379CharacterSet;
+import de.persosim.simulator.checkers.Din91379Checker;
 import de.persosim.simulator.checkers.FieldCheckResult;
 import de.persosim.simulator.checkers.HexChecker;
 import de.persosim.simulator.checkers.IcaoDateChecker;
@@ -297,14 +299,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				applyFieldHeight(index);
 				markChanged(index);
 				if (editing) {
-					if (value.getText().equals(originalValues[index])) {
-						// The field carries the loaded value again, so there is nothing the user did wrong.
-						// This also covers a widget re-applying its own text, which must not leave the
-						// verdict of the empty state behind. An invalid loaded value is still caught by Done.
-						clearWarning(index);
-					} else {
-						validateField(index);
-					}
+					validateField(index);
 				}
 				if (isDocType) {
 					// One widget for value and picker: only the tooltip (the entry's description) follows.
@@ -718,7 +713,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (nationalityFieldIndex >= 0) {
 			updateNationalityTooltips(valueFields[nationalityFieldIndex].getText().trim());
 		}
-		clearWarnings();
+		// Every field is checked, the loaded values included, so the profile's content is judged right away.
+		validateAllFields();
 		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
@@ -744,10 +740,14 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		refreshScrollMinSize();
 	}
 
-	/**
-	 * Drops the validation feedback of every field. Used after (re)loading a profile: the values shown then
-	 * are the ones stored in it, not something the user typed, so they are marked only once edited.
-	 */
+	/** Checks every field and shows the verdict, including for the loaded values. */
+	private void validateAllFields() {
+		for (int i = 0; i < valueFields.length; i++) {
+			validateField(i);
+		}
+	}
+
+	/** Drops the validation feedback of every field. Used when there is no profile to judge. */
 	private void clearWarnings() {
 		for (int i = 0; i < valueFields.length; i++) {
 			clearWarning(i);
@@ -940,10 +940,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (placePanel != null && !placePanel.isDisposed()) {
 			placePanel.revert();
 		}
-		// The fields hold the loaded values again, so no complaint applies to them. Without this the
-		// verdict of a discarded edit stays visible, e.g. "<Free text>" picked for DG1/DG10 and the save
-		// question answered with Cancel: the value is back, but the warning remains.
-		clearWarnings();
+		// The fields hold the loaded values again, so the verdict of the discarded edit is dropped and the
+		// profile's own values are judged anew.
+		validateAllFields();
 		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
@@ -981,10 +980,13 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				value.setEditable(editing);
 				value.setBackground(bg);
 			}
-			// Show no validation feedback here: the fields are editable from the start, i.e. before a profile
-			// is even loaded, so validating now would flag every (still empty) value. A field is checked when
-			// it is changed and again by "Done".
-			clearWarning(i);
+			// Without a profile there is nothing to judge yet (the fields are editable from the start, i.e.
+			// before a profile is loaded). With one, every field is checked, loaded values included.
+			if (currentPerso == null) {
+				clearWarning(i);
+			} else {
+				validateField(i);
+			}
 		}
 		updatePlaceEditing(editing);
 		// The Municipality ID (DG18) file browse/save buttons only make sense while editing.
@@ -1099,7 +1101,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/**
 	 * Returns the value checker for a data-group field. Names (DG4 to DG7, DG13) and the Place
-	 * of Birth (DG9) use {@link UpperCaseChecker}. DG9 is validated as its {@code ", "}
+	 * of Birth (DG9) use {@link UpperCaseChecker} followed by a {@link Din91379Checker} for the datatype
+	 * the XhD schema of BSI TR-03123 part 3 prescribes for that data group (A for the names, B for the
+	 * rest), which warns about characters the norm does not permit. DG9 is validated as its {@code ", "}
 	 * -joined place string as a whole. Dates (DG3, DG8) require a valid ICAO date, country codes
 	 * (DG2, DG10) a valid ICAO string of allowed length, and the Document Type (DG1) a two-character
 	 * ICAO string. The Municipality ID (DG18) is validated as the hex encoding of its octet string.
@@ -1117,10 +1121,13 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		} else if (OrderedFileList.FID_DG3.equals(fid) || OrderedFileList.FID_DG8.equals(fid)) {
 			return new AndChecker(new LengthChecker(8, 8), new IcaoDateChecker(true));
 		} else if (OrderedFileList.FID_DG4.equals(fid) || OrderedFileList.FID_DG5.equals(fid)
-				|| OrderedFileList.FID_DG6.equals(fid) || OrderedFileList.FID_DG7.equals(fid)
-				|| OrderedFileList.FID_DG9.equals(fid) || OrderedFileList.FID_DG13.equals(fid)) {
+				|| OrderedFileList.FID_DG13.equals(fid)) {
+			// The name data groups: datatypeARestricted in the XhD schema
+			return new AndChecker(new UpperCaseChecker(), new Din91379Checker(Din91379CharacterSet.A));
+		} else if (OrderedFileList.FID_DG6.equals(fid) || OrderedFileList.FID_DG7.equals(fid)
+				|| OrderedFileList.FID_DG9.equals(fid)) {
 			// DG9 (Place of Birth, a GeneralPlace) is validated as its joined place string
-			return new UpperCaseChecker();
+			return new AndChecker(new UpperCaseChecker(), new Din91379Checker(Din91379CharacterSet.B));
 		} else if (OrderedFileList.FID_DG18.equals(fid)) {
 			return new HexChecker();
 		}
@@ -1220,8 +1227,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			for (int i = 0; i < valueFields.length; i++) {
 				if (isFieldInError(i)) {
 					setFieldValue(i, originalValues[i]);
-					// Restored to the loaded value: clear its red highlight and message.
-					clearWarning(i);
+					// Judge the restored (loaded) value and drop the verdict of the discarded entry.
+					validateField(i);
 				}
 			}
 		} finally {

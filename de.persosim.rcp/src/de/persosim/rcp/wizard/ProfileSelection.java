@@ -40,6 +40,7 @@ import de.persosim.simulator.CommandParser;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.DefaultPersonalization;
 import de.persosim.simulator.perso.PersonalizationFactory;
+import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.preferences.ProfileHistory;
 
 class ProfileMetadata {
@@ -98,7 +99,7 @@ public class ProfileSelection extends Composite {
 	/** File-name prefix of the residence-permit profiles (elektronischer Aufenthaltstitel). */
 	private static final String EAT_PROFILE_PREFIX = "ProfileAT";
 	/** File-name prefix of the profiles that exercise special character encodings. */
-	private static final String SPECIAL_CHARACTERS_PROFILE_PREFIX = "ProfileSC";
+	private static final String SPECIAL_CHARACTERS_PROFILE_PREFIX = "ProfileSpecial";
 
 	/**
 	 * The kinds of bundled profiles the dropdown offers, in the order of their radio buttons. A profile's
@@ -143,14 +144,6 @@ public class ProfileSelection extends Composite {
 			return NPA;
 		}
 	}
-	/**
-	 * Bundled profiles that the dropdown does not offer: {@code DefaultPersoGt.perso} is the reference
-	 * card the simulator loads by itself and carries the same data as {@code Profile01.perso}, so
-	 * offering it as a second entry with the same content only invites confusion. It stays in
-	 * {@link #profileMetadataList}, so a favourite or a file selection pointing at it still resolves.
-	 */
-	private static final List<String> PROFILES_NOT_OFFERED = List.of("DefaultPersoGt.perso");
-
 	private static final int INPUT_WIDTH = 240;
 
 	/** Slack (caret/border) before the "Selected File" text counts as too long for its field. */
@@ -256,8 +249,13 @@ public class ProfileSelection extends Composite {
 	 * @param fileName a bundled profile's file name
 	 * @return whether the dropdown offers it (see {@link #PROFILES_NOT_OFFERED})
 	 */
+	/**
+	 * @param fileName the profile's file name
+	 * @return whether the profile is shown at all, see {@link ProfileHelper#PROFILES_NOT_SHOWN}. It stays in
+	 *         {@link #profileMetadataList}, so a stored favourite pointing at it still resolves.
+	 */
 	private static boolean isOffered(String fileName) {
-		return !PROFILES_NOT_OFFERED.contains(fileName);
+		return ProfileHelper.isProfileShown(fileName);
 	}
 
 	private List<ProfileMetadata> populateProfileList(File folder) {
@@ -603,9 +601,10 @@ public class ProfileSelection extends Composite {
 		profileCombo.setItems(items);
 		profileCombo.setToolTipText("Available profiles: " + String.join(", ", items));
 		if (items.length == 0) {
+			// A kind without profiles means "no profile selected": reset the shown data, the header and the
+			// file line so nothing of the previously selected profile remains.
 			profileCombo.deselectAll();
-			wizard.setProfileSelection(null);
-			clearRightArea();
+			handleNoProfileSelected();
 			return;
 		}
 		profileCombo.select(0);
@@ -697,6 +696,9 @@ public class ProfileSelection extends Composite {
 	 * @param absolutePath the profile's absolute path
 	 */
 	private void rememberSelectedProfile(String absolutePath) {
+		if (!isOffered(new File(absolutePath).getName())) {
+			return; // it is never offered, so it must not enter the favourites through a file selection
+		}
 		ProfileHistory.remember(absolutePath);
 		if (favouriteProfile.getSelection()) {
 			// Rebuild the list so the just-selected profile is at the top, keeping it selected.
@@ -717,6 +719,9 @@ public class ProfileSelection extends Composite {
 	private void showFavouriteProfiles(String pathToSelect) {
 		favouriteMetadataList = new ArrayList<>();
 		for (String path : ProfileHistory.get()) {
+			if (!isOffered(new File(path).getName())) {
+				continue; // a profile that is not shown anywhere must not appear among the favourites either
+			}
 			// Prefer the metadata of the bundled profiles (they are created with their overlay profile
 			// applied). Everything else is a file the user picked and is loaded as such.
 			favouriteMetadataList.add(profileMetadataList.stream()
@@ -730,7 +735,10 @@ public class ProfileSelection extends Composite {
 				: "Profiles selected last: " + favouriteMetadataList.stream().map(ProfileMetadata::getAbsolutePath)
 						.reduce((a, b) -> a + ", " + b).orElse(""));
 		if (items.length == 0) {
+			// Without a favourite, like a kind without profiles, this means "no profile selected", so the shown
+			// data must be cleared.
 			profileCombo.deselectAll();
+			handleNoProfileSelected();
 			return;
 		}
 
@@ -781,6 +789,8 @@ public class ProfileSelection extends Composite {
 		fileDialog.setText("Select a profile file");
 		fileDialog.setFilterExtensions(new String[] { "*.perso", "*.*" });
 		fileDialog.setFilterNames(new String[] { "Perso files (*.perso)", "All files (*.*)" });
+		// A profile that is never offered must not be pickable here either.
+		fileDialog.setHiddenFileNames(ProfileHelper.PROFILES_NOT_SHOWN);
 
 		String filePath = fileDialog.openDlg();
 		if (filePath != null && !filePath.trim().isEmpty()) {

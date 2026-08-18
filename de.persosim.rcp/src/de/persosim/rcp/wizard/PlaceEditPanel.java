@@ -19,6 +19,9 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.simulator.checkers.AndChecker;
+import de.persosim.simulator.checkers.Din91379CharacterSet;
+import de.persosim.simulator.checkers.Din91379Checker;
 import de.persosim.simulator.checkers.FieldCheckResult;
 import de.persosim.simulator.checkers.LengthChecker;
 import de.persosim.simulator.checkers.OrChecker;
@@ -193,14 +196,16 @@ public class PlaceEditPanel extends Composite {
 		structuredRow.setLayout(structuredLayout);
 		structuredRow.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
-		streetField = createField(structuredRow, "Street", FIELD_WIDTH, true, new UpperCaseChecker());
-		cityField = createField(structuredRow, "City", FIELD_WIDTH, true, new UpperCaseChecker());
-		regionField = createField(structuredRow, "State or Region", FIELD_WIDTH, true, new UpperCaseChecker());
+		streetField = createField(structuredRow, "Street", FIELD_WIDTH, true, withCharacterSet(new UpperCaseChecker()));
+		cityField = createField(structuredRow, "City", FIELD_WIDTH, true, withCharacterSet(new UpperCaseChecker()));
+		regionField = createField(structuredRow, "State or Region", FIELD_WIDTH, true,
+				withCharacterSet(new UpperCaseChecker()));
 		// Country code: a 1- or 3-character code, uppercase
 		countryField = createField(structuredRow, "Country Code", SHORT_FIELD_WIDTH, false,
-				new OrChecker(new UpperCaseChecker(), new LengthChecker(1, 1), new LengthChecker(3, 3)
-						));
-		zipField = createField(structuredRow, "ZIP Code", SHORT_FIELD_WIDTH, false, new UpperCaseChecker());
+				withCharacterSet(new OrChecker(new UpperCaseChecker(), new LengthChecker(1, 1), new LengthChecker(3, 3)
+						)));
+		zipField = createField(structuredRow, "ZIP Code", SHORT_FIELD_WIDTH, false,
+				withCharacterSet(new UpperCaseChecker()));
 
 		freeTextRow = new Composite(frame, SWT.NONE);
 		freeTextRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
@@ -213,7 +218,20 @@ public class PlaceEditPanel extends Composite {
 		freeTextRow.setLayoutData(freeTextRowData);
 		freeTextRow.setVisible(false);
 
-		freeTextField = createField(freeTextRow, "Free Text", 3 * FIELD_WIDTH, true, new UpperCaseChecker());
+		freeTextField = createField(freeTextRow, "Free Text", 3 * FIELD_WIDTH, true,
+				withCharacterSet(new UpperCaseChecker()));
+	}
+
+	/**
+	 * Appends the character-set check of the Address (DG17) to a field's own checker: the XhD schema of
+	 * BSI TR-03123 part 3 prescribes datatype B here. It comes last, so a length or case finding (the
+	 * more concrete one) is reported first.
+	 *
+	 * @param checker the field's own checker
+	 * @return both checks, the character set last
+	 */
+	private static ValueChecker withCharacterSet(ValueChecker checker) {
+		return new AndChecker(checker, new Din91379Checker(Din91379CharacterSet.B));
 	}
 
 	/**
@@ -778,11 +796,34 @@ public class PlaceEditPanel extends Composite {
 		setEditableStyle(zipField, structuredEnabled);
 		setEditableStyle(freeTextField, editable && free);
 
+		// Checks the fields every time this runs, for a user action as well as a load, so a loaded
+		// address is judged like every other data group (see EIDPanel).
 		revalidateFields();
 
 		showRow(structuredRow, !free);
 		showRow(freeTextRow, free);
 		requestLayout();
+	}
+
+	/** Drops the validation feedback of every field, without judging the current content. */
+	private void clearValidationFeedback() {
+		for (ValidatedField validated : validatedFields) {
+			Text field = validated.field;
+			Label warning = validated.warning;
+			if (warning != null && !warning.isDisposed()) {
+				warning.setText("");
+				warning.setToolTipText(null);
+				warning.setVisible(false);
+				if (warning.getLayoutData() instanceof GridData gd) {
+					gd.exclude = true;
+				}
+			}
+			if (field != null && !field.isDisposed() && field.getEditable()) {
+				// Only an editable field carries the plain input background. A read-only one keeps the look
+				// setEditableStyle gave it.
+				field.setBackground(getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
+			}
+		}
 	}
 
 	/** Re-runs each field's checker (only for the currently active inputs) and updates its warning + colour. */

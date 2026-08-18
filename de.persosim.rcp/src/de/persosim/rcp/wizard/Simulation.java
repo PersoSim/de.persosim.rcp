@@ -25,6 +25,13 @@ public class Simulation extends Composite {
 	 * per profile, see {@link #refreshCredentials()}.
 	 */
 	private Personalization displayedPerso;
+	/**
+	 * Whether {@link #displayedPerso} is what the view currently shows. Needed because "no profile" is a
+	 * personalization of {@code null} as well: without this flag an invalidation followed by a selection
+	 * without a profile would compare {@code null != null}, skip the update and leave the data of the
+	 * previously selected profile on screen.
+	 */
+	private boolean displayedPersoShown;
 
 	public Simulation(Composite parent, int style, ProcessWizard wizard) {
 		super(parent, style);
@@ -133,6 +140,22 @@ public class Simulation extends Composite {
 	 */
 	public void invalidateDisplayedData() {
 		displayedPerso = null;
+		displayedPersoShown = false;
+	}
+
+	/**
+	 * Whether the Retrieved Data view has to be filled again. Comparing the personalizations alone is not
+	 * enough: "no profile" is {@code null} on both sides, so after an invalidation a selection without a
+	 * profile (a profile kind that ships none, an empty favourites list, a profile that cannot be loaded)
+	 * would keep the previous profile's data on screen.
+	 *
+	 * @param shown     whether {@code displayed} is what the view currently shows
+	 * @param displayed the personalization the view was filled with, or {@code null}
+	 * @param selected  the currently selected personalization, or {@code null} for none
+	 * @return whether the view has to be updated
+	 */
+	static boolean needsDataUpdate(boolean shown, Personalization displayed, Personalization selected) {
+		return !shown || displayed != selected;
 	}
 
 	/**
@@ -156,9 +179,10 @@ public class Simulation extends Composite {
 			// selected profile: once it is loaded into the running simulator, its object tree
 			// enforces the files' reading conditions, so a re-read would blank every protected data
 			// group. The credential status above is refreshed every time, since those are the live values.
-			if (perso != displayedPerso) {
+			if (needsDataUpdate(displayedPersoShown, displayedPerso, perso)) {
 				retrievedData.update(perso);
 				displayedPerso = perso;
+				displayedPersoShown = true;
 			}
 			retrievedData.setProfileName(perso == null ? null : wizard.getSelectedProfileName());
 		}

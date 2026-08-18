@@ -78,6 +78,8 @@ public class PersoSimFileDialog extends Dialog {
 
 	private String title;
 	private String[] filterExtensions = { ALL_FILES };
+	/** File names the table leaves out, see {@link #setHiddenFileNames(List)}. */
+	private List<String> hiddenFileNames = List.of();
 	private String[] filterNames = {};
 	private String filterPath;
 	private String fileName = "";
@@ -423,7 +425,7 @@ public class PersoSimFileDialog extends Dialog {
 			}
 			if (child.isDirectory()) {
 				directories.add(child);
-			} else if (matchesFilter(child.getName())) {
+			} else if (!hiddenFileNames.contains(child.getName()) && matchesFilter(child.getName())) {
 				files.add(child);
 			}
 		}
@@ -446,6 +448,16 @@ public class PersoSimFileDialog extends Dialog {
 		item.setText(2, MODIFIED_FORMAT
 				.format(Instant.ofEpochMilli(file.lastModified()).atZone(ZoneId.systemDefault())));
 		item.setData(file);
+	}
+
+	/**
+	 * Hides individual files from the table, whatever the filter says. Used for a file the application knows
+	 * about but must not offer (the reference profile {@code DefaultPersoGt.perso}, for instance).
+	 *
+	 * @param fileNames the file names to leave out, {@code null} for none
+	 */
+	public void setHiddenFileNames(List<String> fileNames) {
+		this.hiddenFileNames = fileNames == null ? List.of() : List.copyOf(fileNames);
 	}
 
 	/** @return whether the name matches the active filter pattern (only {@code *.ext} and {@code *.*}) */

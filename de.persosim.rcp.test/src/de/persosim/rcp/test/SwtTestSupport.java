@@ -7,8 +7,8 @@ import org.junit.Assume;
 import org.junit.BeforeClass;
 
 /**
- * Base for tests of real SWT widgets: provides the display and skips the whole test class when none
- * can be created, so a headless build stays green.
+ * Base for tests of real SWT widgets: provides the display and an in-memory preference store, and skips the
+ * whole test class when no display can be created, so a headless build stays green.
  * <p>
  * One display per class: creating and disposing one per test method makes GTK complain
  * ({@code gdk_threads_set_lock_functions} assertions).
@@ -20,6 +20,9 @@ public abstract class SwtTestSupport {
 
 	@BeforeClass
 	public static void requireDisplay() {
+		// The panels read their settings through PersoSimPreferenceManager, which has no accessor outside the
+		// running application. Without one a test would depend on another class having installed one.
+		TestPreferences.install();
 		try {
 			display = new Display();
 		} catch (SWTError | UnsatisfiedLinkError e) {

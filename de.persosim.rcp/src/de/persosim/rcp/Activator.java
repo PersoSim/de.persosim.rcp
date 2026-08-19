@@ -17,6 +17,7 @@ import org.osgi.framework.BundleContext;
 import de.persosim.simulator.CommandParser;
 import de.persosim.simulator.PersoSim;
 import de.persosim.simulator.log.LinkedListLogListener;
+import de.persosim.simulator.log.ConsoleErrorLogger;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.ProfileHelper;
@@ -25,22 +26,28 @@ import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 
 public class Activator implements BundleActivator
 {
-	private static final int MAXIMUM_CACHED_CONSOLE_LINES = 100000;
-	private static LinkedListLogListener linkedListLogger = new LinkedListLogListener(MAXIMUM_CACHED_CONSOLE_LINES);
+	/**
+	 * The log window's cache. It is not created here: the bundles that start before this one install it
+	 * (see {@link LinkedListLogListener#installShared()}), so their messages are in it as well.
+	 */
+	private static LinkedListLogListener linkedListLogger = LinkedListLogListener.getShared();
 
 	public static final String DEFAULT_PERSO_FILE = "Profile01.perso";
 
 	@Override
 	public void start(BundleContext context) throws Exception
 	{
+		// First of all, so a failure during startup reaches the console: BasicLogger only falls back to it
+		// while no listener is registered, and the log window's listener (registered below) counts as one
+		// although the window itself is not open at startup.
+		ConsoleErrorLogger.install();
 		BasicLogger.log("START Activator RCP", LogLevel.TRACE, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
 		PersoSimPreferenceManager.setPreferenceAccessorIfNotAvailable(new EclipsePreferenceAccessor());
 		PersoSimPreferenceManager.storePreference("PREF_NON_INTERACTIVE", Boolean.FALSE.toString(), false); // Reset to default gui-based mode
-		BasicLogger.addLogListener(linkedListLogger);
+		linkedListLogger = LinkedListLogListener.installShared(); // already registered when a bundle started earlier
 		LogHelper.logEnvironmentInfo();
 		de.persosim.simulator.ui.Activator.getDefault().setListLogListener(linkedListLogger);
 		de.persosim.simulator.Activator.getDefault().enableService();
-		LogHelper.logEnvironmentInfo();
 		startSimAndConnectToNativeDriver();
 		de.persosim.simulator.soap.Activator.getDefault(); // call it just for bundle activation
 		BasicLogger.log("END Activator RCP", LogLevel.TRACE, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));

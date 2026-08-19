@@ -655,12 +655,15 @@ public class ProcessWizard {
 		if (started) {
 			setStartSimulationText(STOP_SIMULATION);
 			setSimulation("Simulation started");
+			// The counters now come from the running card, not from the profile.
+			simulation.refreshCredentials();
 			// Jump to the Simulation page only once the simulation is really running.
 			switchPage(SIMULATION_PAGE_INDEX);
 		} else {
 			// Start failed / nothing started: stay in the stopped state.
 			setStartSimulationText(START_SIMULATION);
 			setSimulation(SIMULATION_STOPPED);
+			simulation.refreshCredentials();
 		}
 	}
 
@@ -810,6 +813,8 @@ public class ProcessWizard {
 			clearPasswordRequest();
 			setStartSimulationText(START_SIMULATION);
 			setSimulation(SIMULATION_STOPPED);
+			// Back to the selected profile's counters. The card of the stopped run is not shown.
+			simulation.refreshCredentials();
 		} else {
 			// Stop failed: keep showing the running state.
 			setStartSimulationText(STOP_SIMULATION);

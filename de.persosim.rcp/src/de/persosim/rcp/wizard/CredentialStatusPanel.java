@@ -1,5 +1,7 @@
 package de.persosim.rcp.wizard;
 
+import java.util.Objects;
+
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -22,11 +24,16 @@ import de.persosim.simulator.protocols.Tr03110;
  * <p>
  * Everything hinges on the selected profile: without one the panel stays empty. With a profile the
  * values are shown as a (constant) property of that profile, while the retry/reset
- * counters are the live state and therefore come from the running simulator's {@link MasterFile}
+ * counters (the PIN's retries left and the PUK's reset counter) are the live state and therefore come
+ * from the running simulator's {@link MasterFile}
  * (via {@code de.persosim.simulator.Activator.getSim().getMasterFile()}), falling back to the profile's
- * own counters while no simulation is running. A registered {@link SimulatorEventListener} refreshes the
- * panel after every processed APDU, e.g. when a wrong password entered in Standard Reader mode
- * decrements a counter. The frame is an SWT {@link Group} titled "Credential Status".
+ * own counters while no simulation is running. The fallback also applies before the start, since the
+ * in-process simulator already runs with its own default profile then. A registered
+ * {@link SimulatorEventListener} refreshes the panel after a processed APDU, e.g. when a wrong password
+ * entered in Standard Reader mode decrements a counter. Such an event only triggers a look at the
+ * card: the fields are rewritten only when the status differs from the display, so the many APDUs that
+ * change no credential leave the panel untouched. The frame is an SWT {@link Group} titled
+ * "Credential Status".
  */
 public class CredentialStatusPanel extends Composite {
 
@@ -53,6 +60,17 @@ public class CredentialStatusPanel extends Composite {
 	private String profileName = "";
 	/** {@code true} while the PUK/reset-counter-exhausted warning has already been shown (re-arms at &gt; 0). */
 	private boolean pukExhaustedWarned;
+	/** What is currently on screen. A refresh that reads the same status changes nothing. */
+	private Status shown = Status.EMPTY;
+	/** Set while a refresh is already posted to the UI thread, so an APDU burst collapses into one. */
+	private volatile boolean refreshPending;
+	/**
+	 * Whether the counters may be read from the running simulator. The in-process simulator runs from
+	 * application startup with its own default profile, so before "Start Simulation" its card is not
+	 * the selected profile. The counters then have to come from the profile, otherwise the panel would show
+	 * the default card's state (an empty "Reset Counter", for instance).
+	 */
+	private boolean simulationRunning;
 
 	/** Refreshes the status after every processed APDU (fired on the simulator thread). */
 	private final SimulatorEventListener simulatorListener = event -> onSimulatorEvent();
@@ -80,7 +98,7 @@ public class CredentialStatusPanel extends Composite {
 		pinValue = createRow("PIN", "Retries left");
 		pinRetry = lastCounter;
 		canValue = createRow("CAN", null);
-		pukValue = createRow("PUK", "Reset Count");
+		pukValue = createRow("PUK", "Reset Counter");
 		pukReset = lastCounter;
 
 		PersoSim sim = runningSim();
@@ -116,63 +134,132 @@ public class CredentialStatusPanel extends Composite {
 	}
 
 	/**
-	 * Reads the running card's current PIN/CAN/PUK values and counters and updates the fields. Safe to
-	 * call when the simulator is not running (shows empty).
+	 * Tells the panel whether a simulation is running, i.e. whether the running card is the selected
+	 * profile. Only then are the counters read from the simulator. Before the start they come from the
+	 * profile, so its initial values are shown right away.
+	 *
+	 * @param running whether the simulation is running
+	 */
+	public void setSimulationRunning(boolean running) {
+		this.simulationRunning = running;
+	}
+
+	/**
+	 * Reads the current status and shows it, but only if it differs from the display. The simulator reports
+	 * every processed APDU, and most of them change no credential. Rewriting the fields for each of them
+	 * would repaint (and re-layout) the panel for nothing.
 	 */
 	public void refresh() {
 		if (isDisposed()) {
 			return;
 		}
-		if (perso == null) {
-			// Without a profile the panel shows nothing, not even leftovers of an earlier loaded perso.
-			clearFields();
+		Status current = readStatus();
+		if (current.equals(shown)) {
+			// Unchanged: leave the fields (and the layout) alone.
 			return;
 		}
-		// Values are a property of the selected profile (constant), while the counters are the live state, so
-		// they come from the running simulator and fall back to the profile's own (default) values while
-		// no simulation is running.
-		MasterFile profileMasterFile = PersonalizationHelper.getMasterFile(perso);
-		PersoSim sim = runningSim();
-		MasterFile liveMasterFile = sim == null ? null : sim.getMasterFile();
-		MasterFile counterSource = liveMasterFile != null ? liveMasterFile : profileMasterFile;
-
-		setValue(pinValue, profileMasterFile == null ? null
-				: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_PIN));
-		setValue(canValue, profileMasterFile == null ? null
-				: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_CAN));
-		setValue(pukValue, profileMasterFile == null ? null
-				: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_PUK));
-		// The perso argument of these getters is unused. Only the MasterFile matters.
-		setCounter(pinRetry, counterSource == null ? null
-				: ProfileHelper.getPinRetryCounterFromMasterFile(counterSource, null));
-		// "Reset Count" = the PIN object's reset retry counter (the PUK/unblock allowance): it is the
-		// one the simulator decrements on Reset Retry Counter / Unblock (PinProtocol) and whose
-		// exhaustion makes the profile unusable.
-		Integer pukResetValue = counterSource == null ? null
-				: ProfileHelper.getResetRetryCounterFromMasterFile(counterSource, null, Tr03110.ID_PIN);
-		setCounter(pukReset, pukResetValue);
-		frame.layout(true, true);
-		layout(true, true);
-		maybeWarnProfileUnusable(pukResetValue);
+		apply(shown, current);
+		shown = current;
+		maybeWarnProfileUnusable(current.pukReset());
 	}
 
-	/** Empties all value/counter fields and re-arms the "profile unusable" warning. */
-	private void clearFields() {
-		setValue(pinValue, null);
-		setValue(canValue, null);
-		setValue(pukValue, null);
-		setCounter(pinRetry, null);
-		setCounter(pukReset, null);
-		pukExhaustedWarned = false;
+	/**
+	 * @return the status to show: the PIN/CAN/PUK values as a (constant) property of the selected profile
+	 *         and the counters as the live state from {@link #counterSource}; {@link Status#EMPTY} without a
+	 *         profile, so no value of an earlier profile stays on screen
+	 */
+	private Status readStatus() {
+		if (perso == null) {
+			return Status.EMPTY;
+		}
+		MasterFile profileMasterFile = PersonalizationHelper.getMasterFile(perso);
+		PersoSim sim = runningSim();
+		MasterFile counterSource = counterSource(simulationRunning, sim == null ? null : sim.getMasterFile(),
+				profileMasterFile);
+		if (profileMasterFile == null && counterSource == null) {
+			return Status.EMPTY;
+		}
+		// The perso argument of the counter getters is unused. Only the MasterFile matters. "Reset Counter" is
+		// the PUK's own reset retry counter, i.e. how often the PUK may still be used. The simulator
+		// decrements it on the addressed object (PinProtocol).
+		return new Status(
+				profileMasterFile == null ? null
+						: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_PIN),
+				profileMasterFile == null ? null
+						: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_CAN),
+				profileMasterFile == null ? null
+						: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_PUK),
+				counterSource == null ? null : ProfileHelper.getPinRetryCounterFromMasterFile(counterSource, null),
+				counterSource == null ? null
+						: ProfileHelper.getResetRetryCounterFromMasterFile(counterSource, null, Tr03110.ID_PUK));
+	}
+
+	/**
+	 * Writes only the values that differ into the fields and re-lays out the panel.
+	 *
+	 * @param previous the values currently displayed
+	 * @param current  the values to display
+	 */
+	private void apply(Status previous, Status current) {
+		if (!Objects.equals(previous.pin(), current.pin())) {
+			setValue(pinValue, current.pin());
+		}
+		if (!Objects.equals(previous.can(), current.can())) {
+			setValue(canValue, current.can());
+		}
+		if (!Objects.equals(previous.puk(), current.puk())) {
+			setValue(pukValue, current.puk());
+		}
+		if (!Objects.equals(previous.pinRetries(), current.pinRetries())) {
+			setCounter(pinRetry, current.pinRetries());
+		}
+		if (!Objects.equals(previous.pukReset(), current.pukReset())) {
+			setCounter(pukReset, current.pukReset());
+		}
 		frame.layout(true, true);
 		layout(true, true);
 	}
 
 	/**
-	 * Shows a one-time warning when the PUK/reset counter has reached 0. The profile can then no
-	 * longer be used. The warning re-arms once the counter is above 0 (or absent) again.
+	 * What the panel shows: the credential values plus the two counters. Comparing one of these against the
+	 * displayed one is how a refresh decides whether anything has to be updated at all.
 	 *
-	 * @param pukResetCounter the current PUK/reset counter, or {@code null} if not present
+	 * @param pin         the PIN, or {@code null} if not available
+	 * @param can         the CAN, or {@code null} if not available
+	 * @param puk         the PUK, or {@code null} if not available
+	 * @param pinRetries  the PIN's remaining retries, or {@code null} if not available
+	 * @param pukReset    the PUK's remaining uses, or {@code null} if the profile has no such counter
+	 */
+	private record Status(String pin, String can, String puk, Integer pinRetries, Integer pukReset) {
+
+		/** The empty status, shown without a selected profile. */
+		private static final Status EMPTY = new Status(null, null, null, null, null);
+	}
+
+	/**
+	 * Where the counters are read from: the running card while a simulation is running (the live state,
+	 * independent of the profile's initial values), and the selected profile otherwise, which is the base
+	 * right after loading a profile and again after a stop. The profile is also the fallback while a
+	 * simulation is flagged as running but has no card (yet).
+	 *
+	 * @param simulationRunning whether the running card is the selected profile
+	 * @param liveMasterFile    the running card's MasterFile, or {@code null}
+	 * @param profileMasterFile the selected profile's MasterFile, or {@code null}
+	 * @return the MasterFile the counters are read from, or {@code null} if there is none
+	 */
+	static MasterFile counterSource(boolean simulationRunning, MasterFile liveMasterFile,
+			MasterFile profileMasterFile) {
+		if (simulationRunning && liveMasterFile != null) {
+			return liveMasterFile;
+		}
+		return profileMasterFile;
+	}
+
+	/**
+	 * Shows a one-time warning when the PUK's reset counter has reached 0: the PUK is then used up and the
+	 * profile can no longer be unblocked. The warning re-arms once the counter is above 0 (or absent) again.
+	 *
+	 * @param pukResetCounter the current PUK reset counter, or {@code null} if the profile has none
 	 */
 	private void maybeWarnProfileUnusable(Integer pukResetCounter) {
 		if (pukResetCounter != null && pukResetCounter == 0) {
@@ -181,7 +268,7 @@ public class CredentialStatusPanel extends Composite {
 				String name = (profileName == null || profileName.isBlank()) ? "the selected profile"
 						: "'" + profileName + "'";
 				org.eclipse.jface.dialogs.MessageDialog.openWarning(getShell(), "Profile no longer usable",
-						"The PUK/reset counter of profile " + name + " has reached 0.\n\n"
+						"The PUK reset counter of profile " + name + " has reached 0.\n\n"
 								+ "This profile can no longer be used.");
 			}
 		} else {
@@ -190,11 +277,14 @@ public class CredentialStatusPanel extends Composite {
 	}
 
 	private void onSimulatorEvent() {
-		if (isDisposed()) {
+		if (isDisposed() || refreshPending) {
 			return;
 		}
+		refreshPending = true;
 		getDisplay().asyncExec(() -> {
+			refreshPending = false;
 			if (!isDisposed()) {
+				// Reads the status and updates the fields only where a value really changed.
 				refresh();
 			}
 		});

@@ -51,7 +51,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	/** Counter column label for the PIN row (the PIN retry counter). */
 	private static final String LABEL_RETRIES_LEFT = "Retries left";
 	/** Counter column label for the PUK row (the PUK reset counter). */
-	private static final String LABEL_RESET_COUNT = "Reset Count";
+	private static final String LABEL_RESET_COUNT = "Reset Counter";
 	/** Marker appended to a field label / the group title while the value(s) differ from the loaded ones. */
 	private static final String CHANGED_MARKER = " *";
 

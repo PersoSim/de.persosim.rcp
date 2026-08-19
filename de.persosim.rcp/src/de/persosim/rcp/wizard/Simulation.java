@@ -167,6 +167,9 @@ public class Simulation extends Composite {
 		if (credentialStatusPanel != null && !credentialStatusPanel.isDisposed()) {
 			// The perso decides whether anything is shown at all. The name is only used in the warning.
 			credentialStatusPanel.setPerso(perso);
+			// Before the start the running card is the application's default profile, not the selected one,
+			// so the counters have to come from the profile until the simulation really runs.
+			credentialStatusPanel.setSimulationRunning(wizard.isSimulationRunning());
 			credentialStatusPanel.setProfileName(perso == null ? null : wizard.getSelectedProfileName());
 			credentialStatusPanel.refresh();
 		}

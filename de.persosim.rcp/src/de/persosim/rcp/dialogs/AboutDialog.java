@@ -9,10 +9,13 @@ import org.eclipse.core.runtime.Platform;
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.SWTException;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.ImageDataProvider;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
@@ -21,6 +24,8 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Link;
 import org.eclipse.swt.widgets.Shell;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.Version;
 import org.eclipse.swt.widgets.Button;
@@ -35,6 +40,8 @@ public class AboutDialog extends Dialog {
 	public static final String PERSOSIM_URL = "http://www.persosim.de";
 	/** Logo shown on top of the dialog. The bundle ships a PNG of exactly this size. */
 	private static final int LOGO_SIZE = 128;
+	/** The size used on a HiDPI/Retina display (zoom 200), also shipped as a PNG. */
+	private static final int LOGO_SIZE_HIGH_DPI = 2 * LOGO_SIZE;
 
 	private Image image = null;
 
@@ -42,14 +49,26 @@ public class AboutDialog extends Dialog {
 	public AboutDialog(Shell parentShell) {
 		super(parentShell);
 
+		// One image per zoom level, not a single fixed-size PNG: the platform asks for the size it
+		// needs (128 px normally, 256 px on a HiDPI/Retina display), so the logo stays crisp everywhere
+		// and is not scaled up by the toolkit.
+		image = new Image(Display.getDefault(),
+				(ImageDataProvider) zoom -> logoData(zoom >= 200 ? LOGO_SIZE_HIGH_DPI : LOGO_SIZE));
+	}
+
+	/**
+	 * @param size the logo's edge length in pixels
+	 * @return the image data of that PNG, or {@code null} if the bundle does not ship it
+	 */
+	private static ImageData logoData(int size) {
 		try {
-			// Load the icon at its native size (no scaling, so it stays crisp).
-			URL url = new URL("platform:/plugin/de.persosim.rcp/icons/persosim" + LOGO_SIZE + ".png");
+			URL url = new URL("platform:/plugin/de.persosim.rcp/icons/persosim" + size + ".png");
 			try (InputStream inputStream = url.openConnection().getInputStream()) {
-				image = new Image(Display.getDefault(), inputStream);
+				return new ImageData(inputStream);
 			}
-		} catch (IOException e) {
-			e.printStackTrace();
+		} catch (IOException | SWTException e) {
+			BasicLogger.logException("cannot load the logo of size " + size, e, LogLevel.WARN);
+			return null;
 		}
 	}
 

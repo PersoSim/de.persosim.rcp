@@ -28,6 +28,7 @@ import org.globaltester.logging.tags.LogLevel;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
+import de.persosim.rcp.utils.CssPanelColor;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.PersoSim;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
@@ -182,9 +183,10 @@ public class ProcessWizard {
 		Shell parentShell = parent.getShell();
 
 		activeBlue = new Color(parent.getDisplay(), 25, 91, 172);
-		// A pale tint of the AusweisApp logo green (#9ecc84 blended far towards white), matching the panel
-		// background in css/default.css. Keep the two in step when the shade is changed.
-		panelBackgroundHeaderAndFooter = new Color(parent.getDisplay(), 248, 251, 246);
+		// The panel background of css/default.css, read from the stylesheet itself: the CSS engine does not
+		// style the header box, the flow bar or the log dialog, so they are coloured here, but the value is
+		// written only once, in the stylesheet (see CssPanelColor).
+		panelBackgroundHeaderAndFooter = new Color(parent.getDisplay(), CssPanelColor.read());
 
 		parent.addDisposeListener(e -> {
 			// On window close cleanly end the running simulation and the active

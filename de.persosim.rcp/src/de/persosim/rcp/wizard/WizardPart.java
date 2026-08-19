@@ -2,6 +2,8 @@ package de.persosim.rcp.wizard;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.eclipse.e4.ui.di.UISynchronize;
 import org.eclipse.e4.ui.workbench.modeling.EPartService;
@@ -9,6 +11,8 @@ import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.graphics.Image;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -19,8 +23,11 @@ public class WizardPart {
     private final EPartService partService;
     private final UISynchronize sync;
 
-    /** Shell icon, held to be disposed in {@link #dispose()} (SWT does not own images set via Shell.setImage). */
-    private Image shellImage;
+    /** The application icon in all shipped sizes. The platform picks what it needs (HiDPI: the double size). */
+    private static final int[] ICON_SIZES = { 16, 32, 48, 64, 128, 256 };
+
+    /** Shell icons, held so they can be disposed in {@link #dispose()} (SWT does not own images set on a Shell). */
+    private Image[] shellImages = new Image[0];
 
     @Inject
     public WizardPart(EPartService partService, UISynchronize sync) {
@@ -34,12 +41,11 @@ public class WizardPart {
 
         parent.getDisplay().asyncExec(() -> {
             if (!parent.getShell().isDisposed()) {
-                try (InputStream in = getClass().getResourceAsStream(
-                        "/icons/persosim48.png")) {
-                    shellImage = new Image(display, in);
-                    parent.getShell().setImage(shellImage);
-                } catch (IOException e) {
-                    e.printStackTrace();
+                // Every size the bundle ships, so the platform (and a HiDPI/Retina display, which asks for
+                // the double size) can pick the icon that fits and need not scale one up.
+                shellImages = loadShellImages(display);
+                if (shellImages.length > 0) {
+                    parent.getShell().setImages(shellImages);
                 }
             }
         });
@@ -60,12 +66,32 @@ public class WizardPart {
         refreshLayout(parent);
     }
 
+    /**
+     * @param display the display the images belong to
+     * @return the application icon in every size the bundle ships, smallest first
+     */
+    private static Image[] loadShellImages(Display display) {
+        List<Image> images = new ArrayList<>();
+        for (int size : ICON_SIZES) {
+            try (InputStream in = WizardPart.class.getResourceAsStream("/icons/persosim" + size + ".png")) {
+                if (in != null) {
+                    images.add(new Image(display, in));
+                }
+            } catch (IOException e) {
+                BasicLogger.logException("cannot load the application icon of size " + size, e, LogLevel.WARN);
+            }
+        }
+        return images.toArray(new Image[0]);
+    }
+
     @PreDestroy
     public void dispose() {
-        if (shellImage != null && !shellImage.isDisposed()) {
-            shellImage.dispose();
-            shellImage = null;
+        for (Image image : shellImages) {
+            if (image != null && !image.isDisposed()) {
+                image.dispose();
+            }
         }
+        shellImages = new Image[0];
         FontManager.dispose();
     }
 

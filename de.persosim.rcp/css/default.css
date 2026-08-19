@@ -5,15 +5,20 @@ Shell {
 
 /* Panel background: a pale green (#9ecc84 blended far towards white). Steps
    along that line, from full colour to almost white: #9ecc84, #cfe6c2 (half), #e6f2de (three quarters),
-   #f2f8ef (seven eighths), #f8fbf6 (current). The boxes of the header and the flow bar (and with them the
-   log dialog) are set in code (ProcessWizard.panelBackgroundHeaderAndFooter, RGB 248/251/246) and have to
-   be changed along with this value.
+   #f2f8ef (seven eighths), #f8fbf6 (current).
+   THIS IS THE ONLY PLACE THE VALUE IS WRITTEN: the header box, the flow bar and the log dialog are coloured
+   in code (the CSS engine does not style a JFace dialog), and that code reads the colour from this rule:
+   `Composite.rightPanel`'s background-color, see de.persosim.rcp.utils.CssPanelColor. Changing the value
+   here is enough.
    The element name is the widget's own class name, so a Composite *subclass* is not matched by
-   "Composite.rightPanel"; custom panels that should look like a panel are listed explicitly. */
+   "Composite.rightPanel"; custom panels that should look like a panel are listed explicitly. Group and the
+   radio/check buttons are listed here as well, so they share the one value. */
 Composite.leftPanel, Composite.rightPanel,
 AutoPasswordPanel, CredentialPanel, CredentialStatusPanel, EIDPanel, RetrievedDataPanel,
 RIKeyPairPanel, SignatureSettingsPanel, TrustPointsPanel, PlaceEditPanel,
-CodeSuggestionCombo, PasswordHistoryPicker{
+CodeSuggestionCombo, PasswordHistoryPicker,
+Group,
+Button[style~='SWT.RADIO'], Button[style~='SWT.CHECK']{
     background-color: #f8fbf6;
 }
 
@@ -49,7 +54,6 @@ Label.headerTable {
 /* Section frames (eID, Credentials, RI Key Pairs, Signature Settings, Trust Point) - their titles are the
    bold level of the hierarchy. */
 Group {
-    background-color: #f8fbf6;
     color: #195bac;
     font-weight: bold;
     font-size: 12px;
@@ -77,19 +81,20 @@ Label.fieldValue {
     font-size: 10px;
 }
 
+/* Push buttons stay in the platform's own look. A background colour here would only take effect on
+   Windows and Linux (macOS draws the bezel natively and ignores it), so a tint would make the same
+   product look different per platform. Radio and check buttons below are a different case: there the
+   colour is the panel background, so the control blends into the panel where the platform supports it. */
 Button{
-	background-color: rgb(200, 230, 255);
 	font-weight: normal;
 	font-size: 12px;
 }
 
 Button[style~='SWT.RADIO'] {
-    background-color: #f8fbf6;
     font-size: 11px;
 }
 
 Button[style~='SWT.CHECK'] {
-    background-color: #f8fbf6;
 	font-size: 11px;
 }
 

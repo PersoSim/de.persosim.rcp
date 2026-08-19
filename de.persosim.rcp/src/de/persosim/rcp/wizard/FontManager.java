@@ -11,8 +11,14 @@ import org.eclipse.swt.graphics.FontData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
+import org.globaltester.logging.tags.LogTag;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.FrameworkUtil;
+
+import de.persosim.simulator.log.PersoSimLogTags;
+
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
@@ -62,8 +68,7 @@ public class FontManager {
             FontData fd = new FontData(FONT_FAMILY, 11, SWT.NORMAL);
             customFont = new Font(display, fd);
 
-            System.out.println("Font loaded successfully");
-
+    		BasicLogger.log("Font loaded successfully", LogLevel.DEBUG, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

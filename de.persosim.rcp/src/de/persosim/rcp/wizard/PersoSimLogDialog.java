@@ -31,7 +31,8 @@ public class PersoSimLogDialog extends Dialog {
 	private static final Point DEFAULT_SIZE = new Point(1200, 800);
 
 	/** PersoSim icons for the dialog title bar, disposed in {@link #close()}. */
-	private static final String[] ICON_PATHS = { "icons/persosim16.png", "icons/persosim32.png", "icons/persosim48.png" };
+	private static final String[] ICON_PATHS = { "icons/persosim16.png", "icons/persosim32.png",
+			"icons/persosim48.png", "icons/persosim64.png", "icons/persosim128.png", "icons/persosim256.png" };
 
 	private final UISynchronize sync;
 	/**

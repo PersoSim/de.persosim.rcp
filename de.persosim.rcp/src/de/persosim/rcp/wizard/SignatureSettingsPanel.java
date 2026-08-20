@@ -19,7 +19,6 @@ import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
-import de.persosim.rcp.dialogs.PersoSimFileDialog;
 import de.persosim.rcp.signing.SecInfoCmsBuilder;
 import de.persosim.rcp.signing.SecInfoFileUpdater;
 import de.persosim.rcp.signing.SignedSecInfoFileUpdater;
@@ -43,6 +42,8 @@ import de.persosim.simulator.tlv.TlvDataObject;
 import de.persosim.simulator.tlv.TlvDataObjectFactory;
 import de.persosim.simulator.utils.BitField;
 import de.persosim.simulator.utils.HexString;
+import de.persosim.driver.connector.ui.dialogs.PersoSimFileDialog;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 
 /**
  * Section for (re)generating the signed security files of a profile. The upper area lists the
@@ -305,7 +306,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		boolean updateCardSecurity = cbCardSecurity.getSelection();
 		boolean updateChipSecurity = cbChipSecurity.getSelection();
 		if (!(updateCardAccess || updateCardSecurity || updateChipSecurity)) {
-			MessageDialog.openInformation(getShell(), "Info",
+			ThemedMessageDialog.openInformation(getShell(), "Info",
 					"No files are selected to be updated, please review the signature settings.");
 			return;
 		}
@@ -314,7 +315,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		String dsKey = txtDsKey.getText();
 		String dsAlgo = algoCombo.getText();
 		if ((updateCardSecurity || updateChipSecurity) && (dsCert.isBlank() || dsKey.isBlank() || dsAlgo.isBlank())) {
-			MessageDialog.openError(getShell(), "Error on document signer certificates",
+			ThemedMessageDialog.openError(getShell(), "Error on document signer certificates",
 					"Please check the document signer certificate settings.");
 			return;
 		}
@@ -341,7 +342,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 						.execute(perso);
 			}
 		} catch (InvalidKeySpecException | IOException e) {
-			MessageDialog.openError(getShell(), "Error on reading document signer certificates",
+			ThemedMessageDialog.openError(getShell(), "Error on reading document signer certificates",
 					"Please check the document signer certificate settings:\n" + e.getMessage());
 			return;
 		}
@@ -349,7 +350,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		dirty = true;
 		updateChangeMarker();
 		notifyChange();
-		MessageDialog.openInformation(getShell(), "Signatures updated",
+		ThemedMessageDialog.openInformation(getShell(), "Signatures updated",
 				"The selected security files were regenerated. Use \"Done\" to save the profile.");
 	}
 

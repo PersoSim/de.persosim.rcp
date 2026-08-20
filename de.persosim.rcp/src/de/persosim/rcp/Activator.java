@@ -23,6 +23,7 @@ import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.preferences.EclipsePreferenceAccessor;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 
 public class Activator implements BundleActivator
 {
@@ -75,7 +76,7 @@ public class Activator implements BundleActivator
 		}
 		catch (IOException e) {
 			e.printStackTrace();
-			MessageDialog.openError(null, "Error", "Failed to automatically load default personalization");
+			ThemedMessageDialog.openError(null, "Error", "Failed to automatically load default personalization");
 		}
 	}
 

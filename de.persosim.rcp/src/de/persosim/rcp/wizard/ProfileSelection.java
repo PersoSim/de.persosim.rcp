@@ -35,7 +35,10 @@ import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
 import org.osgi.framework.Bundle;
 
-import de.persosim.rcp.dialogs.PersoSimFileDialog;
+import de.persosim.driver.connector.ui.checkers.ValidatedInput;
+import de.persosim.driver.connector.ui.dialogs.PersoSimFileDialog;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
+import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.simulator.CommandParser;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.DefaultPersonalization;
@@ -378,6 +381,9 @@ public class ProfileSelection extends Composite {
 		GridData fileTextData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		fileTextData.widthHint = INPUT_WIDTH;
 		profileFile.setLayoutData(fileTextData);
+		// A display-only field: it uses the read-only surface and the text colour of the scheme. The system
+		// colours do not follow the stylesheet and gave a light field with light text.
+		ValidatedInput.applyFieldColours(profileFile, false);
 		// Re-decide start/end scrolling once the real field width is known (and on later resizes).
 		profileFile.addListener(SWT.Resize, e -> updateProfileFileScroll());
 		setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);
@@ -386,7 +392,7 @@ public class ProfileSelection extends Composite {
 		profileFile.getParent().addPaintListener(e -> {
 			if (blinkBorderVisible && !profileFile.isDisposed()) {
 				var bounds = profileFile.getBounds();
-				e.gc.setForeground(profileFile.getDisplay().getSystemColor(SWT.COLOR_RED));
+				e.gc.setForeground(ThemeColors.color(profileFile.getDisplay(), ThemeColors.Key.MESSAGE_ERROR));
 				e.gc.setLineWidth(2);
 				e.gc.drawRectangle(bounds.x - 2, bounds.y - 2, bounds.width + 3, bounds.height + 3);
 			}
@@ -403,7 +409,8 @@ public class ProfileSelection extends Composite {
 		profileFile.setToolTipText(text);
 		updateProfileFileScroll();
 		boolean noProfile = ProcessWizard.NO_PROFILE_SELECTED.equals(text);
-		profileFile.setForeground(noProfile ? profileFile.getDisplay().getSystemColor(SWT.COLOR_RED) : null);
+		profileFile.setForeground(ThemeColors.color(profileFile.getDisplay(),
+				noProfile ? ThemeColors.Key.MESSAGE_ERROR : ThemeColors.Key.INPUT_TEXT));
 	}
 
 	/**
@@ -531,7 +538,7 @@ public class ProfileSelection extends Composite {
 	 */
 	private void saveSelectedPersoTo(String targetPath) {
 		if (selectedPerso == null) {
-			MessageDialog.openWarning(getShell(), "Nothing to save", "No profile is currently selected.");
+			ThemedMessageDialog.openWarning(getShell(), "Nothing to save", "No profile is currently selected.");
 			return;
 		}
 		try {
@@ -539,7 +546,7 @@ public class ProfileSelection extends Composite {
 		} catch (Exception ex) {
 			logException(ex.getMessage(), ex, LogLevel.ERROR,
 					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
-			MessageDialog.openError(getShell(), "Save failed",
+			ThemedMessageDialog.openError(getShell(), "Save failed",
 					"Could not save the profile to '" + targetPath + "':\n" + ex.getMessage());
 			return;
 		}
@@ -680,7 +687,7 @@ public class ProfileSelection extends Composite {
 
 		DefaultPersonalization perso = metadata.getPerso();
 		if (perso == null) {
-			MessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '" + metadata.getAbsolutePath()
+			ThemedMessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '" + metadata.getAbsolutePath()
 					+ "' could not be loaded.\n\nPlease load a valid profile!");
 			handleNoProfileSelected();
 			return;
@@ -802,7 +809,7 @@ public class ProfileSelection extends Composite {
 			// Keep the Retrieved Data in sync with the chosen file.
 			DefaultPersonalization perso = metadata.getPerso();
 			if (perso == null) {
-				MessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '"
+				ThemedMessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '"
 						+ metadata.getAbsolutePath() + "' could not be loaded.\n\nPlease load a valid profile!");
 				handleNoProfileSelected();
 				return;

@@ -1,0 +1,211 @@
+/* Dark counterpart of default.css, used when the operating system reports a dark colour scheme
+   (de.persosim.rcp.utils.UiTheme, applied in LifeCycle). It has the same selectors as the light sheet:
+   whatever is styled there has to be styled here, otherwise a widget keeps a light colour on a dark
+   background. Values are hexadecimal because the code that reads the panel and accent colour from
+   this file (ThemeColors) understands #rrggbb and rgb(), not colour names. */
+
+Shell {
+	swt-background-mode: default;
+    background-color: #1b1d19;
+}
+
+/* Panel background: the same pale green as in the light sheet, but blended far towards the dark shell
+   background (the light sheet blends towards white). Steps along that line, from full colour to almost
+   shell: #9ecc84, #5c7a51 (half), #3b4a36 (three quarters), #2a3226 (seven eighths), #242821 (current).
+   THIS IS THE ONLY PLACE THE VALUE IS WRITTEN in this sheet: the header box, the flow bar and the log
+   dialog are coloured in code (the CSS engine does not style a JFace dialog), and that code reads the
+   colour from this rule: `Composite.rightPanel`'s background-color, see
+   de.persosim.driver.connector.ui.theme.ThemeColors. */
+Composite.leftPanel, Composite.rightPanel,
+AutoPasswordPanel, CredentialPanel, CredentialStatusPanel, EIDPanel, RetrievedDataPanel,
+RIKeyPairPanel, SignatureSettingsPanel, TrustPointsPanel, PlaceEditPanel,
+CodeSuggestionCombo, PasswordHistoryPicker,
+Group, Table,
+Button[style~='SWT.RADIO'], Button[style~='SWT.CHECK']{
+    background-color: #242821;
+}
+
+* {
+    font-family: "Atkinson Hyperlegible";
+    color: #e8e8e8;
+}
+
+/* SWT children inherit the parent's font, so a widget inside a bold Group would be drawn bold: the weight
+   is reset explicitly wherever content, not a title, is shown. */
+Combo{
+	background-color: #2b2e29;
+	color: #e8e8e8;
+	font-weight: normal;
+	font-size:11px;
+}
+
+Text {
+    background-color: #2b2e29;
+    color: #e8e8e8;
+    font-weight: normal;
+    font-size: 12px;
+}
+
+/* The spinner is an input widget like Text and Combo, so it needs a rule of its own: without one the applier
+   gives it the surface it sits on (the panel), which makes it look like part of the page and its +/- buttons
+   disappear into that colour. */
+Spinner {
+    background-color: #2b2e29;
+    color: #e8e8e8;
+    font-weight: normal;
+    font-size: 12px;
+}
+
+Label.headerSite{
+    color: #f0f0f0;
+    font-weight: bold;
+    font-size: 20px;
+}
+
+/* The accent of the dark sheet: a lighter blue than the light sheet's #195bac, which would disappear on the
+   dark background. The code reads it from this rule (ThemeColors.Key.ACCENT) for the flow bar's active
+   step. */
+Label.headerTable {
+    color: #8ab4f0;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+/* Section frames (eID, Credentials, RI Key Pairs, Signature Settings, Trust Point) - their titles are the
+   bold level of the hierarchy. */
+Group {
+    color: #8ab4f0;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+/* Frames used *within* a section for a single field or a group of settings ("DG5: …", "DS Certificate", …):
+   same colour, but not bold. */
+Group.fieldTitle {
+    font-weight: normal;
+}
+
+/* Field-level captions (PIN/CAN/PUK, "Retries left", "Public Key", "Current trust anchor", "Enter Password",
+   …): coloured like the section titles but *not* bold; only the section titles themselves are. A checkbox
+   whose text is such a caption ("Automatic Input") carries the same class, hence the Button selector. */
+Label.fieldHeader, Button.fieldHeader {
+    color: #8ab4f0;
+    font-weight: normal;
+    font-size: 11px;
+}
+
+Label.fieldValue {
+    background-color: #33372f;
+    color: #e8e8e8;
+    font-weight: normal;
+    font-size: 10px;
+}
+
+/* Push buttons keep the light sheet's blue **and its black text** also in the dark scheme: the label of a
+   button stays black on that blue, and a darkened blue with black text would not be readable.
+   The buttons are therefore the only light area in the dark window. As in the light sheet, macOS
+   ignores the colour and draws the button natively; this is accepted. */
+Button{
+	background-color: rgb(200, 230, 255);
+	color: #000000;
+	font-weight: normal;
+	font-size: 12px;
+}
+
+/* A disabled push button. Only the fill can be set here: Windows draws the label of a disabled button in its
+   own grey and SWT skips our text colour for it (Button.customForegroundDrawing() requires an enabled
+   window), so a deeper, greyer blue makes that grey read darker. The grey itself is the same in both
+   schemes, because a push button keeps the light platform theme; see ThemeApplier.applyPlatformTheme.
+   Push buttons only: a background on a check box or radio button is painted around the box, not behind
+   a label. */
+Button[style~='SWT.PUSH']:disabled{
+	background-color: rgb(168, 198, 224);
+}
+
+/* The arrow button of the application's own drop-downs (DG1/DG10, the password history). SWT draws the arrow
+   itself with the platform's scrollbar theme, so only the surface behind it is ours: the field's colour, which
+   is what makes the picker look like the arrow of an ordinary combo. */
+Button[style~='SWT.ARROW']{
+	background-color: #2b2e29;
+	color: #e8e8e8;
+}
+
+/* Disabled input widgets. Their text is dimmed and not drawn in the full text colour, since an almost
+   white label on a dark surface does not read as "not available". (A disabled push button, check box or
+   radio button is not in here: Windows draws those labels itself, see above.) */
+Text:disabled, Combo:disabled, Label:disabled{
+	color: #8a8f86;
+}
+
+/* Radio and check buttons sit on the panel, not on the blue of a push button, so they use the ordinary
+   text colour and not the black label of the Button rule above. */
+Button[style~='SWT.RADIO'] {
+    color: #e8e8e8;
+    font-size: 11px;
+}
+
+Button[style~='SWT.CHECK'] {
+    color: #e8e8e8;
+	font-size: 11px;
+}
+
+/* The log window's table. Its surface comes from the panel rule above, and the header row follows the
+   table (the applier sets the header from the table's colours). */
+Table {
+    color: #e8e8e8;
+    font-size: 11px;
+}
+
+/* The plain label: every caption without a class of its own ("Location:", "File name:", the texts of
+   the log level dialog). Its colour has to be set: without it such a label keeps the system's
+   foreground, which is unreadable on a dark surface. A label with a class (fieldValue, headerSite, state*) is
+   more specific and keeps its own colour. */
+Label{
+    color: #e8e8e8;
+    font-weight: normal;
+    font-size: 11px;
+}
+
+/* State and log colours. These rules are *read* by the code that paints what the CSS engine does
+   not reach: the validation highlights of the input fields, the marks of the flow bar, the levels of the log
+   window and the track of the progress bar (de.persosim.driver.connector.ui.theme.ThemeColors). The widgets
+   they name are not styled by the engine; the value is defined only in the CSS. */
+Label.stateError {
+    background-color: #e03131;
+    color: #ff6b6b;
+}
+
+Label.stateWarning {
+    background-color: #ffd43b;
+    /* The text on the yellow: dark in both schemes, because the light foreground of the dark scheme would be
+       unreadable there (read as ThemeColors.Key.STATE_WARNING_TEXT). */
+    color: #000000;
+}
+
+Label.stateOk {
+    background-color: #2f9e44;
+}
+
+Text.stateNormal {
+    background-color: #2b2e29;
+}
+
+Composite.progressTrack {
+    background-color: #3c4039;
+}
+
+Label.logDefault {
+    color: #e8e8e8;
+}
+
+Label.logInfo {
+    color: #7bd88f;
+}
+
+Label.logWarn {
+    color: #ffd43b;
+}
+
+Label.logError {
+    color: #ff6b6b;
+}

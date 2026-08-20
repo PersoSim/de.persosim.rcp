@@ -20,12 +20,13 @@ import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
-import de.persosim.rcp.dialogs.PersoSimFileDialog;
 import de.persosim.simulator.cardobjects.TrustPointCardObject;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.protocols.ta.TerminalType;
+import de.persosim.driver.connector.ui.dialogs.PersoSimFileDialog;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 
 /**
  * Section for the CVCA trust anchor (TA trust point, {@link TerminalType#AT}) of a profile. It shows
@@ -256,7 +257,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		try {
 			byte[] data = Files.readAllBytes(storeFiles.get(index));
 			if (!PersonalizationHelper.setTrustPointCertificate(perso, TerminalType.AT, data)) {
-				MessageDialog.openError(getShell(), "Invalid certificate",
+				ThemedMessageDialog.openError(getShell(), "Invalid certificate",
 						"The selected file is not a valid CVCA certificate.");
 				return;
 			}
@@ -265,7 +266,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 			updateChangeMarkers();
 			notifyChange();
 		} catch (IOException e) {
-			MessageDialog.openError(getShell(), "Error", "The selected certificate file could not be read.");
+			ThemedMessageDialog.openError(getShell(), "Error", "The selected certificate file could not be read.");
 		}
 	}
 
@@ -282,13 +283,13 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		}
 		Path dir = ProfileHelper.getRootPathTrustAnchors();
 		if (dir == null) {
-			MessageDialog.openError(getShell(), "No store", "The trust-anchors directory is not available.");
+			ThemedMessageDialog.openError(getShell(), "No store", "The trust-anchors directory is not available.");
 			return;
 		}
 		try {
 			byte[] data = Files.readAllBytes(Paths.get(selection));
 			if (PersonalizationHelper.parseCvca(data) == null) {
-				MessageDialog.openError(getShell(), "Invalid certificate",
+				ThemedMessageDialog.openError(getShell(), "Invalid certificate",
 						"The selected file is not a valid CVCA certificate.");
 				return;
 			}
@@ -301,7 +302,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 			selectComboByName(name);
 			onCertSelected(); // assign the freshly imported anchor
 		} catch (IOException e) {
-			MessageDialog.openError(getShell(), "Error", "The certificate could not be imported.");
+			ThemedMessageDialog.openError(getShell(), "Error", "The certificate could not be imported.");
 		}
 	}
 
@@ -309,7 +310,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 	private void onSaveCurrent() {
 		byte[] data = currentCertBytes();
 		if (data == null) {
-			MessageDialog.openWarning(getShell(), "No trust anchor", "This profile has no trust anchor to save.");
+			ThemedMessageDialog.openWarning(getShell(), "No trust anchor", "This profile has no trust anchor to save.");
 			return;
 		}
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
@@ -325,7 +326,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		try {
 			Files.write(Paths.get(selection), data);
 		} catch (IOException e) {
-			MessageDialog.openError(getShell(), "Error", "The trust anchor could not be saved.");
+			ThemedMessageDialog.openError(getShell(), "Error", "The trust anchor could not be saved.");
 		}
 	}
 

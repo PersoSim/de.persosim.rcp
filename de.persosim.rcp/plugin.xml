@@ -31,10 +31,10 @@
                name="startupProgressRect"
                value="0,280,455,15">
          </property>
-         <property
-               name="applicationCSS"
-               value="platform:/plugin/de.persosim.rcp/css/default.css">
-         </property>
+         <!-- No applicationCSS here: which of the two stylesheets is used depends on the
+              system's colour scheme, and de.persosim.rcp.LifeCycle puts that choice into the context
+              (IWorkbench.CSS_URI_ARG). A product property would overwrite it, and the CSS engine would
+              then style every widget it owns, including dialogs created later, from the light sheet. -->
          <property
                name="preferenceCustomization"
                value="plugin_customization.ini">

@@ -29,7 +29,10 @@ import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
 
-import de.persosim.rcp.dialogs.PersoSimFileDialog;
+import de.persosim.driver.connector.ui.dialogs.PersoSimFileDialog;
+import de.persosim.driver.connector.ui.checkers.ValidatedInput;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
+import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.simulator.checkers.AndChecker;
 import de.persosim.simulator.checkers.Din91379CharacterSet;
 import de.persosim.simulator.checkers.Din91379Checker;
@@ -318,7 +321,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 		// Validation message, shown below the value only while a checker rejects the input.
 		Label warning = new Label(fieldGroup, SWT.WRAP);
-		warning.setForeground(getDisplay().getSystemColor(SWT.COLOR_RED));
+		warning.setForeground(ThemeColors.color(getDisplay(), ThemeColors.Key.MESSAGE_ERROR));
 		GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		warningData.widthHint = VALUE_WIDTH;
 		warningData.exclude = true;
@@ -391,7 +394,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			// Setting the text fires the modify listener (marks changed, validates, re-layouts).
 			valueFields[index].setText(HexString.encode(data));
 		} catch (IOException | RuntimeException e) {
-			MessageDialog.openError(getShell(), "Error", "File could not be read.");
+			ThemedMessageDialog.openError(getShell(), "Error", "File could not be read.");
 		}
 	}
 
@@ -410,7 +413,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		try {
 			Files.write(Paths.get(selection), HexString.toByteArray(valueFields[index].getText()));
 		} catch (IOException | RuntimeException e) {
-			MessageDialog.openError(getShell(), "Error", "File could not be written.");
+			ThemedMessageDialog.openError(getShell(), "Error", "File could not be written.");
 		}
 	}
 
@@ -973,12 +976,11 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	@Override
 	public void setEditing(boolean editing) {
 		this.editing = editing;
-		Color bg = getDisplay().getSystemColor(editing ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND);
 		for (int i = 0; i < valueFields.length; i++) {
 			Text value = valueFields[i];
 			if (value != null && !value.isDisposed()) {
 				value.setEditable(editing);
-				value.setBackground(bg);
+				ValidatedInput.applyFieldColours(value, editing);
 			}
 			// Without a profile there is nothing to judge yet (the fields are editable from the start, i.e.
 			// before a profile is loaded). With one, every field is checked, loaded values included.
@@ -1158,18 +1160,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			((GridData) warning.getLayoutData()).exclude = !show;
 			warning.getParent().requestLayout();
 		}
-		switch (result.getState()) {
-		case ERROR:
-			value.setBackground(getDisplay().getSystemColor(SWT.COLOR_RED));
-			break;
-		case WARNING:
-			value.setBackground(getDisplay().getSystemColor(SWT.COLOR_YELLOW));
-			break;
-		case OK:
-		default:
-			value.setBackground(getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
-			break;
-		}
+		ValidatedInput.applyStateColours(value, result.getState());
 		return result;
 	}
 
@@ -1192,8 +1183,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		Text value = valueFields[index];
 		if (value != null && !value.isDisposed()) {
 			// Drop a red/yellow highlight together with the message.
-			value.setBackground(getDisplay()
-					.getSystemColor(editing ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND));
+			ValidatedInput.applyFieldColours(value, editing);
 		}
 		Label warning = fieldWarnings[index];
 		if (warning != null && !warning.isDisposed()) {

@@ -17,12 +17,15 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Table;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.FrameworkUtil;
 
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
+import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.simulator.ui.parts.PersoSimPart;
 
 public class PersoSimLogDialog extends Dialog {
@@ -41,7 +44,12 @@ public class PersoSimLogDialog extends Dialog {
 	 * style this dialog, so a stylesheet rule would have no effect. Not disposed here, since the dialog does
 	 * not own it.
 	 */
-	private final Color panelBackgroundHeaderAndFooter;
+	private Color panelBackgroundHeaderAndFooter;
+	/**
+	 * The text colour of the active stylesheet, read here because the CSS engine does not style this dialog: on
+	 * a dark panel the default black would be unreadable. Owned by {@code ThemeColors} - never disposed here.
+	 */
+	private Color textColour;
 	/**
 	 * The application window. Only used to place the log window over it and to close the log with the
 	 * application. It is not the log shell's parent, see {@link #getParentShell()}.
@@ -54,6 +62,7 @@ public class PersoSimLogDialog extends Dialog {
 		super(parentShell);
 		this.sync = sync;
 		this.panelBackgroundHeaderAndFooter = panelBackgroundHeaderAndFooter;
+		this.textColour = ThemeColors.color(Display.getCurrent(), ThemeColors.Key.TEXT);
 		this.mainShell = parentShell;
 		// SHELL_TRIM, not DIALOG_TRIM: as a window of its own the log gets minimize/maximize and
 		// its own task-bar entry, so it can be sent behind the main window and raised again.
@@ -89,6 +98,15 @@ public class PersoSimLogDialog extends Dialog {
 	}
 
 	@Override
+	protected Control createContents(Composite parent) {
+		Control contents = super.createContents(parent);
+		// After everything exists (including the button bar and the log table with its header row): the
+		// stylesheet is applied to the whole dialog, the CSS engine does not reach a JFace dialog.
+		ThemeApplier.applyDeferred(getShell());
+		return contents;
+	}
+
+	@Override
 	protected Control createDialogArea(Composite parent) {
 		Composite container = (Composite) super.createDialogArea(parent);
 		container.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
@@ -97,10 +115,38 @@ public class PersoSimLogDialog extends Dialog {
 		applyPanelBackground(container);
 		persoSimLogPart = new PersoSimPart(sync);
 		persoSimLogPart.createComposite(container);
+		// The stylesheet, applied by us: the CSS engine does not style a JFace dialog.
+		ThemeApplier.apply(container.getShell());
 		// The part builds its own panel(s) around the log table, which would keep the system grey.
 		applyPanelBackgroundDeep(container);
 		styleLogTable(container);
 		return container;
+	}
+
+	/**
+	 * Re-colours the whole dialog, used when the system's colour scheme changed while it is open.
+	 *
+	 * @param colour the new panel colour, owned by the caller
+	 */
+	public void applyPanelBackground(Color colour) {
+		ThemeApplier.applyDeferred(getShell());
+		this.panelBackgroundHeaderAndFooter = colour;
+		// Do not dispose: the colour belongs to ThemeColors, which keeps it alive until the display is disposed.
+		// Disposing it here makes the flow bar's paint listener fail with "Argument not valid", because the wizard
+		// holds the same instance.
+		textColour = ThemeColors.color(Display.getCurrent(), ThemeColors.Key.TEXT);
+		Shell shell = getShell();
+		if (shell == null || shell.isDisposed()) {
+			return;
+		}
+		shell.setBackground(colour);
+		for (Control child : shell.getChildren()) {
+			if (child instanceof Composite composite) {
+				applyPanelBackgroundDeep(composite);
+				styleLogTable(composite);
+			}
+		}
+		shell.layout(true, true);
 	}
 
 	/**
@@ -120,6 +166,7 @@ public class PersoSimLogDialog extends Dialog {
 				if (panelBackgroundHeaderAndFooter != null && !panelBackgroundHeaderAndFooter.isDisposed()) {
 					label.setBackground(panelBackgroundHeaderAndFooter);
 				}
+				applyTextColour(label);
 			} else if (child instanceof Table) {
 				continue; // rows and header are styled separately
 			} else if (child instanceof Composite nested && !(child instanceof Combo)) {
@@ -136,8 +183,22 @@ public class PersoSimLogDialog extends Dialog {
 		}
 		table.setBackground(panelBackgroundHeaderAndFooter);
 		table.setHeaderBackground(panelBackgroundHeaderAndFooter);
+		// The header text as well. The entries themselves are painted per log level by PersoSimPart.
+		applyTextColour(table);
+		if (textColour != null && !textColour.isDisposed()) {
+			table.setHeaderForeground(textColour);
+		}
 		if (table.getParent() != null) {
 			table.getParent().setBackground(panelBackgroundHeaderAndFooter);
+		}
+	}
+
+	/**
+	 * @param control the control whose text is written in the stylesheet's text colour
+	 */
+	private void applyTextColour(Control control) {
+		if (textColour != null && !textColour.isDisposed() && control != null && !control.isDisposed()) {
+			control.setForeground(textColour);
 		}
 	}
 

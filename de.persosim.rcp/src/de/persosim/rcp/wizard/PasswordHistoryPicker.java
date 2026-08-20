@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Point;
@@ -146,6 +147,8 @@ public class PasswordHistoryPicker extends Composite {
 		int screenRight = screenLeft + getDisplay().getClientArea().width;
 		int x = Math.max(screenLeft, Math.min(location.x, screenRight - width));
 		popup.setBounds(x, location.y, width, height);
+		// The popup is a shell of its own, so the stylesheet has to be applied to it as well.
+		ThemeApplier.apply(popup);
 		popup.open();
 		// Now that the table has its real client area, let the column use all of it: no entry can be
 		// clipped, and the selection highlight spans the full row.

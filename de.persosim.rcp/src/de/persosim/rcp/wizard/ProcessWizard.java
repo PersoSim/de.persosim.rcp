@@ -25,10 +25,12 @@ import org.eclipse.swt.widgets.Shell;
 import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
+import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.dialogs.AboutDialog;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
-import de.persosim.rcp.utils.CssPanelColor;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.PersoSim;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
@@ -145,12 +147,18 @@ public class ProcessWizard {
 	/** Indeterminate progress shown above the Start/Stop button while (de)starting. */
 	private IndeterminateProgressBar startStopProgress;
 
-	private final Color activeBlue;
+	private Color activeBlue;
 	/**
 	 * Background of the header box and the flow bar at the bottom, and of the log dialog, which is handed
 	 * this colour. The same colour as the panels, so header, footer and content look uniform.
 	 */
-	private final Color panelBackgroundHeaderAndFooter;
+	private Color panelBackgroundHeaderAndFooter;
+	/** The text colour of the active stylesheet: black on the light sheet, near-white on the dark one. */
+	private Color themeText;
+	/** The header box, re-coloured when the system's colour scheme changes. */
+	private Composite headerPanel;
+	/** The box behind the flow bar, re-coloured when the system's colour scheme changes. */
+	private Composite flowPanel;
 
 	private Canvas flowCanvas;
 
@@ -182,11 +190,14 @@ public class ProcessWizard {
 
 		Shell parentShell = parent.getShell();
 
-		activeBlue = new Color(parent.getDisplay(), 25, 91, 172);
-		// The panel background of css/default.css, read from the stylesheet itself: the CSS engine does not
+		// The accent of the active stylesheet (light or dark), same source as the panel colour below.
+		activeBlue = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.ACCENT);
+		themeText = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.TEXT);
+		// The panel background of the active stylesheet, read from the sheet itself: the CSS engine does not
 		// style the header box, the flow bar or the log dialog, so they are coloured here, but the value is
-		// written only once, in the stylesheet (see CssPanelColor).
-		panelBackgroundHeaderAndFooter = new Color(parent.getDisplay(), CssPanelColor.read());
+		// written only once, in the stylesheet, and the system's colour scheme selects the sheet
+		// (see ThemeColors / UiTheme).
+		panelBackgroundHeaderAndFooter = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.PANEL);
 
 		parent.addDisposeListener(e -> {
 			// On window close cleanly end the running simulation and the active
@@ -197,12 +208,9 @@ public class ProcessWizard {
 			} catch (Exception ex) {
 				BasicLogger.logException(getClass(), ex);
 			}
-			if (!activeBlue.isDisposed()) {
-				activeBlue.dispose();
-			}
-			if (!panelBackgroundHeaderAndFooter.isDisposed()) {
-				panelBackgroundHeaderAndFooter.dispose();
-			}
+			// activeBlue, themeText and the panel colour come from ThemeColors and are disposed with the
+			// display, not here.
+
 		});
 
 		// Holder without margins of its own. It only insets the grey box horizontally.
@@ -218,7 +226,7 @@ public class ProcessWizard {
 		// The grey box behind the page title and the "Info" button, matching the flow bar at the bottom.
 		// Its own margins keep the title where it was, so the spacing above does not change. The box
 		// takes over the former bottom margin, which shrinks the gap to the page content below.
-		Composite headerPanel = new Composite(headerComposite, SWT.NONE);
+		headerPanel = new Composite(headerComposite, SWT.NONE);
 		headerPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		headerPanel.setBackground(panelBackgroundHeaderAndFooter);
 
@@ -236,6 +244,7 @@ public class ProcessWizard {
 		selectionLabel.setLayoutData(labelData);
 		selectionLabel.setData(ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerSite");
 		selectionLabel.setBackground(panelBackgroundHeaderAndFooter);
+		selectionLabel.setForeground(themeText);
 
 		Button btnInfo = new Button(headerPanel, SWT.PUSH);
 		btnInfo.setText("Info");
@@ -332,7 +341,7 @@ public class ProcessWizard {
 		flowLayout.verticalSpacing = 0;
 		flowDiagramComposite.setLayout(flowLayout);
 
-		Composite flowPanel = new Composite(flowDiagramComposite, SWT.NONE);
+		flowPanel = new Composite(flowDiagramComposite, SWT.NONE);
 		flowPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		flowPanel.setBackground(panelBackgroundHeaderAndFooter);
 
@@ -360,6 +369,7 @@ public class ProcessWizard {
 			lbl.setText(nodeTexts[i]);
 			lbl.setToolTipText(nodeTexts[i]);
 			lbl.setBackground(flowPanel.getBackground());
+			lbl.setForeground(themeText);
 			flowLabels[i] = lbl;
 		}
 
@@ -461,14 +471,18 @@ public class ProcessWizard {
 			int[] xs = dotCenters(width);
 
 			var display = flowCanvas.getDisplay();
-			var black = display.getSystemColor(SWT.COLOR_BLACK);
+			// Fetched per paint, not held: the colours belong to ThemeColors and change with the colour scheme,
+			// and a reference kept across a scheme switch would draw the previous scheme (or, if anything freed
+			// it, fail with "Argument not valid").
+			Color accent = ThemeColors.color(display, ThemeColors.Key.ACCENT);
+			Color black = ThemeColors.color(display, ThemeColors.Key.TEXT);
 
 			e.gc.setAntialias(SWT.ON);
 			e.gc.setLineWidth(2);
 
 			for (int i = 0; i < xs.length - 1; i++) {
 				if (i < currentIndex) {
-					e.gc.setForeground(activeBlue);
+					e.gc.setForeground(accent);
 				} else {
 					e.gc.setForeground(black);
 				}
@@ -483,7 +497,7 @@ public class ProcessWizard {
 					// A problem the user must fix outweighs the active-step highlight.
 					e.gc.setBackground(markColor);
 				} else if (i == currentIndex) {
-					e.gc.setBackground(activeBlue);
+					e.gc.setBackground(accent);
 				} else {
 					e.gc.setBackground(black);
 				}
@@ -505,6 +519,9 @@ public class ProcessWizard {
 
 		currentIndex = index;
 		stackLayout.topControl = pages[index];
+		// The page is styled again: parts of it are built after the window was (the technology's
+		// configuration panel, a profile's sections), and those widgets never saw the first pass.
+		ThemeApplier.apply(pages[index]);
 		selectionLabel.setText(selectionTitles[index]);
 		selectionLabel.setToolTipText(selectionTitles[index]);
 		parent.layout(true, true);
@@ -548,7 +565,7 @@ public class ProcessWizard {
 		}
 
 		if (isSimulationRunning() && currentIndex == SIMULATION_PAGE_INDEX && targetIndex != SIMULATION_PAGE_INDEX) {
-			MessageDialog dialog = new MessageDialog(shell, STOP_SIMULATION, null,
+			MessageDialog dialog = new ThemedMessageDialog(shell, STOP_SIMULATION,
 					"Leaving this page will stop the running simulation.\n\nDo you want to continue?",
 					MessageDialog.WARNING, new String[] { "OK", "Cancel" }, 0);
 
@@ -577,6 +594,66 @@ public class ProcessWizard {
 			}
 		}
 		return -1;
+	}
+
+	/**
+	 * Re-reads the colours that are painted in code from the now active stylesheet and applies them, so a
+	 * change of the system's colour scheme is visible without restarting. The CSS engine restyles the
+	 * widgets it owns (see {@code UiTheme.apply}), and everything else (the header box, the flow bar with its
+	 * labels and the log dialog) is coloured here.
+	 */
+	public void refreshThemeColours() {
+		if (parent == null || parent.isDisposed()) {
+			return;
+		}
+		panelBackgroundHeaderAndFooter = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.PANEL);
+		activeBlue = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.ACCENT);
+		themeText = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.TEXT);
+
+		if (headerPanel != null && !headerPanel.isDisposed()) {
+			headerPanel.setBackground(panelBackgroundHeaderAndFooter);
+		}
+		if (selectionLabel != null && !selectionLabel.isDisposed()) {
+			selectionLabel.setBackground(panelBackgroundHeaderAndFooter);
+			selectionLabel.setForeground(themeText);
+		}
+		if (flowPanel != null && !flowPanel.isDisposed()) {
+			applyPanelBackgroundDeep(flowPanel);
+		}
+		// The marked steps (no profile, failed technology check) keep their red/yellow box, and the others fall
+		// back to the bar's colour. Both are recomputed from the new panel colour.
+		setProfileSelection(selectedProfileName);
+		applyTechnologyConfigState();
+		if (flowCanvas != null && !flowCanvas.isDisposed()) {
+			flowCanvas.setBackground(panelBackgroundHeaderAndFooter);
+			flowCanvas.redraw();
+		}
+		if (persoSimLogDialog != null && persoSimLogDialog.getShell() != null
+				&& !persoSimLogDialog.getShell().isDisposed()) {
+			persoSimLogDialog.applyPanelBackground(panelBackgroundHeaderAndFooter);
+		}
+		parent.layout(true, true);
+
+		// The old colours are not disposed: they belong to ThemeColors, which keeps them alive until the
+		// display is disposed, and a widget or a paint listener may still hold one.
+	}
+
+	/**
+	 * Paints the given composite and every composite and label below it with the panel colour. The flow bar
+	 * consists of nested composites whose children took their colour from their parent when they were built.
+	 *
+	 * @param composite the root of the widget tree to colour
+	 */
+	private void applyPanelBackgroundDeep(Composite composite) {
+		composite.setBackground(panelBackgroundHeaderAndFooter);
+		for (Control child : composite.getChildren()) {
+			if (child instanceof Composite nested) {
+				applyPanelBackgroundDeep(nested);
+			} else if (child instanceof Label label) {
+				label.setBackground(panelBackgroundHeaderAndFooter);
+				label.setForeground(themeText);
+			}
+		}
 	}
 
 	public boolean isSimulationRunning() {
@@ -843,7 +920,7 @@ public class ProcessWizard {
 		flowLabels[0].setToolTipText(text);
 		// Mark the missing selection with a red box behind the (black) text and a red dot above it. A
 		// null background falls back to the inherited one, i.e. the flow bar's grey.
-		flowLabels[0].setBackground(profileMarkColor());
+		markStep(PROFILE_SELECTION_PAGE_INDEX, profileMarkColor());
 		if (flowCanvas != null && !flowCanvas.isDisposed()) {
 			flowCanvas.redraw();
 		}
@@ -910,6 +987,9 @@ public class ProcessWizard {
 		}
 		if (busy) {
 			btnStartSimulation.setEnabled(false);
+			// The disabled fill comes from the stylesheet ("Button:disabled"), and a button that is styled
+			// while it is enabled would keep the enabled colour.
+			ThemeApplier.apply(btnStartSimulation);
 		} else {
 			updateStartSimulationEnabled();
 		}
@@ -980,10 +1060,31 @@ public class ProcessWizard {
 			return;
 		}
 		// A null background falls back to the inherited one, i.e. the flow bar's grey.
-		flowLabels[TECHNOLOGY_SELECTION_PAGE_INDEX].setBackground(configStateColor());
+		markStep(TECHNOLOGY_SELECTION_PAGE_INDEX, configStateColor());
 		if (flowCanvas != null && !flowCanvas.isDisposed()) {
 			flowCanvas.redraw();
 		}
+	}
+
+	/**
+	 * Marks a step of the flow bar with the given colour, or clears the mark for {@code null}. The label's
+	 * text colour comes along: on the yellow it has to be dark, everywhere else it is the ordinary text
+	 * colour of the scheme.
+	 *
+	 * @param index      the step's index within {@link #pages}
+	 * @param markColour the colour to mark it with, or {@code null} for no mark
+	 */
+	private void markStep(int index, Color markColour) {
+		Label label = flowLabels[index];
+		if (label == null || label.isDisposed()) {
+			return;
+		}
+		label.setBackground(markColour);
+		Display display = label.getDisplay();
+		boolean warning = markColour != null
+				&& markColour.equals(ThemeColors.color(display, ThemeColors.Key.STATE_WARNING));
+		label.setForeground(ThemeColors.color(display,
+				warning ? ThemeColors.Key.STATE_WARNING_TEXT : ThemeColors.Key.TEXT));
 	}
 
 	/**
@@ -1000,7 +1101,7 @@ public class ProcessWizard {
 			return configStateColor();
 		}
 		if (index == SIMULATION_PAGE_INDEX) {
-			return passwordRequestPending ? flowDisplay().getSystemColor(SWT.COLOR_YELLOW) : null;
+			return passwordRequestPending ? ThemeColors.color(flowDisplay(), ThemeColors.Key.STATE_WARNING) : null;
 		}
 		return null;
 	}
@@ -1010,7 +1111,7 @@ public class ProcessWizard {
 	 *         inherited background)
 	 */
 	private Color profileMarkColor() {
-		return profileSelected ? null : flowDisplay().getSystemColor(SWT.COLOR_RED);
+		return profileSelected ? null : ThemeColors.color(flowDisplay(), ThemeColors.Key.STATE_ERROR);
 	}
 
 	/**
@@ -1020,14 +1121,14 @@ public class ProcessWizard {
 	private Color configStateColor() {
 		if (technologyCheckFailed) {
 			// A failed check is as hard as an invalid value: the simulation cannot run like this.
-			return flowDisplay().getSystemColor(SWT.COLOR_RED);
+			return ThemeColors.color(flowDisplay(), ThemeColors.Key.STATE_ERROR);
 		}
 		var display = flowDisplay();
 		switch (technologyConfigState) {
 		case ERROR:
-			return display.getSystemColor(SWT.COLOR_RED);
+			return ThemeColors.color(display, ThemeColors.Key.STATE_ERROR);
 		case WARNING:
-			return display.getSystemColor(SWT.COLOR_YELLOW);
+			return ThemeColors.color(display, ThemeColors.Key.STATE_WARNING);
 		case OK:
 		default:
 			return null;
@@ -1048,6 +1149,7 @@ public class ProcessWizard {
 		// the profile/configuration state.
 		btnStartSimulation.setEnabled(
 				isSimulationRunning() || (profileReadyForStart && technologyConfigState == State.OK));
+		ThemeApplier.apply(btnStartSimulation);
 	}
 
 	/**
@@ -1080,7 +1182,7 @@ public class ProcessWizard {
 		if (flowLabels[SIMULATION_PAGE_INDEX] == null || flowLabels[SIMULATION_PAGE_INDEX].isDisposed()) {
 			return;
 		}
-		flowLabels[SIMULATION_PAGE_INDEX].setBackground(stepMarkColor(SIMULATION_PAGE_INDEX));
+		markStep(SIMULATION_PAGE_INDEX, stepMarkColor(SIMULATION_PAGE_INDEX));
 		if (flowCanvas != null && !flowCanvas.isDisposed()) {
 			flowCanvas.redraw();
 		}

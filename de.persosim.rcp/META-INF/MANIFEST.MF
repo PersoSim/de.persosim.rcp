@@ -13,6 +13,7 @@ Require-Bundle: org.eclipse.core.runtime,
  org.eclipse.e4.ui.di,
  org.eclipse.e4.core.contexts,
  org.eclipse.e4.ui.workbench.swt,
+ org.eclipse.e4.ui.css.swt.theme,
  de.persosim.simulator,
  de.persosim.simulator.basics,
  de.persosim.simulator.ui,
@@ -33,7 +34,9 @@ Bundle-Activator: de.persosim.rcp.Activator
 Import-Package: 
  de.persosim.driver.connector,
  de.persosim.driver.connector.ui.checkers,
+ de.persosim.driver.connector.ui.dialogs,
  de.persosim.driver.connector.ui.parts,
+ de.persosim.driver.connector.ui.theme,
  de.persosim.simulator.adapter.socket.ui.parts,
  jakarta.annotation
 Automatic-Module-Name: de.persosim.rcp

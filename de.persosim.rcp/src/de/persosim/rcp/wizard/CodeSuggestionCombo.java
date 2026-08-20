@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Point;
@@ -252,6 +253,8 @@ public class CodeSuggestionCombo extends Composite {
 		int screenRight = getDisplay().getClientArea().x + getDisplay().getClientArea().width;
 		int x = Math.min(location.x, screenRight - width);
 		popup.setBounds(Math.max(getDisplay().getClientArea().x, x), location.y, width, height);
+		// The popup is a shell of its own, so the stylesheet has to be applied to it as well.
+		ThemeApplier.apply(popup);
 		popup.open();
 		fitPopupHeight(table, visibleRows);
 		table.setFocus();

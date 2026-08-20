@@ -24,6 +24,7 @@ import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.OrderedKeyList;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.platform.PersonalizationHelper;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 
 /**
  * Section for the two Restricted Identification (RI) key pairs of a profile. The two top toggle
@@ -335,7 +336,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 				key2.setKeyPair(ProfileHelper.generateNewECKeyPair());
 			}
 		} catch (AccessDeniedException | GeneralSecurityException e) {
-			MessageDialog.openError(getShell(), "Key generation failed",
+			ThemedMessageDialog.openError(getShell(), "Key generation failed",
 					"Could not generate new key pairs:\n" + e.getMessage());
 			return;
 		}
@@ -352,10 +353,10 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		String name = profileName.isBlank() ? "the profile" : "'" + profileName + "'";
 		String overlayPath = ProfileHelper.persistOverlayProfileForPerso(perso);
 		if (overlayPath != null) {
-			MessageDialog.openInformation(getShell(), "Key pairs persisted",
+			ThemedMessageDialog.openInformation(getShell(), "Key pairs persisted",
 					"The RI key pairs of " + name + " were saved to the overlay file:\n\n" + overlayPath);
 		} else {
-			MessageDialog.openError(getShell(), "Persist failed",
+			ThemedMessageDialog.openError(getShell(), "Persist failed",
 					"Could not save the RI key pairs to the overlay of " + name + ".");
 		}
 	}

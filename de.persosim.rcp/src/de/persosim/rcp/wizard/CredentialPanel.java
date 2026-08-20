@@ -16,6 +16,8 @@ import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 
+import de.persosim.driver.connector.ui.checkers.ValidatedInput;
+import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.simulator.checkers.AndChecker;
 import de.persosim.simulator.checkers.FieldCheckResult;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
@@ -213,10 +215,9 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	@Override
 	public void setEditing(boolean editing) {
 		this.editing = editing;
-		Color bg = getDisplay().getSystemColor(editing ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND);
 		for (CredentialField field : fields) {
 			field.value.setEditable(editing);
-			field.value.setBackground(bg);
+			ValidatedInput.applyFieldColours(field.value, editing);
 			// Without a profile there is nothing to judge yet. With one, every field is checked.
 			if (perso == null) {
 				clearWarning(field);
@@ -424,26 +425,14 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 				gd.exclude = !show;
 			}
 		}
-		switch (result.getState()) {
-		case ERROR:
-			field.value.setBackground(getDisplay().getSystemColor(SWT.COLOR_RED));
-			break;
-		case WARNING:
-			field.value.setBackground(getDisplay().getSystemColor(SWT.COLOR_YELLOW));
-			break;
-		case OK:
-		default:
-			field.value.setBackground(getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
-			break;
-		}
+		ValidatedInput.applyStateColours(field.value, result.getState());
 		return result;
 	}
 
 	private void clearWarning(CredentialField field) {
 		if (!field.value.isDisposed()) {
 			// Drop a red/yellow highlight together with the message.
-			field.value.setBackground(getDisplay()
-					.getSystemColor(editing ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND));
+			ValidatedInput.applyFieldColours(field.value, editing);
 		}
 		if (field.warning != null && !field.warning.isDisposed()) {
 			field.warning.setText("");
@@ -613,7 +602,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		valueText.setLayoutData(valueData);
 
 		Label warning = new Label(cell, SWT.WRAP);
-		warning.setForeground(getDisplay().getSystemColor(SWT.COLOR_RED));
+		warning.setForeground(ThemeColors.color(getDisplay(), ThemeColors.Key.MESSAGE_ERROR));
 		GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		warningData.exclude = true;
 		warning.setLayoutData(warningData);

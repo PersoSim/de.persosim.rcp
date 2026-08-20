@@ -13,6 +13,9 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
+import de.persosim.driver.connector.ui.checkers.ValidatedInput;
+import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.checkers.FieldCheckResult;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
@@ -183,7 +186,7 @@ public class AutoPasswordPanel extends Composite {
 		// message appears and is not pushed out of the area.
 		passwordWarning = new Label(inputBlock, SWT.WRAP);
 		passwordWarning.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-		passwordWarning.setForeground(getDisplay().getSystemColor(SWT.COLOR_RED));
+		passwordWarning.setForeground(ThemeColors.color(getDisplay(), ThemeColors.Key.MESSAGE_ERROR));
 		passwordWarning.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		// Validate on every change, also on the programmatic pre-fill.
@@ -256,6 +259,9 @@ public class AutoPasswordPanel extends Composite {
 		}
 		updateOkButtonEnablement();
 		refreshHistory();
+		// Enabled or disabled is a state the stylesheet distinguishes (dimmed text), so the panel is styled
+		// again once the enablement is settled.
+		ThemeApplier.apply(this);
 	}
 
 	/**
@@ -269,6 +275,8 @@ public class AutoPasswordPanel extends Composite {
 			return;
 		}
 		okButton.setEnabled(isEntryAllowed());
+		// The disabled fill is a rule of its own in the stylesheet, so the button is styled again here.
+		ThemeApplier.apply(okButton);
 	}
 
 	/**
@@ -451,8 +459,11 @@ public class AutoPasswordPanel extends Composite {
 		}
 		if (remainingFlashPhases > 0) {
 			boolean highlighted = remainingFlashPhases % 2 == 0;
-			passwordText.setBackground(
-					highlighted ? passwordText.getDisplay().getSystemColor(SWT.COLOR_YELLOW) : null);
+			if (highlighted) {
+				ValidatedInput.applyStateColours(passwordText, State.WARNING);
+			} else {
+				ValidatedInput.applyFieldColours(passwordText, true);
+			}
 			remainingFlashPhases--;
 			passwordText.getDisplay().timerExec(ATTENTION_FLASH_INTERVAL, this::flashStep);
 			return;
@@ -498,11 +509,13 @@ public class AutoPasswordPanel extends Composite {
 			return;
 		}
 		if (passwordState == State.ERROR) {
-			passwordText.setBackground(passwordText.getDisplay().getSystemColor(SWT.COLOR_RED));
+			ValidatedInput.applyStateColours(passwordText, State.ERROR);
 		} else if (passwordState == State.WARNING || attentionRequested) {
-			passwordText.setBackground(passwordText.getDisplay().getSystemColor(SWT.COLOR_YELLOW));
+			ValidatedInput.applyStateColours(passwordText, State.WARNING);
 		} else {
-			passwordText.setBackground(null);
+			// The same look as every other input field. The inherited panel surface would make the
+			// field disappear into the page.
+			ValidatedInput.applyFieldColours(passwordText, true);
 		}
 	}
 

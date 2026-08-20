@@ -19,11 +19,13 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
-import de.persosim.rcp.dialogs.PersoSimFileDialog;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.Profile;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.perso.export.ProfileMapper;
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
+import de.persosim.driver.connector.ui.dialogs.PersoSimFileDialog;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 
 /**
  * Container used on the Profile Selection and Simulation pages. It owns a single fixed header bar
@@ -312,7 +314,7 @@ public class RetrievedDataPanel extends Composite {
 	private void handleDoneButton() {
 		boolean hasInvalid = !validateSections();
 		if (hasInvalid) {
-			MessageDialog dialog = new MessageDialog(getShell(), "Invalid data", null,
+			MessageDialog dialog = new ThemedMessageDialog(getShell(), "Invalid data",
 					"Some fields contain invalid values.\n\n"
 							+ "Fields marked yellow (warnings) will be saved as entered.\n"
 							+ "Fields marked red (errors) will be saved with their previous value.\n\n"
@@ -331,7 +333,7 @@ public class RetrievedDataPanel extends Composite {
 			setEditing(false);
 			return;
 		}
-		boolean confirmed = hasInvalid || MessageDialog.openConfirm(getShell(), "Save changes",
+		boolean confirmed = hasInvalid || ThemedMessageDialog.openConfirm(getShell(), "Save changes",
 				"The retrieved data has been changed.\n\nDo you want to save it to a file?");
 		if (!confirmed) {
 			revertSections();
@@ -347,7 +349,7 @@ public class RetrievedDataPanel extends Composite {
 			saveHandler.accept(targetPath);
 		}
 		if (!skipped.isEmpty()) {
-			MessageDialog.openWarning(getShell(), "Some fields not saved",
+			ThemedMessageDialog.openWarning(getShell(), "Some fields not saved",
 					"The following fields could not be written back to the profile and were saved unchanged:\n\n"
 							+ String.join("\n", skipped));
 		}
@@ -384,10 +386,10 @@ public class RetrievedDataPanel extends Composite {
 			Profile profile = new ProfileMapper().mapPersoToExportProfile(currentPerso);
 			String json = profile.serialize(isPrettyPrintEnabled());
 			Files.write(Paths.get(targetPath), json.getBytes(StandardCharsets.UTF_8));
-			MessageDialog.openInformation(getShell(), "Profile exported",
+			ThemedMessageDialog.openInformation(getShell(), "Profile exported",
 					"The profile was exported to JSON:\n\n" + targetPath);
 		} catch (IOException | RuntimeException e) {
-			MessageDialog.openError(getShell(), "Export failed",
+			ThemedMessageDialog.openError(getShell(), "Export failed",
 					"Exporting the profile to JSON failed:\n" + e.getMessage());
 		}
 	}
@@ -514,9 +516,11 @@ public class RetrievedDataPanel extends Composite {
 	private void updateEditButtonEnabled() {
 		if (editButton != null && !editButton.isDisposed()) {
 			editButton.setEnabled(currentPerso != null && editing);
+			ThemeApplier.apply(editButton);
 		}
 		if (exportButton != null && !exportButton.isDisposed()) {
 			exportButton.setEnabled(currentPerso != null && !editing);
+			ThemeApplier.apply(exportButton);
 		}
 		if (expertModeCheckbox != null && !expertModeCheckbox.isDisposed()) {
 			expertModeCheckbox.setEnabled(!editing);

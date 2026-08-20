@@ -1,5 +1,7 @@
 package de.persosim.rcp.wizard;
 
+import de.persosim.driver.connector.ui.theme.ThemeColors;
+
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
@@ -23,7 +25,6 @@ public class IndeterminateProgressBar extends Canvas {
 	private static final int DEFAULT_WIDTH = 160;
 	private static final int DEFAULT_HEIGHT = 8;
 
-	private final Color trackColor;
 	private final Color barColor;
 
 	private boolean running;
@@ -38,7 +39,7 @@ public class IndeterminateProgressBar extends Canvas {
 	public IndeterminateProgressBar(Composite parent, Color barColor) {
 		super(parent, SWT.DOUBLE_BUFFERED);
 		this.barColor = barColor;
-		this.trackColor = new Color(getDisplay(), 210, 214, 220);
+
 
 		ticker = new Runnable() {
 			@Override
@@ -60,9 +61,6 @@ public class IndeterminateProgressBar extends Canvas {
 		addDisposeListener(e -> {
 			running = false;
 			getDisplay().timerExec(-1, ticker);
-			if (!trackColor.isDisposed()) {
-				trackColor.dispose();
-			}
 		});
 	}
 
@@ -98,7 +96,8 @@ public class IndeterminateProgressBar extends Canvas {
 		}
 		gc.setAntialias(SWT.ON);
 		int arc = area.height;
-		gc.setBackground(trackColor);
+		// Looked up on every paint, so a colour scheme change is picked up (and no colour is held).
+		gc.setBackground(ThemeColors.color(getDisplay(), ThemeColors.Key.PROGRESS_TRACK));
 		gc.fillRoundRectangle(0, 0, area.width, area.height, arc, arc);
 		gc.setBackground(barColor);
 		gc.fillRoundRectangle(position, 0, chunkWidth(), area.height, arc, arc);

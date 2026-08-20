@@ -17,6 +17,7 @@ import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.protocols.Tr03110;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 
 /**
  * Read-only status view of the PIN / CAN / PUK credentials on the Simulation page (unlike the editable
@@ -267,7 +268,7 @@ public class CredentialStatusPanel extends Composite {
 				pukExhaustedWarned = true;
 				String name = (profileName == null || profileName.isBlank()) ? "the selected profile"
 						: "'" + profileName + "'";
-				org.eclipse.jface.dialogs.MessageDialog.openWarning(getShell(), "Profile no longer usable",
+				ThemedMessageDialog.openWarning(getShell(), "Profile no longer usable",
 						"The PUK reset counter of profile " + name + " has reached 0.\n\n"
 								+ "This profile can no longer be used.");
 			}

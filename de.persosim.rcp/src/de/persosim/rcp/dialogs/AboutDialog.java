@@ -12,6 +12,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTException;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
+import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
@@ -31,6 +32,8 @@ import org.osgi.framework.Version;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.jface.dialogs.IDialogConstants;
 
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import de.persosim.rcp.utils.RcpUtils;
 import de.persosim.rcp.wizard.FontManager;
 import jakarta.inject.Inject;
@@ -78,6 +81,15 @@ public class AboutDialog extends Dialog {
 			image.dispose();
 		}
 		return super.close();
+	}
+
+	@Override
+	protected Control createContents(Composite parent) {
+		Control contents = super.createContents(parent);
+		// After the buttons exist: the stylesheet is applied to the whole dialog, the CSS engine does not
+		// reach a JFace dialog. The Button rule gives them their blue with black text, like everywhere else.
+		ThemeApplier.applyDeferred(getShell());
+		return contents;
 	}
 
 	@Override
@@ -130,13 +142,14 @@ public class AboutDialog extends Dialog {
 					RcpUtils.openInBrowser(new URL(e.text));
 				} catch (IOException ex) {
 					ex.printStackTrace();
-					MessageDialog.openError(container.getShell(), "Error", "Unable to open URL: " + PERSOSIM_URL);
+					ThemedMessageDialog.openError(container.getShell(), "Error", "Unable to open URL: " + PERSOSIM_URL);
 				}
 			}
 		});
 
 		return container;
 	}
+
 
 	@Override
 	protected void configureShell(Shell newShell) {

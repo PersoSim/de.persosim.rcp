@@ -19,6 +19,9 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.driver.connector.ui.checkers.ValidatedInput;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
+import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.simulator.checkers.AndChecker;
 import de.persosim.simulator.checkers.Din91379CharacterSet;
 import de.persosim.simulator.checkers.Din91379Checker;
@@ -263,7 +266,7 @@ public class PlaceEditPanel extends Composite {
 
 		// Validation message, shown below the field only while its checker rejects the input.
 		Label warning = new Label(cell, SWT.WRAP);
-		warning.setForeground(getDisplay().getSystemColor(SWT.COLOR_RED));
+		warning.setForeground(ThemeColors.color(getDisplay(), ThemeColors.Key.MESSAGE_ERROR));
 		GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		warningData.widthHint = width;
 		warningData.exclude = true;
@@ -683,7 +686,7 @@ public class PlaceEditPanel extends Composite {
 	 * @return {@link #USE_OLD_VALUES} or {@link #DISCARD_VALUES}
 	 */
 	private int openMappingWarning() {
-		MessageDialog dialog = new MessageDialog(getShell(), "Mapping not possible", null,
+		MessageDialog dialog = new ThemedMessageDialog(getShell(), "Mapping not possible",
 				"The free text cannot be mapped onto the individual address fields because it does not "
 						+ "contain exactly " + EXPECTED_COMMAS + " commas.\n\n"
 						+ "Keep the free text as it is, or discard all values and clear the fields?",
@@ -821,7 +824,7 @@ public class PlaceEditPanel extends Composite {
 			if (field != null && !field.isDisposed() && field.getEditable()) {
 				// Only an editable field carries the plain input background. A read-only one keeps the look
 				// setEditableStyle gave it.
-				field.setBackground(getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
+				ValidatedInput.applyFieldColours(field, true);
 			}
 		}
 	}
@@ -859,18 +862,7 @@ public class PlaceEditPanel extends Composite {
 		if (!active) {
 			return; // keep the read-only background applied by setEditableStyle
 		}
-		switch (result.getState()) {
-		case WARNING:
-			field.setBackground(getDisplay().getSystemColor(SWT.COLOR_YELLOW));
-			break;
-		case ERROR:
-			field.setBackground(getDisplay().getSystemColor(SWT.COLOR_RED));
-			break;
-		case OK:
-		default:
-			field.setBackground(getDisplay().getSystemColor(SWT.COLOR_LIST_BACKGROUND));
-			break;
-		}
+		ValidatedInput.applyStateColours(field, result.getState());
 	}
 
 	private void setEditableStyle(Text field, boolean fieldEditable) {
@@ -878,9 +870,7 @@ public class PlaceEditPanel extends Composite {
 			return;
 		}
 		field.setEditable(fieldEditable);
-		Color bg = getDisplay()
-				.getSystemColor(fieldEditable ? SWT.COLOR_LIST_BACKGROUND : SWT.COLOR_WIDGET_BACKGROUND);
-		field.setBackground(bg);
+		ValidatedInput.applyFieldColours(field, fieldEditable);
 	}
 
 	private void showRow(Composite row, boolean visible) {

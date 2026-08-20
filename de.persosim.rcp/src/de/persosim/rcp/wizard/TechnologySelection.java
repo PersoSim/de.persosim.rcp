@@ -20,6 +20,7 @@ import de.persosim.simulator.adapter.socket.ui.parts.ConfigVSmartcardComposite;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.preferences.PreferenceConstants;
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
 
 public class TechnologySelection extends Composite {
 
@@ -293,6 +294,10 @@ public class TechnologySelection extends Composite {
 			activeConfiguration.setValidationListener(this::reportConfigurationValidity);
 		}
 		reportConfigurationValidity();
+
+		// Freshly built widgets: they have to be styled, otherwise the configuration panel keeps the colours
+		// it was created with (light labels on the dark panel).
+		ThemeApplier.apply(rightPanel);
 
 		rightPanel.layout(true, true);
 		this.layout(true, true);

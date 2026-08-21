@@ -66,13 +66,16 @@ public class SecInfoFileUpdater {
 				throw new IllegalArgumentException("The chosen parent is ambigous");
 			}
 
-			parent = (DedicatedFile) parentCandidates.iterator().next();
+			// Checked before the cast: parent is a DedicatedFile by declaration, so a check after the cast could
+			// never fail, and a candidate of another type would throw ClassCastException without saying what is
+			// wrong.
+			CardObject candidate = parentCandidates.iterator().next();
+			if (!(candidate instanceof DedicatedFile dedicated)) {
+				throw new IllegalArgumentException("Can only search in dedicated files");
+			}
+			parent = dedicated;
 		} else {
 			parent = mf;
-		}
-
-		if (!(parent instanceof DedicatedFile)) {
-			throw new IllegalArgumentException("Can only search in dedicated files");
 		}
 
 		Collection<CardObject> objectsToModify = parent.findChildren(fileToChangeIdentifier);

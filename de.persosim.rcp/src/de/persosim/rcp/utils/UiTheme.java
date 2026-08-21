@@ -145,8 +145,8 @@ public final class UiTheme {
 		try {
 			Class<?> os = Class.forName("org.eclipse.swt.internal.win32.OS");
 			// DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (19 on the first Windows 10 builds that had it)
-			java.lang.reflect.Method dwmSetWindowAttribute = os.getMethod("DwmSetWindowAttribute", long.class,
-					int.class, int[].class, int.class);
+			Method dwmSetWindowAttribute = os.getMethod("DwmSetWindowAttribute", long.class, int.class,
+					int[].class, int.class);
 			long handle = shell.getClass().getField("handle").getLong(shell);
 			int[] value = { dark ? 1 : 0 };
 			for (int attribute : new int[] { 20, 19 }) {

@@ -8,7 +8,6 @@ import java.util.List;
 
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -808,26 +807,6 @@ public class PlaceEditPanel extends Composite {
 		requestLayout();
 	}
 
-	/** Drops the validation feedback of every field, without judging the current content. */
-	private void clearValidationFeedback() {
-		for (ValidatedField validated : validatedFields) {
-			Text field = validated.field;
-			Label warning = validated.warning;
-			if (warning != null && !warning.isDisposed()) {
-				warning.setText("");
-				warning.setToolTipText(null);
-				warning.setVisible(false);
-				if (warning.getLayoutData() instanceof GridData gd) {
-					gd.exclude = true;
-				}
-			}
-			if (field != null && !field.isDisposed() && field.getEditable()) {
-				// Only an editable field carries the plain input background. A read-only one keeps the look
-				// setEditableStyle gave it.
-				ValidatedInput.applyFieldColours(field, true);
-			}
-		}
-	}
 
 	/** Re-runs each field's checker (only for the currently active inputs) and updates its warning + colour. */
 	private void revalidateFields() {

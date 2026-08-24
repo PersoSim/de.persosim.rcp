@@ -52,6 +52,9 @@ public class AutoPasswordPanel extends Composite {
 	/** Password types offered by the small type selector, in the order of the drop-down. */
 	private static final PasswordType[] SELECTABLE_TYPES = { PasswordType.PIN, PasswordType.CAN, PasswordType.PUK };
 
+	/** Tooltip of the type selector while the type is the user's choice. */
+	private static final String TYPE_TOOLTIP = "Password type the entered value belongs to (PIN, CAN or PUK).";
+
 	private final ProcessWizard wizard;
 
 	/** Holds all controls. A plain {@link Composite} so the {@code rightPanel} CSS class applies. */
@@ -64,10 +67,18 @@ public class AutoPasswordPanel extends Composite {
 	private Combo typeCombo;
 	/** The reader's last prompt, so a type switch can re-evaluate the automatic answer for it. */
 	private String lastPrompt;
+	/**
+	 * The password the running simulation asks for, {@link PasswordType#UNKNOWN} while it asks for
+	 * none. As long as it is known the scenario decides the type, so the selector shows it and cannot
+	 * be changed.
+	 */
+	private PasswordType requestedType = PasswordType.UNKNOWN;
 	/** Drop-down offering the last entered passwords of the requested type. */
 	private PasswordHistoryPicker historyPicker;
 	/** Validation message shown below the input row, hidden while the value is fine. */
 	private Label passwordWarning;
+	/** The CHAT of the running authentication, shown below the "Automatic Input" checkbox. */
+	private Label chatLabel;
 
 	/** Checks the entered value: digits only, length according to the selected type. */
 	private final ValueChecker passwordChecker = new PasswordChecker(this::selectedType);
@@ -147,7 +158,7 @@ public class AutoPasswordPanel extends Composite {
 		// The selector takes its natural width without a hint: just the widest entry
 		// ("PIN"/"CAN"/"PUK") plus the drop-down arrow. A hint computed here would use the pre-CSS font.
 		typeCombo.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
-		typeCombo.setToolTipText("Password type the entered value belongs to (PIN, CAN or PUK).");
+		typeCombo.setToolTipText(TYPE_TOOLTIP);
 		// Switching the type shows the value belonging to it (fires on user interaction only, not on
 		// the programmatic select() that follows the reader's prompt).
 		typeCombo.addListener(SWT.Selection, e -> {
@@ -203,8 +214,35 @@ public class AutoPasswordPanel extends Composite {
 		automaticInputCheckbox
 				.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateOkButtonEnablement()));
 
+		// The CHAT of the running authentication, below the checkbox: the same line the reader shows
+		// ("Terminaltype: AT Requested accessrights: 000513FF00"). Its height is reserved permanently
+		// (an empty label is still one line high, and it carries no exclude), so nothing below it moves
+		// when a CHAT arrives or is dropped.
+		chatLabel = new Label(content, SWT.NONE);
+		chatLabel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		chatLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
 		updateStatus();
 		initialisePassword();
+	}
+
+	/**
+	 * Shows the CHAT of the running authentication below the "Automatic Input" checkbox: the line the
+	 * reader displays, e.g. {@code Terminaltype: AT Requested accessrights: 000513FF00}. Only the
+	 * Standard Reader uses this panel, so nothing is shown for any other reader type.
+	 *
+	 * @param text    the line, {@code null} or empty to leave it blank
+	 * @param tooltip what the line explains on hover, or {@code null}
+	 */
+	public void setChat(String text, String tooltip) {
+		if (chatLabel == null || chatLabel.isDisposed()) {
+			return;
+		}
+		boolean shown = isStandardReader() && text != null && !text.isBlank();
+		chatLabel.setText(shown ? text : "");
+		chatLabel.setToolTipText(shown ? tooltip : null);
+		// The text may be longer than the panel, so the line is laid out again for its own width.
+		chatLabel.getParent().layout(true, true);
 	}
 
 	/**
@@ -229,7 +267,6 @@ public class AutoPasswordPanel extends Composite {
 			// Activate Panel
 			setEnabled(true);
 			passwordText.setEnabled(true);
-			typeCombo.setEnabled(true);
 			automaticInputCheckbox.setEnabled(true);
 			automaticInputCheckbox.setGrayed(false);
 			if (wizard.getSelectedPerso() == null) {
@@ -248,15 +285,17 @@ public class AutoPasswordPanel extends Composite {
 			// This panel requests no password now, so drop any highlighting.
 			clearAttention();
 			passwordText.setEnabled(false);
-			typeCombo.setEnabled(false);
 			automaticInputCheckbox.setEnabled(false);
 			automaticInputCheckbox.setGrayed(true);
 			automaticInputCheckbox.setSelection(false);
 			passwordText.setText("");
+			// No CHAT is displayed for a reader whose password entry this panel does not serve.
+			setChat(null, null);
 
 			// Optional: Grey label
 			setLabelsEnabled(content, false);
 		}
+		updateTypeSelectorEnablement();
 		updateOkButtonEnablement();
 		refreshHistory();
 		// Enabled or disabled is a state the stylesheet distinguishes (dimmed text), so the panel is styled
@@ -292,8 +331,10 @@ public class AutoPasswordPanel extends Composite {
 			// Without a selected profile the panel stays empty, as everywhere else on this page.
 			return;
 		}
-		selectType(PasswordType.PIN);
-		showStoredValue(PasswordType.PIN);
+		// A running request decides the type. Only without one the panel starts at the PIN.
+		PasswordType type = requestedType == PasswordType.UNKNOWN ? PasswordType.PIN : requestedType;
+		selectType(type);
+		showStoredValue(type);
 		refreshHistory();
 	}
 
@@ -363,6 +404,33 @@ public class AutoPasswordPanel extends Composite {
 		}
 	}
 
+	/**
+	 * The selector is the user's choice only while nothing is being asked for. As soon as the running
+	 * simulation asks for a concrete password the scenario decides the type. The selector then shows
+	 * it and is read-only, so the value cannot be entered against the wrong password.
+	 *
+	 * @param standardReader whether the Standard Reader is selected, i.e. this panel is used at all
+	 * @param requestedType  the password the simulation asks for, {@link PasswordType#UNKNOWN} if none
+	 * @return whether the type selector may be operated
+	 */
+	static boolean typeSelectorEnabled(boolean standardReader, PasswordType requestedType) {
+		return standardReader && requestedType == PasswordType.UNKNOWN;
+	}
+
+	/** Applies {@link #typeSelectorEnabled} to the selector, with a tooltip saying why it is locked. */
+	private void updateTypeSelectorEnablement() {
+		if (typeCombo == null || typeCombo.isDisposed()) {
+			return;
+		}
+		boolean enabled = typeSelectorEnabled(isStandardReader(), requestedType);
+		typeCombo.setEnabled(enabled);
+		typeCombo.setToolTipText(enabled ? TYPE_TOOLTIP
+				: "The simulation asks for the " + requestedType.name()
+						+ ", so the type cannot be changed while that request is open.");
+		// Disabled is a state of its own in the stylesheet (dimmed text), so the selector is styled again.
+		ThemeApplier.apply(typeCombo);
+	}
+
 	/** Puts a picked value into the field, so it can be confirmed (or edited) as if it was typed. */
 	private void applyHistoryValue(String value) {
 		if (passwordText == null || passwordText.isDisposed() || value == null) {
@@ -430,6 +498,8 @@ public class AutoPasswordPanel extends Composite {
 			return;
 		}
 		attentionRequested = true;
+		// The prompt has already named the type (setPrompt runs first), so the selector is locked now.
+		updateTypeSelectorEnablement();
 		updateOkButtonEnablement();
 		// Two phases per flash (highlighted, plain). The sequence ends highlighted, see flashStep.
 		remainingFlashPhases = ATTENTION_FLASHES * 2;
@@ -443,6 +513,9 @@ public class AutoPasswordPanel extends Composite {
 	public void clearAttention() {
 		attentionRequested = false;
 		remainingFlashPhases = 0;
+		// The request is over, so the type is the user's choice again.
+		requestedType = PasswordType.UNKNOWN;
+		updateTypeSelectorEnablement();
 		applyFieldColour();
 		updateOkButtonEnablement();
 	}
@@ -531,7 +604,7 @@ public class AutoPasswordPanel extends Composite {
 	 * @param prompt the reader's prompt, e.g. "Enter PIN"
 	 * @return the password the prompt asks for, {@link PasswordType#UNKNOWN} if it names none
 	 */
-	private static PasswordType passwordTypeOf(String prompt) {
+	static PasswordType passwordTypeOf(String prompt) {
 		if (prompt == null) {
 			return PasswordType.UNKNOWN;
 		}
@@ -572,7 +645,11 @@ public class AutoPasswordPanel extends Composite {
 		lastPrompt = prompt;
 		promptLabel.setText(prompt == null || prompt.isBlank() ? DEFAULT_PASSWORD_PROMPT : prompt);
 		promptLabel.getParent().layout(true, true);
-		selectType(passwordTypeOf(prompt));
+		// A prompt naming a password is the scenario deciding the type: it is preselected and locked;
+		// a prompt naming none (the reader shows something else) hands the choice back to the user.
+		requestedType = passwordTypeOf(prompt);
+		selectType(requestedType);
+		updateTypeSelectorEnablement();
 		// Whichever type the request switched to, the field shows that type's current value, which OK then
 		// submits and the automatic answer below uses. A prompt asking for a *new* password is left alone;
 		// there is nothing stored to answer it with.

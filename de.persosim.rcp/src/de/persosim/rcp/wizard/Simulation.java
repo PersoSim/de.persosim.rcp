@@ -118,6 +118,16 @@ public class Simulation extends Composite {
 		autoPasswordPanel.clearAttention();
 	}
 
+	/**
+	 * Shows the CHAT of the running authentication below the "Automatic Input" checkbox.
+	 *
+	 * @param text    the CHAT line as the reader displays it, empty where there is none
+	 * @param tooltip what the line explains on hover, or {@code null}
+	 */
+	public void setChat(String text, String tooltip) {
+		autoPasswordPanel.setChat(text, tooltip);
+	}
+
 	/** Moves keyboard focus to the password input field. */
 	public void focusAutoPassword() {
 		autoPasswordPanel.focusPassword();

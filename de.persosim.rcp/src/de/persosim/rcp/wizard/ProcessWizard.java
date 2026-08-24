@@ -661,8 +661,9 @@ public class ProcessWizard {
 	}
 
 	public void startSimulation() {
-		// A new run starts without a pending password request.
+		// A new run starts without a pending password request and without a CHAT.
 		clearPasswordRequest();
+		simulation.setChat(null, null);
 
 		// A profile must be selected/loaded before the simulation can start.
 		// Otherwise send the user back to the Profile Selection page.
@@ -714,11 +715,14 @@ public class ProcessWizard {
 					// Simulation password field whenever the reader requests a password (PIN/CAN/PUK).
 					readerPart.setPasswordRequestListener(this::handlePasswordRequest);
 					readerPart.setPasswordRequestFinishedListener(this::handlePasswordRequestFinished);
+					// The reader's CHAT line is shown on the Simulation page as well.
+					readerPart.setChatListener(this::handleChat);
 				} else {
 					// Any other reader keeps the previous behaviour. The PIN/CAN/PUK entered
 					// on the Simulation page is not used.
 					readerPart.setPasswordRequestListener(null);
 					readerPart.setPasswordRequestFinishedListener(null);
+					readerPart.setChatListener(null);
 				}
 			}
 			// (Re)start the selected technology's comm so Start Simulation works uniformly
@@ -847,6 +851,24 @@ public class ProcessWizard {
 		});
 	}
 
+	/**
+	 * Invoked when the reader displays a new CHAT: the terminal type and the requested access rights
+	 * of the authentication that is starting. May run off the UI thread.
+	 *
+	 * @param text    the line as the reader displays it, empty where the CHAT was dropped
+	 * @param tooltip the hover explanation of the line, or {@code null}
+	 */
+	private void handleChat(String text, String tooltip) {
+		if (parent.isDisposed()) {
+			return;
+		}
+		parent.getDisplay().asyncExec(() -> {
+			if (!parent.isDisposed()) {
+				simulation.setChat(text, tooltip);
+			}
+		});
+	}
+
 	/** Drops the password highlighting of the input field and the flow bar. */
 	private void clearPasswordRequest() {
 		setPasswordRequestPending(false);
@@ -888,8 +910,9 @@ public class ProcessWizard {
 		}
 
 		if (stopped) {
-			// No password request is pending.
+			// No password request is pending, and no authentication is running.
 			clearPasswordRequest();
+			simulation.setChat(null, null);
 			setStartSimulationText(START_SIMULATION);
 			setSimulation(SIMULATION_STOPPED);
 			// Back to the selected profile's counters. The card of the stopped run is not shown.

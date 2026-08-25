@@ -214,13 +214,15 @@ public class AutoPasswordPanel extends Composite {
 		automaticInputCheckbox
 				.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateOkButtonEnablement()));
 
-		// The CHAT of the running authentication, below the checkbox: the same line the reader shows
-		// ("Terminaltype: AT Requested accessrights: 000513FF00"). Its height is reserved permanently
-		// (an empty label is still one line high, and it carries no exclude), so nothing below it moves
-		// when a CHAT arrives or is dropped.
+		// The CHAT of the running authentication, below the checkbox: the same text the reader shows
+		// ("Terminal type: AT" / "Requested access rights: 000513FF00", a line each). Its height is
+		// reserved permanently for both lines (no exclude either), so nothing below it moves when a CHAT
+		// arrives or is dropped.
 		chatLabel = new Label(content, SWT.NONE);
 		chatLabel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
-		chatLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		GridData chatData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+		chatData.heightHint = 2 * chatLabel.computeSize(SWT.DEFAULT, SWT.DEFAULT).y;
+		chatLabel.setLayoutData(chatData);
 
 		updateStatus();
 		initialisePassword();

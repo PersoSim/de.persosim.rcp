@@ -84,9 +84,11 @@ public class AboutDialog extends Dialog {
 	@Override
 	protected Control createContents(Composite parent) {
 		Control contents = super.createContents(parent);
-		// After the buttons exist: the stylesheet is applied to the whole dialog, the CSS engine does not
-		// reach a JFace dialog. The Button rule gives them their blue with black text, like everywhere else.
-		ThemeApplier.applyDeferred(getShell());
+		// After the buttons exist: the stylesheet is applied to the whole dialog, since the CSS engine does
+		// not reach a JFace dialog. The Button rule gives them their blue with black text, like everywhere
+		// else. The dialog variant puts the panel colour on the shell, so its composites and labels (none of
+		// which the sheet names) sit on the green of a panel, not on the window's white.
+		ThemeApplier.applyDialogDeferred(getShell());
 		return contents;
 	}
 

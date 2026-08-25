@@ -154,7 +154,8 @@ public class TechnologySelection extends Composite {
 	}
 
 	private void createLeftPanel(Composite parent) {
-		leftComposite = new Composite(parent, SWT.BORDER);
+		// A panel class of its own, so the stylesheet reaches it by element name (see WizardLeftPanel).
+		leftComposite = new WizardLeftPanel(parent, SWT.BORDER);
 		// Without a heightHint the panel takes only the height its radios (plus the sub-options currently
 		// shown, see updateSubOptions) actually need.
 		GridData leftData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);

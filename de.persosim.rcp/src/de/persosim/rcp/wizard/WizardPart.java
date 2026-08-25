@@ -103,22 +103,25 @@ public class WizardPart {
             // Run every step separately: one that fails (a widget that went away, a stylesheet that cannot be
             // read) must not keep the others from running, or the window is left half switched.
             step("drop the colours of the previous scheme", ThemeColors::reset);
-            step("drop disposed graphics", () -> {
-                // The CSS engine compares the font and colours of every widget while it switches the theme,
-                // and a disposed one would abort the switch with "Graphic is disposed". A widget carrying one
-                // is put back on its inherited value first. The count is logged, because it means an
-                // ownership bug somewhere.
-                int stale = 0;
+            step("drop disposed graphics", () -> dropDisposedGraphics(display, "before"));
+            // Before the theme is activated: the engine disposes the previous theme's fonts and then walks
+            // every widget to style it again, comparing the font it finds. One of the just-disposed fonts
+            // breaks the whole switch inside the engine. Removing them first is the only way to prevent
+            // this. The fonts the application owns are marked and stay.
+            step("release the engine's fonts", () -> {
+                int released = 0;
                 for (Shell shell : display.getShells()) {
-                    stale += ThemeApplier.dropDisposedGraphics(shell);
+                    released += ThemeApplier.releaseEngineFonts(shell);
                 }
-                if (stale > 0) {
-                    BasicLogger.log("Dropped " + stale + " disposed font/colour reference(s) before switching"
-                            + " the colour scheme", LogLevel.INFO,
-                            new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
-                }
+                BasicLogger.log("Released " + released + " stylesheet font(s) before switching the colour scheme",
+                        LogLevel.DEBUG, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
             });
             step("activate the theme", () -> UiTheme.apply(themeEngine, UiTheme.isDark()));
+            // Again, and this one is the important pass: activating the theme is where the CSS engine
+            // disposes the fonts of the *previous* theme, and a widget still carrying one takes the next
+            // layout down with "Graphic is disposed" (the engine compares every widget's font while it
+            // skins). Cleaning up before the activation cannot see those yet.
+            step("drop the graphics the theme switch disposed", () -> dropDisposedGraphics(display, "after"));
             // The platform parts (title bar, scrollbars) follow as well.
             step("apply the platform dark mode", () -> UiTheme.applyPlatformDarkMode(display, UiTheme.isDark()));
             // Every open window, not just the main one: the log and the About dialog follow as well.
@@ -159,6 +162,27 @@ public class WizardPart {
                     new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
             ConsoleErrorLogger.uninstall();
         });
+    }
+
+    /**
+     * Resets every widget of every window to its inherited font and colours where the current one has been
+     * disposed. The CSS engine compares both while it skins, and a disposed one aborts the switch.
+     *
+     * @param display the display whose windows are walked
+     * @param when    whether this runs before or after activating the theme, for the log message
+     */
+    private static void dropDisposedGraphics(Display display, String when) {
+        int stale = 0;
+        for (Shell shell : display.getShells()) {
+            stale += ThemeApplier.dropDisposedGraphics(shell);
+        }
+        if (stale > 0) {
+            // Worth logging: it means a font or colour was freed while a widget still held it, i.e. an
+            // ownership bug somewhere. The switch itself carries on.
+            BasicLogger.log("Dropped " + stale + " disposed font/colour reference(s) " + when
+                    + " switching the colour scheme", LogLevel.INFO,
+                    new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
+        }
     }
 
     /**

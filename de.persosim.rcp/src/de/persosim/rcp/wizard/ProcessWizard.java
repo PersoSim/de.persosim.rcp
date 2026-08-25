@@ -193,11 +193,11 @@ public class ProcessWizard {
 		// The accent of the active stylesheet (light or dark), same source as the panel colour below.
 		activeBlue = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.ACCENT);
 		themeText = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.TEXT);
-		// The panel background of the active stylesheet, read from the sheet itself: the CSS engine does not
-		// style the header box, the flow bar or the log dialog, so they are coloured here, but the value is
-		// written only once, in the stylesheet, and the system's colour scheme selects the sheet
-		// (see ThemeColors / UiTheme).
-		panelBackgroundHeaderAndFooter = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.PANEL);
+		// The colour of the header row and the footer flow bar, read from the sheet itself: the CSS engine
+		// styles neither, so they are coloured here, but the value is written only once, in the stylesheet,
+		// and the system's colour scheme selects the sheet (see ThemeColors / UiTheme). It is a step
+		// darker than a panel, which sets both rows off against the pages.
+		panelBackgroundHeaderAndFooter = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.HEADER_FOOTER);
 
 		parent.addDisposeListener(e -> {
 			// On window close cleanly end the running simulation and the active
@@ -226,7 +226,9 @@ public class ProcessWizard {
 		// The grey box behind the page title and the "Info" button, matching the flow bar at the bottom.
 		// Its own margins keep the title where it was, so the spacing above does not change. The box
 		// takes over the former bottom margin, which shrinks the gap to the page content below.
-		headerPanel = new Composite(headerComposite, SWT.NONE);
+		// A row class of its own, so the stylesheet reaches it by element name and the theme paints it a
+		// step darker than the panels (see WizardHeaderRow).
+		headerPanel = new WizardHeaderRow(headerComposite, SWT.NONE);
 		headerPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		headerPanel.setBackground(panelBackgroundHeaderAndFooter);
 
@@ -341,7 +343,8 @@ public class ProcessWizard {
 		flowLayout.verticalSpacing = 0;
 		flowDiagramComposite.setLayout(flowLayout);
 
-		flowPanel = new Composite(flowDiagramComposite, SWT.NONE);
+		// A bar class of its own, for the same reason as the header row (see WizardFlowBar).
+		flowPanel = new WizardFlowBar(flowDiagramComposite, SWT.NONE);
 		flowPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		flowPanel.setBackground(panelBackgroundHeaderAndFooter);
 
@@ -421,7 +424,9 @@ public class ProcessWizard {
 			logShell.setActive();
 			return;
 		}
-		persoSimLogDialog = new PersoSimLogDialog(parentShell, sync, panelBackgroundHeaderAndFooter);
+		// The log window is a panel, not a header row: it keeps the panel colour.
+		persoSimLogDialog = new PersoSimLogDialog(parentShell, sync,
+				ThemeColors.color(parentShell.getDisplay(), ThemeColors.Key.PANEL));
 		persoSimLogDialog.open();
 	}
 
@@ -606,7 +611,7 @@ public class ProcessWizard {
 		if (parent == null || parent.isDisposed()) {
 			return;
 		}
-		panelBackgroundHeaderAndFooter = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.PANEL);
+		panelBackgroundHeaderAndFooter = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.HEADER_FOOTER);
 		activeBlue = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.ACCENT);
 		themeText = ThemeColors.color(parent.getDisplay(), ThemeColors.Key.TEXT);
 
@@ -630,7 +635,7 @@ public class ProcessWizard {
 		}
 		if (persoSimLogDialog != null && persoSimLogDialog.getShell() != null
 				&& !persoSimLogDialog.getShell().isDisposed()) {
-			persoSimLogDialog.applyPanelBackground(panelBackgroundHeaderAndFooter);
+			persoSimLogDialog.applyPanelBackground(ThemeColors.color(parent.getDisplay(), ThemeColors.Key.PANEL));
 		}
 		parent.layout(true, true);
 

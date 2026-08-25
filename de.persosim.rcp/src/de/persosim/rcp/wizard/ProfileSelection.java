@@ -277,7 +277,8 @@ public class ProfileSelection extends Composite {
 	}
 
 	private void createLeftArea(Composite parent) {
-		leftComposite = new Composite(parent, SWT.BORDER);
+		// A panel class of its own, so the stylesheet reaches it by element name (see WizardLeftPanel).
+		leftComposite = new WizardLeftPanel(parent, SWT.BORDER);
 		GridData leftData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
 		leftData.widthHint = ProcessWizard.LEFT_AREA_WIDTH;
 		leftComposite.setLayoutData(leftData);

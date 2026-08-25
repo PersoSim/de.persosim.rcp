@@ -17,6 +17,7 @@ import org.globaltester.logging.tags.LogTag;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.FrameworkUtil;
 
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import de.persosim.simulator.log.PersoSimLogTags;
 
 import java.nio.file.Files;
@@ -100,6 +101,8 @@ public class FontManager {
             if (needsUpdate) {
                 Font themedFont = new Font(control.getDisplay(), fontData);
                 control.setFont(themedFont);
+                // Ours, so a scheme change keeps it (the engine's fonts are taken off before the switch).
+                ThemeApplier.markOwnFont(control, themedFont);
                 control.addDisposeListener(e -> {
                     if (!themedFont.isDisposed()) {
                         themedFont.dispose();

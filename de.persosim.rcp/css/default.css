@@ -1,27 +1,30 @@
-/* The window itself. Hexadecimal, like every colour in this sheet, so the code that paints what the CSS
+/* The window itself (#ffffff white). Hexadecimal, like every colour in this sheet, so the code that paints what the CSS
    engine does not reach can read it (ThemeColors). */
 Shell {
 	swt-background-mode: default;
-    background-color: #ffffff;
+    background-color: #f8fbf6;
 }
 
 /* Panel background: a pale green (#9ecc84 blended far towards white). Steps
    along that line, from full colour to almost white: #9ecc84, #cfe6c2 (half), #e6f2de (three quarters),
-   #f2f8ef (seven eighths), #f8fbf6 (current).
+   #ecf5e6 (current, halfway on), #f2f8ef (seven eighths), #f8fbf6.
    THIS IS THE ONLY PLACE THE VALUE IS WRITTEN: the header box, the flow bar and the log dialog are coloured
    in code (the CSS engine does not style a JFace dialog), and that code reads the colour from this rule:
    `Composite.rightPanel`'s background-color, see de.persosim.driver.connector.ui.theme.ThemeColors.
    Changing the value here is enough.
+   Only the element name reliably reaches a widget of ours: the CSS engine leaves a plain Composite with
+   the class "leftPanel" in the window's white, while the radio buttons on it take the colour from their
+   own rule. Hence WizardLeftPanel.
    The element name is the widget's own class name, so a Composite *subclass* is not matched by
    "Composite.rightPanel"; custom panels that should look like a panel are listed explicitly. Group and the
    radio/check buttons are listed here as well, so they share the one value. */
 Composite.leftPanel, Composite.rightPanel,
-AutoPasswordPanel, CredentialPanel, CredentialStatusPanel, EIDPanel, RetrievedDataPanel,
+WizardLeftPanel, AutoPasswordPanel, CredentialPanel, CredentialStatusPanel, EIDPanel, RetrievedDataPanel,
 RIKeyPairPanel, SignatureSettingsPanel, TrustPointsPanel, PlaceEditPanel,
 CodeSuggestionCombo, PasswordHistoryPicker,
 Group, Table,
 Button[style~='SWT.RADIO'], Button[style~='SWT.CHECK']{
-    background-color: #f8fbf6;
+    background-color: #ecf5e6;
 }
 
 * {
@@ -190,6 +193,32 @@ Label.stateOk {
 
 Text.stateNormal {
     background-color: #ffffff;
+}
+
+/* The page's header row (title plus the Info button) and the footer flow bar with its dots. Currently
+   the same value as the panels, but a rule of its own: setting it here sets both rows for the whole
+   application without touching the panels. A step of the green ramp to set them off again: #9ecc84,
+   #cfe6c2, #daecd0, #e6f2de, #ecf5e6 (the panels and, for now, these rows), #f2f8ef, #f8fbf6 (the window).
+   Painted in code (the CSS engine styles neither), which reads this rule; see ProcessWizard and
+   ThemeColors.HEADER_FOOTER. */
+/* The column header of a table ("Timestamp", "Log Level", ... in the log window) - a step darker than the
+   table below it, so the header reads as a header. Painted by the platform, not by SWT's background, hence
+   its own rule and its own key; see ThemeApplier and ThemeColors.TABLE_HEADER. */
+Table.header {
+    background-color: #daecd0;
+}
+
+Composite.headerFooter, WizardHeaderRow, WizardFlowBar {
+    background-color: #ecf5e6;
+}
+
+/* The title bar of every window and dialog of the application (the main window, the log window, the
+   log-level dialog, the Info dialog, the own load/save dialogs). A rule of its own: currently the same
+   value as the pages' header and footer, but settable for the whole application without touching those
+   rows. Painted by Windows, not by SWT: the colour is handed to the window manager (DWMWA_CAPTION_COLOR),
+   see ThemeApplier.applyTitleBar; other platforms draw their decorations themselves. */
+Shell.titleBar {
+    background-color: #daecd0;
 }
 
 Composite.progressTrack {

@@ -101,8 +101,9 @@ public class PersoSimLogDialog extends Dialog {
 	protected Control createContents(Composite parent) {
 		Control contents = super.createContents(parent);
 		// After everything exists (including the button bar and the log table with its header row): the
-		// stylesheet is applied to the whole dialog, the CSS engine does not reach a JFace dialog.
-		ThemeApplier.applyDeferred(getShell());
+		// stylesheet is applied to the whole dialog, the CSS engine does not reach a JFace dialog. The dialog
+		// variant puts the panel colour on the shell, which is the surface this dialog paints anyway.
+		ThemeApplier.applyDialogDeferred(getShell());
 		return contents;
 	}
 
@@ -115,8 +116,9 @@ public class PersoSimLogDialog extends Dialog {
 		applyPanelBackground(container);
 		persoSimLogPart = new PersoSimPart(sync);
 		persoSimLogPart.createComposite(container);
-		// The stylesheet, applied by us: the CSS engine does not style a JFace dialog.
-		ThemeApplier.apply(container.getShell());
+		// The stylesheet, applied by us: the CSS engine does not style a JFace dialog. On the panel colour,
+		// so the shell does not fall back to the window's white between here and createContents.
+		ThemeApplier.apply(container.getShell(), ThemeColors.Key.PANEL);
 		// The part builds its own panel(s) around the log table, which would keep the system grey.
 		applyPanelBackgroundDeep(container);
 		styleLogTable(container);
@@ -129,7 +131,7 @@ public class PersoSimLogDialog extends Dialog {
 	 * @param colour the new panel colour, owned by the caller
 	 */
 	public void applyPanelBackground(Color colour) {
-		ThemeApplier.applyDeferred(getShell());
+		ThemeApplier.applyDialogDeferred(getShell());
 		this.panelBackgroundHeaderAndFooter = colour;
 		// Do not dispose: the colour belongs to ThemeColors, which keeps it alive until the display is disposed.
 		// Disposing it here makes the flow bar's paint listener fail with "Argument not valid", because the wizard
@@ -182,7 +184,8 @@ public class PersoSimLogDialog extends Dialog {
 			return;
 		}
 		table.setBackground(panelBackgroundHeaderAndFooter);
-		table.setHeaderBackground(panelBackgroundHeaderAndFooter);
+		// The column header is a step darker than the table, out of its own rule.
+		table.setHeaderBackground(ThemeColors.color(table.getDisplay(), ThemeColors.Key.TABLE_HEADER));
 		// The header text as well. The entries themselves are painted per log level by PersoSimPart.
 		applyTextColour(table);
 		if (textColour != null && !textColour.isDisposed()) {

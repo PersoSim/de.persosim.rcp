@@ -11,13 +11,13 @@ Shell {
 
 /* Panel background: the same pale green as in the light sheet, but blended far towards the dark shell
    background (the light sheet blends towards white). Steps along that line, from full colour to almost
-   shell: #9ecc84, #5c7a51 (half), #3b4a36 (three quarters), #2a3226 (seven eighths), #242821 (current).
+   shell: #9ecc84, #5c7a51 (half), #3b4a36 (three quarters, current), #2a3226 (seven eighths), #242821.
    THIS IS THE ONLY PLACE THE VALUE IS WRITTEN in this sheet: the header box, the flow bar and the log
    dialog are coloured in code (the CSS engine does not style a JFace dialog), and that code reads the
    colour from this rule: `Composite.rightPanel`'s background-color, see
    de.persosim.driver.connector.ui.theme.ThemeColors. */
 Composite.leftPanel, Composite.rightPanel,
-AutoPasswordPanel, CredentialPanel, CredentialStatusPanel, EIDPanel, RetrievedDataPanel,
+WizardLeftPanel, AutoPasswordPanel, CredentialPanel, CredentialStatusPanel, EIDPanel, RetrievedDataPanel,
 RIKeyPairPanel, SignatureSettingsPanel, TrustPointsPanel, PlaceEditPanel,
 CodeSuggestionCombo, PasswordHistoryPicker,
 Group, Table,
@@ -188,6 +188,27 @@ Label.stateOk {
 
 Text.stateNormal {
     background-color: #2b2e29;
+}
+
+/* The page's header row (title plus the Info button) and the footer flow bar with its dots. Currently
+   the same value as the panels, but a rule of its own, so both rows can be set for the whole
+   application without touching the panels (#282d26 sets them off again). Painted in code, which reads this
+   rule; see ProcessWizard and ThemeColors.HEADER_FOOTER. */
+/* The column header of a table: a step lighter than the table below it, so the header reads as a header.
+   Painted by the platform, hence its own rule and key; see ThemeColors.TABLE_HEADER. */
+Table.header {
+    background-color: #282d26;
+}
+
+Composite.headerFooter, WizardHeaderRow, WizardFlowBar {
+    background-color: #242821;
+}
+
+/* The title bar of every window and dialog of the application. A rule of its own, so it can be set for the
+   whole application independently of the pages' header and footer. Painted by Windows
+   (DWMWA_CAPTION_COLOR), see ThemeApplier.applyTitleBar. */
+Shell.titleBar {
+    background-color: #282d26;
 }
 
 Composite.progressTrack {

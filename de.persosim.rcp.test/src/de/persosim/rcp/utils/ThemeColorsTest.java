@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -58,7 +59,11 @@ public class ThemeColorsTest {
 		}
 	}
 
-	/** The panel colour is written once per sheet, so nothing can drift apart inside the CSS either. */
+	/**
+	 * The panel colour is written once per rule, so nothing can drift apart inside a rule. It may appear in
+	 * another key's rule: the header row and the footer flow bar have the same value today and stay
+	 * separately configurable.
+	 */
 	@Test
 	public void testThePanelColourIsDeclaredOnlyOnce() throws IOException {
 		assertDeclaredOnce(LIGHT, ThemeColors.Key.PANEL.fallback(false));
@@ -92,12 +97,25 @@ public class ThemeColorsTest {
 		return ThemeColors.parse(stylesheet, key.selector(), key.property());
 	}
 
+	/**
+	 * The panel colour must be written once per rule: the code reads it out of the panel rule, so it
+	 * may not be repeated inside it. Another key's rule may have the same value (the header row and the
+	 * footer flow bar do today, and they stay separately configurable), so this counts per rule, not per
+	 * sheet.
+	 *
+	 * @param sheet  the stylesheet to read
+	 * @param colour the colour that may appear once per rule
+	 * @throws IOException if the sheet cannot be read
+	 */
 	private static void assertDeclaredOnce(Path sheet, RGB colour) throws IOException {
 		String stylesheet = Files.readString(sheet, StandardCharsets.UTF_8);
 		String hex = String.format("#%02x%02x%02x", colour.red, colour.green, colour.blue);
 
-		int declarations = stylesheet.split("background-color\\s*:\\s*" + hex, -1).length - 1;
-
-		assertEquals(sheet + ": the panel colour is declared " + declarations + " times", 1, declarations);
+		for (String rule : stylesheet.split("\\}")) {
+			int declarations = rule.split("background-color\\s*:\\s*" + hex, -1).length - 1;
+			String selector = rule.substring(rule.lastIndexOf("*/") + 2).trim().split("\\{")[0].trim();
+			assertTrue(sheet + ": rule \"" + selector + "\" declares " + hex + " " + declarations
+					+ " times, once is the maximum", declarations <= 1);
+		}
 	}
 }

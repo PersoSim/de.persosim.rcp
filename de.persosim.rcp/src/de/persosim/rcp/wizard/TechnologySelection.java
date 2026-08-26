@@ -20,7 +20,6 @@ import de.persosim.simulator.adapter.socket.ui.parts.ConfigVSmartcardComposite;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.preferences.PreferenceConstants;
-import de.persosim.driver.connector.ui.theme.ThemeApplier;
 
 public class TechnologySelection extends Composite {
 
@@ -296,10 +295,8 @@ public class TechnologySelection extends Composite {
 		}
 		reportConfigurationValidity();
 
-		// Freshly built widgets: they have to be styled, otherwise the configuration panel keeps the colours
-		// it was created with (light labels on the dark panel).
-		ThemeApplier.apply(rightPanel);
-
+		// The freshly built widgets are styled by the SWT.Skin hook (see ThemeApplier.installDialogStyling),
+		// so this panel needs no styling pass of its own.
 		rightPanel.layout(true, true);
 		this.layout(true, true);
 	}

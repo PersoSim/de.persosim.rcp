@@ -13,10 +13,12 @@ import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 
+import de.persosim.rcp.utils.PlatformLogBridge;
 import de.persosim.simulator.CommandParser;
 import de.persosim.simulator.PersoSim;
 import de.persosim.simulator.log.LinkedListLogListener;
 import de.persosim.simulator.log.ConsoleErrorLogger;
+import de.persosim.simulator.log.StartupProblemCollector;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.ProfileHelper;
@@ -41,10 +43,16 @@ public class Activator implements BundleActivator
 		// while no listener is registered, and the log window's listener (registered below) counts as one
 		// although the window itself is not open at startup.
 		ConsoleErrorLogger.install();
+		// Collects every WARN/ERROR/FATAL of the startup phase, so WizardPart can report them in one dialog.
+		StartupProblemCollector.install();
 		BasicLogger.log("START Activator RCP", LogLevel.TRACE, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
 		PersoSimPreferenceManager.setPreferenceAccessorIfNotAvailable(new EclipsePreferenceAccessor());
 		PersoSimPreferenceManager.storePreference("PREF_NON_INTERACTIVE", Boolean.FALSE.toString(), false); // Reset to default gui-based mode
 		linkedListLogger = LinkedListLogListener.installShared(); // already registered when a bundle started earlier
+		// Right after the log window's cache exists: from here on Eclipse's own platform log (the !ENTRY blocks
+		// of the .log file, which a -consoleLog launch echoes to the console) is in the PersoSim log as well,
+		// so a problem reported by a foreign bundle is where the user looks for it.
+		PlatformLogBridge.install();
 		LogHelper.logEnvironmentInfo();
 		de.persosim.simulator.ui.Activator.getDefault().setListLogListener(linkedListLogger);
 		de.persosim.simulator.Activator.getDefault().enableService();

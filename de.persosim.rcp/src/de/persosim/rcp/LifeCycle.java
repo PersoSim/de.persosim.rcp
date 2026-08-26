@@ -9,6 +9,7 @@ import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
 
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import de.persosim.rcp.utils.UiTheme;
 import de.persosim.simulator.log.PersoSimLogTags;
 
@@ -47,6 +48,11 @@ public class LifeCycle {
 		// The title bar and the other pieces the operating system draws itself. This has to happen before
 		// the first shell is created, which is why it sits here and not in the part.
 		UiTheme.applyPlatformDarkMode(Display.getDefault(), dark);
+		// From here on every dialog that becomes visible and every widget that is created is styled, whoever
+		// builds it. Installed at the earliest point that has a display, because a dialog can appear before
+		// the window exists: the SOAP endpoint's "port already in use" warning is queued with asyncExec from
+		// an activator and would otherwise win the race against the part (see ThemeApplier).
+		ThemeApplier.installDialogStyling(Display.getDefault());
 		BasicLogger.log("Colour scheme of the system is " + (dark ? "dark" : "light") + ", using "
 				+ UiTheme.stylesheet(dark), LogLevel.DEBUG,
 				new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));

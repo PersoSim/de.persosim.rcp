@@ -18,9 +18,13 @@ import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
 
+import org.eclipse.jface.dialogs.MessageDialog;
+
 import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import de.persosim.driver.connector.ui.theme.ThemeColors;
+import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 import de.persosim.simulator.log.ConsoleErrorLogger;
+import de.persosim.simulator.log.StartupProblemCollector;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.rcp.utils.ThemeWatcher;
 import de.persosim.rcp.utils.UiTheme;
@@ -39,10 +43,15 @@ public class WizardPart {
     /** The application icon in all shipped sizes. The platform picks what it needs (HiDPI: the double size). */
     private static final int[] ICON_SIZES = { 16, 32, 48, 64, 128, 256 };
 
-    /**
-     * System property that keeps problems on the console after the window is up ({@code -Dde.persosim
-     * .consoleErrors=true}). Without it the console output ends there and the log window holds everything.
-     */
+    /** How often the startup report looks whether anything new arrived, in milliseconds. */
+    private static final int STARTUP_REPORT_INTERVAL = 400;
+
+    /** How long nothing new must have arrived before the startup is taken to be over, in milliseconds. */
+    private static final int STARTUP_REPORT_QUIET = 1200;
+
+    /** After this the report is shown whatever else may still be coming, in milliseconds. */
+    private static final int STARTUP_REPORT_DEADLINE = 8000;
+
     private static final String KEEP_CONSOLE_ERRORS = "de.persosim.consoleErrors";
 
     /** Shell icons, held so they can be disposed in {@link #dispose()} (SWT does not own images set on a Shell). */
@@ -99,6 +108,11 @@ public class WizardPart {
         // application that started with the other sheet it does not necessarily switch either. ThemeApplier
         // reads the very same sheet, so the CSS stays the only place a colour is configured.
         applyStylesheetToWindow(parent);
+        // The only shell of the application that is not a dialog. The hooks that style every dialog and every
+        // newly created widget are installed earlier, in LifeCycle, because a dialog can appear before this
+        // part exists. Marking here is still in time: this runs while the window is being rendered, before its
+        // own Show event.
+        ThemeApplier.markApplicationWindow(parent.getShell());
         ThemeWatcher.install(display, () -> {
             // Run every step separately: one that fails (a widget that went away, a stylesheet that cannot be
             // read) must not keep the others from running, or the window is left half switched.
@@ -147,21 +161,82 @@ public class WizardPart {
         refreshLayout(parent);
 
         // The startup is over: from here on the log window is open (or can be opened) and holds everything,
-        // so the console output of problems is switched off again. It only covers the phase before this
-        // point, where nothing but the console can show a failure.
+        // so the console output of problems is switched off again.
         display.asyncExec(() -> {
             if (Boolean.getBoolean(KEEP_CONSOLE_ERRORS)) {
                 // Deliberate exception, for a session that is watched from a terminal (a headless test run, a
                 // remote display): problems keep going to the console as well.
-                BasicLogger.log("Main window is up; -D" + KEEP_CONSOLE_ERRORS
-                        + "=true keeps problems on the console", LogLevel.DEBUG,
+                BasicLogger.log("Startup is over; -D" + KEEP_CONSOLE_ERRORS
+                        + "=true keeps problems on the console.", LogLevel.DEBUG,
                         new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
-                return;
             }
-            BasicLogger.log("Main window is up, further messages go to the PersoSim log only", LogLevel.DEBUG,
-                    new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
-            ConsoleErrorLogger.uninstall();
+            else {
+                BasicLogger.log("Startup is over, further messages go to the PersoSim log only.", LogLevel.DEBUG,
+                        new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
+                ConsoleErrorLogger.uninstall();
+            }
+            // Report whatever went wrong on the way here, once and in one place. See scheduleStartupReport.
+            scheduleStartupReport(parent, 0);
         });
+    }
+
+    /**
+     * Waits for the startup to go quiet and then reports its problems.
+     * <p>
+     * Some problems arrive only after the window is up: a bundle that starts late (the socket adapter
+     * running into its occupied port) logs its failure while the window is already being shown, and a report
+     * taken at that moment would miss it. This checks every {@value #STARTUP_REPORT_INTERVAL} ms and reports
+     * once nothing new has arrived for {@value #STARTUP_REPORT_QUIET} ms, at the latest after
+     * {@value #STARTUP_REPORT_DEADLINE} ms.
+     *
+     * @param parent  the part's composite, for the dialog's parent shell
+     * @param waitedSoFar how long has been waited already, in milliseconds
+     */
+    private static void scheduleStartupReport(Composite parent, int waitedSoFar) {
+        if (parent.isDisposed()) {
+            return;
+        }
+        if (startupReportIsDue(StartupProblemCollector.millisSinceLastProblem(), waitedSoFar)) {
+            reportStartupProblems(parent);
+            return;
+        }
+        parent.getDisplay().timerExec(STARTUP_REPORT_INTERVAL,
+                () -> scheduleStartupReport(parent, waitedSoFar + STARTUP_REPORT_INTERVAL));
+    }
+
+    /**
+     * The rule behind {@link #scheduleStartupReport(Composite, int)}, without widgets so it can be tested.
+     *
+     * @param millisSinceLastProblem how long ago the last problem was logged; {@link Long#MAX_VALUE} if there
+     *                               was none at all
+     * @param waitedSoFar            how long has been waited already, in milliseconds
+     * @return whether the report is due now: nothing new for {@value #STARTUP_REPORT_QUIET} ms, or the
+     *         deadline of {@value #STARTUP_REPORT_DEADLINE} ms reached. A startup without a single problem is
+     *         due immediately, since there is nothing to wait for and nothing to show.
+     */
+    static boolean startupReportIsDue(long millisSinceLastProblem, int waitedSoFar) {
+        return millisSinceLastProblem >= STARTUP_REPORT_QUIET || waitedSoFar >= STARTUP_REPORT_DEADLINE;
+    }
+
+    private static void reportStartupProblems(Composite parent) {
+        List<StartupProblemCollector.Problem> problems = StartupProblemCollector.uninstall();
+        LogLevel worst = StartupProblemCollector.worstLevel(problems);
+        if (problems.isEmpty() || worst == null || parent.isDisposed()) {
+            return;
+        }
+        BasicLogger.log("Reporting " + problems.size() + " problem(s) of the startup phase, worst level "
+                + worst, LogLevel.DEBUG, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
+        // The title says how bad it is, the list says what happened: one bullet per problem, each wrapping in
+        // its own column, so the lines of one entry line up (see ThemedMessageDialog.openList).
+        List<String> entries = StartupProblemCollector.entries(problems);
+        if (worst == LogLevel.WARN) {
+            ThemedMessageDialog.openList(parent.getShell(), "Warnings during startup", entries,
+                    MessageDialog.WARNING);
+        }
+        else {
+            ThemedMessageDialog.openList(parent.getShell(), "Problems during startup", entries,
+                    MessageDialog.ERROR);
+        }
     }
 
     /**

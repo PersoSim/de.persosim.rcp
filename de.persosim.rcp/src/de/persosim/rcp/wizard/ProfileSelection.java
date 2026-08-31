@@ -211,13 +211,6 @@ public class ProfileSelection extends Composite {
 
 		createLeftArea(topComposite);
 		createRightArea(topComposite);
-
-		// An empty filler row below the content. It has no children, and an empty Composite is 64x64 by
-		// default, so its height is pinned to 0. Otherwise it would take space from the content area.
-		Composite bottomComposite = new Composite(this, SWT.NONE);
-		GridData bottomData = new GridData(SWT.END, SWT.TOP, true, false);
-		bottomData.heightHint = 0;
-		bottomComposite.setLayoutData(bottomData);
 	}
 
 	public void init() {

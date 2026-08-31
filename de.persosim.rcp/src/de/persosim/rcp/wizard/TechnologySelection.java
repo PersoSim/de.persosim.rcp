@@ -276,8 +276,7 @@ public class TechnologySelection extends Composite {
 			virtualDriverComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 			activeConfiguration = virtualDriverComposite;
 		} else if (butonRemoteIFD.getSelection()) {
-			remoteIfdComposite = new ConfigRemoteIfdComposite(rightPanel, SWT.NONE, wizard.getPartService(),
-					wizard.getReaderPart());
+			remoteIfdComposite = new ConfigRemoteIfdComposite(rightPanel, SWT.NONE, wizard.getReaderPart());
 			remoteIfdComposite.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 			activeConfiguration = remoteIfdComposite;
 		} else if (buttonVSmartcard.getSelection()) {

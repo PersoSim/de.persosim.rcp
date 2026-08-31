@@ -315,7 +315,7 @@ public class ProfileSelection extends Composite {
 		kindRadios.get(ProfileKind.NPA).setSelection(true);
 
 		favouriteProfile = new Button(leftComposite, SWT.RADIO);
-		favouriteProfile.setText("Favourite Profile  "); // SWT-RADIO-Button-Clipping-Bug: do not remove trailing
+		favouriteProfile.setText("Profile History  "); // SWT-RADIO-Button-Clipping-Bug: do not remove trailing
 														// spaces!
 		favouriteProfile.setToolTipText(
 				"Offer the " + ProfileHistory.MAX_ENTRIES + " profiles selected last, most recent first");

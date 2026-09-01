@@ -100,8 +100,10 @@ public class CodeSuggestionComboTest extends SwtTestSupport {
 
 		assertEquals(docTypeItems().size(), table.getItemCount());
 		assertEquals(FREE_TEXT_ROW, table.getItem(0).getText());
-		assertTrue("a predefined row shows code and description",
-				table.getItem(1).getText().startsWith("AR") && table.getItem(1).getText().contains("Residence"));
+		// The first predefined row, whichever code the panel offers first.
+		String[] first = docTypeItems().get(1);
+		assertTrue("a predefined row shows code and description: '" + table.getItem(1).getText() + "'",
+				table.getItem(1).getText().startsWith(first[0]) && table.getItem(1).getText().contains(first[1]));
 	}
 
 	/** The popup ends with the last row: no empty strip below it, nothing clipped. */
@@ -133,7 +135,8 @@ public class CodeSuggestionComboTest extends SwtTestSupport {
 	public void testPickingAPredefinedEntry() {
 		Table table = openPopup();
 
-		choose(table, 3); // "ID  -  nPA"
+		int idRow = rowOf(table, "ID");
+		choose(table, idRow); // "ID  -  nPA"
 
 		assertEquals("ID", combo.getSelectedCode());
 		assertEquals("the popup has to close", 1, display.getShells().length);
@@ -182,15 +185,29 @@ public class CodeSuggestionComboTest extends SwtTestSupport {
 				visibleRows <= MAX_VISIBLE_ROWS);
 	}
 
+	/**
+	 * @param code the code to look for
+	 * @return the row showing that code. Addressing a row by its code keeps the tests independent of the
+	 *         order in which the panel offers them
+	 */
+	private static int rowOf(Table table, String code) {
+		for (int row = 0; row < table.getItemCount(); row++) {
+			if (table.getItem(row).getText().startsWith(code)) {
+				return row;
+			}
+		}
+		throw new AssertionError("no row shows the code " + code);
+	}
+
 	/** @return the document types as the EIDPanel offers them: the free-text row plus the codes */
 	private static List<String[]> docTypeItems() {
 		List<String[]> items = new ArrayList<>();
 		items.add(new String[] { "", FREE_TEXT_ROW });
+		items.add(new String[] { "AF", "Residence Permit" });
 		items.add(new String[] { "AR", "Residence Permit" });
 		items.add(new String[] { "AS", "Residence Permit" });
 		items.add(new String[] { "ID", "nPA" });
 		items.add(new String[] { "UB", "eID card for union citizens" });
-		items.add(new String[] { "OU", "Smart eID" });
 		return items;
 	}
 

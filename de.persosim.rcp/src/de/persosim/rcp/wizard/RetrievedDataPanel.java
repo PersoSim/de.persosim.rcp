@@ -370,8 +370,8 @@ public class RetrievedDataPanel extends Composite {
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
 		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_JSON_EXPORT);
 		fileDialog.setText("Export profile to JSON");
-		fileDialog.setFilterExtensions(new String[] { "*.json", "*.*" });
-		fileDialog.setFilterNames(new String[] { "JSON files (*.json)", "All files (*.*)" });
+		fileDialog.setFilterExtensions(PersoSimFileDialog.JSON_FILTER_EXTENSIONS);
+		fileDialog.setFilterNames(PersoSimFileDialog.JSON_FILTER_NAMES);
 		if (!profileName.isEmpty()) {
 			String base = profileName.endsWith(".perso") ? profileName.substring(0, profileName.length() - ".perso".length())
 					: profileName;
@@ -481,8 +481,8 @@ public class RetrievedDataPanel extends Composite {
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
 		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_PROFILES);
 		fileDialog.setText("Save profile file");
-		fileDialog.setFilterExtensions(new String[] { "*.perso", "*.*" });
-		fileDialog.setFilterNames(new String[] { "Perso files (*.perso)", "All files (*.*)" });
+		fileDialog.setFilterExtensions(PersoSimFileDialog.PROFILE_FILTER_EXTENSIONS);
+		fileDialog.setFilterNames(PersoSimFileDialog.PROFILE_FILTER_NAMES);
 		if (!profileName.isEmpty()) {
 			fileDialog.setFileName(profileName);
 		}
@@ -491,16 +491,49 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Updates the title: "Retrieved Data - &lt;profile&gt;" normally, or
-	 * "Edit Retrieved Data - &lt;profile&gt;" while editing. The " - &lt;profile&gt;" suffix is omitted
-	 * while no profile name is set. A trailing "*" is appended whenever any section has a change.
+	 * How a profile is named wherever the application shows which one is loaded: the class the
+	 * {@code .perso} file deserializes to, followed by the file name, e.g.
+	 * {@code Profile01 (Profile01.perso)}. The class name is the root element of the file (a personalization
+	 * is marshalled under its class name), so it is read from the loaded object, not from the text.
+	 *
+	 * @param className the profile class's simple name, may be {@code null} or blank
+	 * @param fileName  the profile file's name, may be {@code null} or blank
+	 * @return the label, or an empty string if neither part is known
+	 */
+	static String profileLabel(String className, String fileName) {
+		boolean haveClass = className != null && !className.isBlank();
+		boolean haveFile = fileName != null && !fileName.isBlank();
+		if (haveClass && haveFile) {
+			return className + " (" + fileName + ")";
+		}
+		if (haveClass) {
+			return className;
+		}
+		return haveFile ? fileName : "";
+	}
+
+	/** @return the name of the class of the shown profile, or {@code null} while none is shown */
+	String shownProfileClassName() {
+		return profileClassName();
+	}
+
+	/** @return the name of the class of the shown profile, or {@code null} while none is shown */
+	private String profileClassName() {
+		return currentPerso == null ? null : currentPerso.getClass().getSimpleName();
+	}
+
+	/**
+	 * Updates the title: "Retrieved Data - &lt;class&gt; (&lt;file&gt;)" normally, or
+	 * "Edit Retrieved Data - …" while editing. The suffix is omitted while nothing is known about the
+	 * profile, and a trailing "*" is appended whenever any section has a change.
 	 */
 	private void updateHeaderText() {
 		if (header == null || header.isDisposed()) {
 			return;
 		}
 		String base = editing ? "Edit Retrieved Data" : "Retrieved Data";
-		String text = profileName.isEmpty() ? base : base + " - " + profileName;
+		String profile = profileLabel(profileClassName(), profileName);
+		String text = profile.isEmpty() ? base : base + " - " + profile;
 		if (isDirty()) {
 			text += CHANGED_MARKER;
 		}

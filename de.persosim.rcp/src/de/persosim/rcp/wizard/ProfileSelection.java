@@ -154,14 +154,12 @@ public class ProfileSelection extends Composite {
 	private Combo profileCombo;
 	private Text profileFile;
 
-	/** Predefined non-UB profile file names, offered by the single dropdown while the default radio is active. */
 	/** The offered profiles per kind, filled once from {@link #profileMetadataList}. */
 	private final Map<ProfileKind, String[]> profilesByKind = new EnumMap<>(ProfileKind.class);
 	/** The radio button of each kind, in the order of the enum. */
 	private final Map<ProfileKind, Button> kindRadios = new EnumMap<>(ProfileKind.class);
-	/** Predefined UB profile file names, offered by the single dropdown while the UB radio is active. */
 	/** Offers the profiles selected last, across all sources. See {@link ProfileHistory}. */
-	private Button favouriteProfile;
+	private Button profileHistory;
 	private Button persoFromFile;
 
 	private final ProcessWizard wizard;
@@ -169,12 +167,12 @@ public class ProfileSelection extends Composite {
 	private List<ProfileMetadata> profileMetadataList = new ArrayList<>();
 
 	/**
-	 * The profiles currently offered under "Favourite Profile", in the order of the dropdown. The
-	 * selection is resolved by index, because two favourites may share a file name.
+	 * The profiles currently offered under "Profile History", in the order of the dropdown. The
+	 * selection is resolved by index, because two profiles from history may share a file name.
 	 */
-	private List<ProfileMetadata> favouriteMetadataList = new ArrayList<>();
+	private List<ProfileMetadata> profileHistoryMetadataList = new ArrayList<>();
 
-	/** Folder of the profiles shipped with the simulator bundle, used to spot bundled favourites. */
+	/** Folder of the profiles shipped with the simulator bundle, used to spot bundled profiles from history. */
 	private String profilesRootPath = "";
 
 	/** The personalization of the currently selected profile, or {@code null} if none is selected. */
@@ -241,13 +239,9 @@ public class ProfileSelection extends Composite {
 	}
 
 	/**
-	 * @param fileName a bundled profile's file name
-	 * @return whether the dropdown offers it (see {@link #PROFILES_NOT_OFFERED})
-	 */
-	/**
 	 * @param fileName the profile's file name
 	 * @return whether the profile is shown at all, see {@link ProfileHelper#PROFILES_NOT_SHOWN}. It stays in
-	 *         {@link #profileMetadataList}, so a stored favourite pointing at it still resolves.
+	 *         {@link #profileMetadataList}, so a stored profile history entry pointing at it still resolves.
 	 */
 	private static boolean isOffered(String fileName) {
 		return ProfileHelper.isProfileShown(fileName);
@@ -292,8 +286,8 @@ public class ProfileSelection extends Composite {
 					.toArray(String[]::new));
 		}
 
-		// The list-based sources sit directly below each other, the profile kinds first and the favourites
-		// last. The single dropdown below them offers the set of the active radio.
+		// The list-based sources sit directly below each other, the profile kinds first and the profiles from
+		// history last. The single dropdown below them offers the set of the active radio.
 		for (ProfileKind kind : ProfileKind.values()) {
 			Button radio = new Button(leftComposite, SWT.RADIO);
 			radio.setText(kind.label);
@@ -307,14 +301,14 @@ public class ProfileSelection extends Composite {
 		}
 		kindRadios.get(ProfileKind.NPA).setSelection(true);
 
-		favouriteProfile = new Button(leftComposite, SWT.RADIO);
-		favouriteProfile.setText("Profile History  "); // SWT-RADIO-Button-Clipping-Bug: do not remove trailing
+		profileHistory = new Button(leftComposite, SWT.RADIO);
+		profileHistory.setText("Profile History  "); // SWT-RADIO-Button-Clipping-Bug: do not remove trailing
 														// spaces!
-		favouriteProfile.setToolTipText(
+		profileHistory.setToolTipText(
 				"Offer the " + ProfileHistory.MAX_ENTRIES + " profiles selected last, most recent first");
-		favouriteProfile.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
-			if (favouriteProfile.getSelection()) {
-				showFavouriteProfiles();
+		profileHistory.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
+			if (profileHistory.getSelection()) {
+				showProfileHistory();
 			}
 		}));
 
@@ -334,9 +328,9 @@ public class ProfileSelection extends Composite {
 		profileCombo.setLayoutData(comboData);
 		profileCombo.setToolTipText("Available profiles: " + String.join(", ", initialItems));
 		profileCombo.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
-			if (favouriteProfile.getSelection()) {
-				// The favourites are resolved by index, since two of them may share a file name.
-				onFavouriteSelected(profileCombo.getSelectionIndex());
+			if (profileHistory.getSelection()) {
+				// The profiles from history are resolved by index, since two of them may share a file name.
+				onHistoryEntrySelected(profileCombo.getSelectionIndex());
 				return;
 			}
 			String selected = profileCombo.getText().trim();
@@ -559,10 +553,10 @@ public class ProfileSelection extends Composite {
 	private void selectSavedFile(String targetPath) {
 		ProfileMetadata metadata = new ProfileMetadata(targetPath.trim().replace("\\", "/"), false);
 		selectKindRadio(null);
-		favouriteProfile.setSelection(false);
+		profileHistory.setSelection(false);
 		persoFromFile.setSelection(true);
 		clearProfileCombos();
-		wizard.setProfileSelection(metadata.getFileName());
+		wizard.setProfileSelection(metadata.getFileName(), retrievedData.shownProfileClassName());
 		retrievedData.setProfileName(metadata.getFileName());
 		setProfileFileText(targetPath);
 	}
@@ -584,12 +578,6 @@ public class ProfileSelection extends Composite {
 		}
 	}
 
-	/**
-	 * Fills the single dropdown with the predefined profiles of the selected kind (UB or default),
-	 * selects a default entry and loads it. Invoked whenever a predefined-template radio is chosen.
-	 *
-	 * @param ub {@code true} for the "UB" profiles, {@code false} for the default profiles
-	 */
 	/**
 	 * Fills the dropdown with the profiles of the given kind and selects its first entry. A kind without
 	 * profiles leaves the dropdown empty and the selection cleared.
@@ -632,7 +620,7 @@ public class ProfileSelection extends Composite {
 		// Selecting a profile from a dropdown implies one of the profile-kind sources, and the file name decides
 		// which one (see ProfileKind.of).
 		selectKindRadio(ProfileKind.of(profileName));
-		favouriteProfile.setSelection(false);
+		profileHistory.setSelection(false);
 		persoFromFile.setSelection(false);
 
 		ProfileMetadata metadata = profileMetadataList.stream().filter(n -> profileName.equals(n.getFileName()))
@@ -641,25 +629,25 @@ public class ProfileSelection extends Composite {
 	}
 
 	/**
-	 * Applies the profile picked under "Favourite Profile".
+	 * Applies the profile picked under "Profile History".
 	 *
-	 * @param index the index within the dropdown, i.e. within {@link #favouriteMetadataList}
+	 * @param index the index within the dropdown, i.e. within {@link #profileHistoryMetadataList}
 	 */
-	private void onFavouriteSelected(int index) {
-		if (index < 0 || index >= favouriteMetadataList.size()) {
+	private void onHistoryEntrySelected(int index) {
+		if (index < 0 || index >= profileHistoryMetadataList.size()) {
 			return;
 		}
 		selectKindRadio(null);
-		favouriteProfile.setSelection(true);
+		profileHistory.setSelection(true);
 		persoFromFile.setSelection(false);
 
-		ProfileMetadata metadata = favouriteMetadataList.get(index);
+		ProfileMetadata metadata = profileHistoryMetadataList.get(index);
 		applySelectedProfile(metadata, metadata.getFileName());
 	}
 
 	/**
 	 * Loads and shows the given profile and records it as the most recently selected one, so it is
-	 * offered under "Favourite Profile" next time.
+	 * offered under "Profile History" next time.
 	 *
 	 * @param metadata    the profile to apply, or {@code null} if the name could not be resolved
 	 * @param profileName the name shown in the wizard and the Retrieved Data header
@@ -687,28 +675,30 @@ public class ProfileSelection extends Composite {
 		}
 		rememberSelectedProfile(metadata.getAbsolutePath());
 		updateRightArea(perso);
+		// Now that the file is loaded, the flow bar can name the class it holds as well.
+		wizard.setProfileSelection(profileName, perso.getClass().getSimpleName());
 	}
 
 	/**
-	 * Records a successfully loaded profile in the {@link ProfileHistory} and keeps the favourites
+	 * Records a successfully loaded profile in the {@link ProfileHistory} and keeps the profiles from history
 	 * dropdown in sync while it is the active source.
 	 *
 	 * @param absolutePath the profile's absolute path
 	 */
 	private void rememberSelectedProfile(String absolutePath) {
 		if (!isOffered(new File(absolutePath).getName())) {
-			return; // it is never offered, so it must not enter the favourites through a file selection
+			return; // it is never offered, so it must not enter the profiles from history through a file selection
 		}
 		ProfileHistory.remember(absolutePath);
-		if (favouriteProfile.getSelection()) {
+		if (profileHistory.getSelection()) {
 			// Rebuild the list so the just-selected profile is at the top, keeping it selected.
-			showFavouriteProfiles(absolutePath);
+			showProfileHistory(absolutePath);
 		}
 	}
 
 	/** Offers the profiles selected last and applies the first one. */
-	private void showFavouriteProfiles() {
-		showFavouriteProfiles(null);
+	private void showProfileHistory() {
+		showProfileHistory(null);
 	}
 
 	/**
@@ -716,27 +706,27 @@ public class ProfileSelection extends Composite {
 	 *
 	 * @param pathToSelect the profile to keep selected, or {@code null} to apply the most recent one
 	 */
-	private void showFavouriteProfiles(String pathToSelect) {
-		favouriteMetadataList = new ArrayList<>();
+	private void showProfileHistory(String pathToSelect) {
+		profileHistoryMetadataList = new ArrayList<>();
 		for (String path : ProfileHistory.get()) {
 			if (!isOffered(new File(path).getName())) {
-				continue; // a profile that is not shown anywhere must not appear among the favourites either
+				continue; // a profile that is not shown anywhere must not appear among the profiles from history either
 			}
 			// Prefer the metadata of the bundled profiles (they are created with their overlay profile
 			// applied). Everything else is a file the user picked and is loaded as such.
-			favouriteMetadataList.add(profileMetadataList.stream()
+			profileHistoryMetadataList.add(profileMetadataList.stream()
 					.filter(candidate -> path.equals(candidate.getAbsolutePath())).findFirst()
 					.orElseGet(() -> new ProfileMetadata(path, path.startsWith(profilesRootPath))));
 		}
 
-		String[] items = favouriteMetadataList.stream().map(ProfileMetadata::getFileName).toArray(String[]::new);
+		String[] items = profileHistoryMetadataList.stream().map(ProfileMetadata::getFileName).toArray(String[]::new);
 		profileCombo.setItems(items);
-		profileCombo.setToolTipText(favouriteMetadataList.isEmpty() ? "No profile selected yet"
-				: "Profiles selected last: " + favouriteMetadataList.stream().map(ProfileMetadata::getAbsolutePath)
+		profileCombo.setToolTipText(profileHistoryMetadataList.isEmpty() ? "No profile selected yet"
+				: "Profiles selected last: " + profileHistoryMetadataList.stream().map(ProfileMetadata::getAbsolutePath)
 						.reduce((a, b) -> a + ", " + b).orElse(""));
 		if (items.length == 0) {
-			// Without a favourite, like a kind without profiles, this means "no profile selected", so the shown
-			// data must be cleared.
+			// Without a profile in history, like a kind without profiles, this means "no profile selected", so the
+			// shown data must be cleared.
 			profileCombo.deselectAll();
 			handleNoProfileSelected();
 			return;
@@ -744,8 +734,8 @@ public class ProfileSelection extends Composite {
 
 		int index = 0;
 		if (pathToSelect != null) {
-			for (int i = 0; i < favouriteMetadataList.size(); i++) {
-				if (pathToSelect.equals(favouriteMetadataList.get(i).getAbsolutePath())) {
+			for (int i = 0; i < profileHistoryMetadataList.size(); i++) {
+				if (pathToSelect.equals(profileHistoryMetadataList.get(i).getAbsolutePath())) {
 					index = i;
 					break;
 				}
@@ -753,21 +743,21 @@ public class ProfileSelection extends Composite {
 		}
 		profileCombo.select(index);
 		if (pathToSelect == null) {
-			// Freshly switched to the favourites: apply the most recent profile.
-			onFavouriteSelected(index);
+			// Freshly switched to the profiles from history: apply the most recent profile.
+			onHistoryEntrySelected(index);
 		}
 	}
 
 	/**
 	 * Clears the predefined-template dropdown selection. When no list-based source is selected (e.g. the
 	 * "Profile from file" source is active), the dropdown is emptied entirely so it offers no profiles
-	 * until a profile kind or the favourites are chosen again.
+	 * until a profile kind or the profiles from history are chosen again.
 	 */
 	private void clearProfileCombos() {
 		profileCombo.clearSelection();
 		profileCombo.deselectAll();
-		if (!isKindSelected() && !favouriteProfile.getSelection()) {
-			profileCombo.setItems(new String[0]);
+		if (!isKindSelected() && !profileHistory.getSelection()) {
+			profileCombo.setItems();
 			profileCombo.setToolTipText("");
 		}
 	}
@@ -787,8 +777,8 @@ public class ProfileSelection extends Composite {
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.OPEN);
 		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_PROFILES);
 		fileDialog.setText("Select a profile file");
-		fileDialog.setFilterExtensions(new String[] { "*.perso", "*.*" });
-		fileDialog.setFilterNames(new String[] { "Perso files (*.perso)", "All files (*.*)" });
+		fileDialog.setFilterExtensions(PersoSimFileDialog.PROFILE_FILTER_EXTENSIONS);
+		fileDialog.setFilterNames(PersoSimFileDialog.PROFILE_FILTER_NAMES);
 		// A profile that is never offered must not be pickable here either.
 		fileDialog.setHiddenFileNames(ProfileHelper.PROFILES_NOT_SHOWN);
 
@@ -807,7 +797,8 @@ public class ProfileSelection extends Composite {
 				handleNoProfileSelected();
 				return;
 			}
-			// A profile loaded from a file counts for the favourites just like a predefined one.
+			wizard.setProfileSelection(metadata.getFileName(), perso.getClass().getSimpleName());
+			// A profile loaded from a file counts for the profiles from history just like a predefined one.
 			rememberSelectedProfile(metadata.getAbsolutePath());
 			updateRightArea(perso);
 		} else {

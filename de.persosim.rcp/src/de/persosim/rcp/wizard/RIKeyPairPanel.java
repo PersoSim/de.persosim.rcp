@@ -29,8 +29,8 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
  * Section for the two Restricted Identification (RI) key pairs of a profile. The two top toggle
  * buttons switch which key pair is shown. The public and private key are shown as hex dumps in
  * read-only text areas. "Generate new material key" replaces both RI key pairs with freshly
- * generated EC key pairs, and "Persist in &lt;profile&gt;" writes both key pairs into the profile's JSON
- * overlay.
+ * generated EC key pairs, and "Persist for &lt;profile class&gt;" writes both key pairs into the profile's
+ * JSON overlay. The overlay belongs to the class, so the button names the class.
  * <p>
  * As a {@link ProfileSectionPanel} it takes part in the enclosing {@link RetrievedDataPanel}'s
  * Edit/Done flow: generating is only possible in edit mode, "Cancel"/undo restores the originally
@@ -190,18 +190,37 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	/**
-	 * Sets the profile name shown on the "Persist in &lt;profile&gt;" button.
+	 * Sets the profile file's name, used in the messages of the persist action. What the button shows is the
+	 * profile's class, see {@link #updatePersistButtonText()}.
 	 *
 	 * @param name the profile name, or {@code null}
 	 */
 	public void setProfileName(String name) {
 		this.profileName = name == null ? "" : name;
-		persistButton.setText(profileName.isBlank() ? "Persist" : "Persist in " + profileName);
+		updatePersistButtonText();
+	}
+
+	/**
+	 * Names the profile on the button by the class the {@code .perso} file holds, not by the file:
+	 * "Persist for Profile01". The overlay the button writes belongs to that class
+	 * ({@code <PersoClass>.json}), which is why it names it. Without a loaded profile the button is simply
+	 * "Persist".
+	 */
+	private void updatePersistButtonText() {
+		String className = profileClassName();
+		persistButton.setText(className == null ? "Persist" : "Persist for " + className);
+	}
+
+	/** @return the simple name of the loaded profile's class, or {@code null} while none is loaded */
+	private String profileClassName() {
+		return perso == null ? null : perso.getClass().getSimpleName();
 	}
 
 	@Override
 	public void update(Personalization perso) {
 		this.perso = perso;
+		// The button names the class of the loaded profile, which only becomes known here.
+		updatePersistButtonText();
 		key1 = null;
 		key2 = null;
 		if (perso != null) {
@@ -349,7 +368,8 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		if (perso == null) {
 			return;
 		}
-		String name = profileName.isBlank() ? "the profile" : "'" + profileName + "'";
+		String name = RetrievedDataPanel.profileLabel(profileClassName(), profileName);
+		name = name.isEmpty() ? "the profile" : "'" + name + "'";
 		String overlayPath = ProfileHelper.persistOverlayProfileForPerso(perso);
 		if (overlayPath != null) {
 			ThemedMessageDialog.openInformation(getShell(), "Key pairs persisted",

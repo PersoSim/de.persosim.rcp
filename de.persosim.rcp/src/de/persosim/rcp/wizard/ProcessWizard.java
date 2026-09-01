@@ -107,6 +107,8 @@ public class ProcessWizard {
 
 	/** The selected profile file name, without the flow-bar label prefix. */
 	private String selectedProfileName;
+	/** The class of the selected profile, shown next to its file name; {@code null} while none is known. */
+	private String selectedProfileClassName;
 
 	private int currentIndex = 0;
 
@@ -627,7 +629,7 @@ public class ProcessWizard {
 		}
 		// The marked steps (no profile, failed technology check) keep their red/yellow box, and the others fall
 		// back to the bar's colour. Both are recomputed from the new panel colour.
-		setProfileSelection(selectedProfileName);
+		setProfileSelection(selectedProfileName, selectedProfileClassName);
 		applyTechnologyConfigState();
 		if (flowCanvas != null && !flowCanvas.isDisposed()) {
 			flowCanvas.setBackground(panelBackgroundHeaderAndFooter);
@@ -935,15 +937,33 @@ public class ProcessWizard {
 		wizardBar.layout(true, true);
 	}
 
+	/**
+	 * Names the selected profile in the flow bar by its file alone, for a caller that does not know which
+	 * class the file contains.
+	 *
+	 * @param name the profile file's name, or {@code null} for "no profile"
+	 */
 	public void setProfileSelection(String name) {
+		setProfileSelection(name, null);
+	}
+
+	/**
+	 * Names the selected profile in the flow bar as "Profile: &lt;class&gt; (&lt;file&gt;)".
+	 *
+	 * @param name      the profile file's name, or {@code null} for "no profile"
+	 * @param className the simple name of the class the file holds, or {@code null} if not known
+	 */
+	public void setProfileSelection(String name, String className) {
 		boolean noProfile = name == null || name.isBlank();
 		profileSelected = !noProfile;
 		selectedProfileName = noProfile ? null : name;
+		selectedProfileClassName = noProfile ? null : className;
 		if (simulation != null) {
 			// A different profile (or none) must be read again on the Simulation page.
 			simulation.invalidateDisplayedData();
 		}
-		String text = PROFILE_LABEL_PREFIX + (noProfile ? NO_PROFILE_SELECTED : name);
+		String text = PROFILE_LABEL_PREFIX + (noProfile ? NO_PROFILE_SELECTED
+				: RetrievedDataPanel.profileLabel(selectedProfileClassName, name));
 		flowLabels[0].setText(text);
 		flowLabels[0].setToolTipText(text);
 		// Mark the missing selection with a red box behind the (black) text and a red dot above it. A

@@ -255,8 +255,8 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.OPEN);
 		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_DS_FILES);
 		fileDialog.setText("Open");
-		fileDialog.setFilterExtensions(new String[] { filterExtension, "*.*" });
-		fileDialog.setFilterNames(new String[] { filterName + " (" + filterExtension + ")", "All files (*.*)" });
+		fileDialog.setFilterExtensions(new String[] { filterExtension, PersoSimFileDialog.ALL_FILES_PATTERN });
+		fileDialog.setFilterNames(new String[] { filterName + " (" + filterExtension + ")", PersoSimFileDialog.ALL_FILES_NAME });
 		String selection = fileDialog.openDlg();
 		if (selection != null) {
 			target.setText(selection);

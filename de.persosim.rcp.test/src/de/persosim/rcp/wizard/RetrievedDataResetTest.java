@@ -27,8 +27,8 @@ import de.persosim.simulator.perso.Profile01;
 
 /**
  * Tests that the Retrieved Data panel empties itself when no profile can be shown: a profile kind that
- * ships none (currently "eAT Standard Profile"), an empty favourites list or a profile that fails to load.
- * The data of the previously selected profile must not stay on screen.
+ * ships none (no kind does today), an empty profile history list or a profile that fails to load. The data
+ * of the previously selected profile must not stay on screen.
  */
 public class RetrievedDataResetTest extends SwtTestSupport {
 
@@ -107,6 +107,20 @@ public class RetrievedDataResetTest extends SwtTestSupport {
 		pump();
 
 		assertFalse("the header still names the profile: " + headers(), headers().contains(PROFILE_NAME));
+	}
+
+	/**
+	 * The header names the class stored in the file next to the file name: "Retrieved Data - Profile01
+	 * (Profile01.perso)" for the profile of this test.
+	 */
+	@Test
+	public void testTheHeaderNamesTheProfileClassAndFile() {
+		panel.setProfileName(PROFILE_NAME);
+		panel.update(profile());
+		pump();
+
+		String expected = "Retrieved Data - " + Profile01.class.getSimpleName() + " (" + PROFILE_NAME + ")";
+		assertTrue("the header does not read '" + expected + "': " + headers(), headers().contains(expected));
 	}
 
 	/** A reset profile leaves no unsaved change behind, so it cannot block "Start Simulation". */

@@ -156,7 +156,7 @@ public class Simulation extends Composite {
 	/**
 	 * Whether the Retrieved Data view has to be filled again. Comparing the personalizations alone is not
 	 * enough: "no profile" is {@code null} on both sides, so after an invalidation a selection without a
-	 * profile (a profile kind that ships none, an empty favourites list, a profile that cannot be loaded)
+	 * profile (a profile kind that ships none, an empty profile history list, a profile that cannot be loaded)
 	 * would keep the previous profile's data on screen.
 	 *
 	 * @param shown     whether {@code displayed} is what the view currently shows

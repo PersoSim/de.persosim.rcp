@@ -40,6 +40,7 @@ import de.persosim.simulator.checkers.IcaoDateChecker;
 import de.persosim.simulator.checkers.IcaoStringChecker;
 import de.persosim.simulator.checkers.LengthChecker;
 import de.persosim.simulator.checkers.MultiLengthChecker;
+import de.persosim.simulator.checkers.OptionalChecker;
 import de.persosim.simulator.checkers.ValueChecker;
 import de.persosim.simulator.checkers.UpperCaseChecker;
 import de.persosim.simulator.cardobjects.CardObjectIdentifier;
@@ -98,15 +99,26 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			{ "DG6: Religious/\nartistic name", OrderedFileList.FID_DG6 },
 			{ "DG2: Issuing country", OrderedFileList.FID_DG2 },
 			{ "DG3: Valid until", OrderedFileList.FID_DG3 },
-			{ "DG18: Municipality ID", OrderedFileList.FID_DG18 } };
+			{ "DG18: Municipality ID", OrderedFileList.FID_DG18 },
+			// Only a residence permit (eAT) carries these two. For every other card type the row is hidden
+			// (see applyResidencePermitVisibility). They are the last two entries, so the three-column grid
+			// puts them next to each other in a row of their own.
+			{ "DG19: Residence permit I", OrderedFileList.FID_DG19 },
+			{ "DG20: Residence permit II", OrderedFileList.FID_DG20 } };
+
+	/** The description a {@link #DOC_TYPES} entry carries when its code means "residence permit". */
+	private static final String RESIDENCE_PERMIT_TYPE = "Residence Permit";
+
+	/** How many characters a document type has, i.e. when a typed one counts as complete. */
+	private static final int DOC_TYPE_LENGTH = 2;
 
 	/** The Document Type (DG1) "Types" dropdown: each entry is {@code {code, description (tooltip)}}. */
 	private static final String[][] DOC_TYPES = {
+			{ "AF", "Residence Permit" },
 			{ "AR", "Residence Permit" },
 			{ "AS", "Residence Permit" },
 			{ "ID", "nPA" },
-			{ "UB", "eID card for union citizens" },
-			{ "OU", "Smart eID" } };
+			{ "UB", "eID card for union citizens" } };
 
 	/** Label of the Document Type (DG1) dropdown row that switches the field to free-text entry. */
 	private static final String FREE_TEXT_ROW = "<Free text>";
@@ -149,6 +161,15 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private boolean communityMapperLoaded;
 	/** The "Types" dropdown next to the Document Type (DG1) value field, shown only while editing. */
 	private CodeSuggestionCombo docTypeCombo;
+	/** Indices of the two residence-permit fields in {@link #FIELDS}; -1 before they are built. */
+	private int residencePermitIndexI = -1;
+	private int residencePermitIndexII = -1;
+	/** Whether the residence-permit row is shown, i.e. whether this profile is a residence permit. */
+	private boolean residencePermitShown;
+	/** {@code true} once the row was added or removed in this edit, so saving has to create/remove the DGs. */
+	private boolean residencePermitStructureChanged;
+	/** The document type the field held before the running change, restored when a removal is cancelled. */
+	private String documentTypeBeforeChange = "";
 	/** Index of the Document Type (DG1) field in {@link #FIELDS}, or -1. */
 	private int docTypeFieldIndex = -1;
 	/** The country-code dropdown next to the Nationality (DG10) value field, shown only while editing. */
@@ -207,6 +228,10 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			} else if (OrderedFileList.FID_DG18.equals(FIELDS[i][1])) {
 				municipalityFieldIndex = i;
 				createMunicipalityButtons(fieldBlock, i);
+			} else if (OrderedFileList.FID_DG19.equals(FIELDS[i][1])) {
+				residencePermitIndexI = i;
+			} else if (OrderedFileList.FID_DG20.equals(FIELDS[i][1])) {
+				residencePermitIndexII = i;
 			}
 			checkers[i] = createCheckerForFid(FIELDS[i][1]);
 		}
@@ -245,6 +270,12 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			tooltip += "\nBinary data as hexadecimal string";
 		} else if (OrderedFileList.FID_DG1.equals(FIELDS[index][1])) {
 			tooltip += "\n" + docTypeTooltipDetail();
+		} else if (OrderedFileList.FID_DG19.equals(FIELDS[index][1])) {
+			// BSI TR-03127: the notes of a residence permit, free text, as shown in the card's notes field.
+			tooltip += "\nResidence permit (eAT) only: the notes printed on the card";
+		} else if (OrderedFileList.FID_DG20.equals(FIELDS[index][1])) {
+			tooltip += "\nResidence permit (eAT) only: the notes that do not fit on the card"
+					+ "\n(the supplementary sheet)";
 		}
 		fieldGroup.setToolTipText(tooltip);
 		// A field-level frame: same colour as the section title, but not bold (see css/default.css).
@@ -305,6 +336,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				if (isDocType) {
 					// One widget for value and picker: only the tooltip (the entry's description) follows.
 					updateDocTypeComboTooltip();
+					// A residence permit has DG19/DG20 and no other card type has them, so the row follows
+					// the document type as soon as a complete one is in the field.
+					handleDocumentTypeChanged(value.getText());
 				}
 				if (isNationality) {
 					// One widget for value and picker: only the tooltip (the country name) follows.
@@ -381,8 +415,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.OPEN);
 		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_MUNICIPALITY_ID);
 		fileDialog.setText("Open");
-		fileDialog.setFilterExtensions(new String[] { "*.bin", "*.*" });
-		fileDialog.setFilterNames(new String[] { "Binary files (*.bin)", "All files (*.*)" });
+		fileDialog.setFilterExtensions(new String[] { "*.bin", PersoSimFileDialog.ALL_FILES_PATTERN });
+		fileDialog.setFilterNames(new String[] { "Binary files (*.bin)", PersoSimFileDialog.ALL_FILES_NAME });
 		String selection = fileDialog.openDlg();
 		if (selection == null) {
 			return;
@@ -401,8 +435,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
 		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_MUNICIPALITY_ID);
 		fileDialog.setText("Save");
-		fileDialog.setFilterExtensions(new String[] { "*.bin", "*.*" });
-		fileDialog.setFilterNames(new String[] { "Binary files (*.bin)", "All files (*.*)" });
+		fileDialog.setFilterExtensions(new String[] { "*.bin", PersoSimFileDialog.ALL_FILES_PATTERN });
+		fileDialog.setFilterNames(new String[] { "Binary files (*.bin)", PersoSimFileDialog.ALL_FILES_NAME });
 		fileDialog.setOverwrite(true);
 		String selection = fileDialog.openDlg();
 		if (selection == null) {
@@ -714,11 +748,145 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (nationalityFieldIndex >= 0) {
 			updateNationalityTooltips(valueFields[nationalityFieldIndex].getText().trim());
 		}
+		// Only a residence permit has DG19/DG20: the row follows what the profile actually carries.
+		residencePermitShown = PersonalizationHelper.hasResidencePermitDataGroup(perso, 19)
+				|| PersonalizationHelper.hasResidencePermitDataGroup(perso, 20);
+		residencePermitStructureChanged = false;
+		documentTypeBeforeChange = docTypeFieldIndex < 0 ? ""
+				: valueFields[docTypeFieldIndex].getText().trim().toUpperCase();
+		applyResidencePermitVisibility();
 		// Every field is checked, the loaded values included, so the profile's content is judged right away.
 		validateAllFields();
 		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
+	}
+
+	/**
+	 * Whether a document type is a residence permit, i.e. whether the card has DG19/DG20 at all. The three
+	 * codes are the ones {@link #DOC_TYPES} describes as {@value #RESIDENCE_PERMIT_TYPE} (AR, AS, AF). A
+	 * code the dropdown does not know is no residence permit.
+	 *
+	 * @param code the document type, e.g. {@code "AR"}
+	 * @return whether that type carries the residence-permit data groups
+	 */
+	static boolean isResidencePermitType(String code) {
+		if (code == null) {
+			return false;
+		}
+		String trimmed = code.trim().toUpperCase();
+		for (String[] docType : DOC_TYPES) {
+			if (docType[0].equals(trimmed)) {
+				return RESIDENCE_PERMIT_TYPE.equals(docType[1]);
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Shows or hides the residence-permit row. A hidden field is excluded from the layout, so the row takes
+	 * no space at all for a card type that does not have those data groups.
+	 */
+	private void applyResidencePermitVisibility() {
+		for (int index : new int[] { residencePermitIndexI, residencePermitIndexII }) {
+			if (index < 0 || fieldGroups[index] == null || fieldGroups[index].isDisposed()) {
+				continue;
+			}
+			Object data = fieldGroups[index].getLayoutData();
+			if (data instanceof GridData gridData) {
+				gridData.exclude = !residencePermitShown;
+			}
+			fieldGroups[index].setVisible(residencePermitShown);
+		}
+		content.layout(true, true);
+		refreshScrollMinSize();
+	}
+
+	/**
+	 * Reacts to an edited document type (DG1): a card that becomes a residence permit gains the two empty
+	 * data groups, one that stops being a residence permit loses them, the latter only after the user
+	 * confirmed it, because their content is lost then. On "Cancel" the document type is reverted, so the
+	 * two always agree.
+	 *
+	 * @param code the document type now in the field
+	 */
+	private void handleDocumentTypeChanged(String code) {
+		if (updating || residencePermitIndexI < 0) {
+			return;
+		}
+		String trimmed = code == null ? "" : code.trim().toUpperCase();
+		if (trimmed.length() != DOC_TYPE_LENGTH) {
+			return; // still being typed: a single character is no document type yet
+		}
+		boolean isPermit = isResidencePermitType(trimmed);
+		if (isPermit == residencePermitShown) {
+			documentTypeBeforeChange = trimmed;
+			return;
+		}
+		if (isPermit) {
+			// A residence permit has them, so they appear empty, to be filled here.
+			setResidencePermitFields("", "");
+		} else if (confirmResidencePermitRemoval(trimmed)) {
+			setResidencePermitFields("", "");
+		} else {
+			restoreDocumentType();
+			return;
+		}
+		residencePermitShown = isPermit;
+		residencePermitStructureChanged = true;
+		documentTypeBeforeChange = trimmed;
+		applyResidencePermitVisibility();
+		// The container's header marker and its Done button follow the new state.
+		notifyChange();
+	}
+
+	/**
+	 * Asks whether the two data groups may be removed. The question names the document type the card
+	 * becomes when OK is pressed, by its code as it appears in the data group.
+	 *
+	 * @param newType the document type now in the field, e.g. {@code "UB"}
+	 * @return whether the user agreed to losing the two data groups
+	 */
+	private boolean confirmResidencePermitRemoval(String newType) {
+		return ThemedMessageDialog.openConfirm(getShell(), "Remove the residence permit data groups",
+				"Only eAT profiles contain DG19 and DG20 (Residence permit I and II).\n\n"
+						+ "Changing the document type to '" + newType
+						+ "' removes both data groups together with their content.\n\n"
+						+ "Remove them?");
+	}
+
+	/** Puts the document type back to the value it had before the change the user cancelled. */
+	private void restoreDocumentType() {
+		if (docTypeFieldIndex < 0 || valueFields[docTypeFieldIndex] == null
+				|| valueFields[docTypeFieldIndex].isDisposed()) {
+			return;
+		}
+		updating = true;
+		try {
+			valueFields[docTypeFieldIndex].setText(documentTypeBeforeChange);
+			valueFields[docTypeFieldIndex].setSelection(documentTypeBeforeChange.length());
+			if (docTypeCombo != null && !docTypeCombo.isDisposed()) {
+				docTypeCombo.setSelectedCode(documentTypeBeforeChange);
+				updateDocTypeComboTooltip();
+			}
+		} finally {
+			updating = false;
+		}
+	}
+
+	/** Sets both residence-permit fields without counting it as a user edit. */
+	private void setResidencePermitFields(String textI, String textII) {
+		updating = true;
+		try {
+			if (residencePermitIndexI >= 0) {
+				setFieldValue(residencePermitIndexI, textI);
+			}
+			if (residencePermitIndexII >= 0) {
+				setFieldValue(residencePermitIndexII, textII);
+			}
+		} finally {
+			updating = false;
+		}
 	}
 
 	/** Clears all value fields. */
@@ -736,6 +904,10 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			placePanel.clear();
 		}
 		clearWarnings();
+		residencePermitShown = false;
+		residencePermitStructureChanged = false;
+		documentTypeBeforeChange = "";
+		applyResidencePermitVisibility();
 		resetChangeStatus();
 		content.layout(true, true);
 		refreshScrollMinSize();
@@ -802,6 +974,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				}
 				continue;
 			}
+			if (i == residencePermitIndexI || i == residencePermitIndexII) {
+				continue; // written below: they may have to be created or removed, not just filled
+			}
 			if (valueFields[i] == null || valueFields[i].isDisposed()) {
 				continue;
 			}
@@ -811,6 +986,43 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			}
 			if (!writeBackField(i, current, dfApplEID)) {
 				skipped.add(FIELDS[i][0].replace("\n", " "));
+			}
+		}
+		skipped.addAll(writeBackResidencePermit());
+		return skipped;
+	}
+
+	/**
+	 * Writes the two residence-permit data groups: their text where the profile is a residence permit
+	 * (creating the files where the document type was switched to one), and removing them where it is
+	 * not one. This cannot go through {@link #writeBackField(int, String, CardObjectIdentifier)},
+	 * which needs the elementary file to exist already.
+	 *
+	 * @return the labels of the data groups that could not be written, for the caller to report
+	 */
+	private List<String> writeBackResidencePermit() {
+		List<String> skipped = new ArrayList<>();
+		if (residencePermitIndexI < 0 || residencePermitIndexII < 0) {
+			return skipped;
+		}
+		int[] dgNumbers = { 19, 20 };
+		int[] indices = { residencePermitIndexI, residencePermitIndexII };
+		for (int position = 0; position < dgNumbers.length; position++) {
+			int dgNumber = dgNumbers[position];
+			int index = indices[position];
+			boolean present = PersonalizationHelper.hasResidencePermitDataGroup(currentPerso, dgNumber);
+			boolean ok;
+			if (!residencePermitShown) {
+				ok = !present || PersonalizationHelper.removeResidencePermitDataGroup(currentPerso, dgNumber);
+			} else {
+				String text = valueFields[index].getText();
+				if (present && text.equals(originalValues[index])) {
+					continue; // unchanged and already there
+				}
+				ok = PersonalizationHelper.setResidencePermitDataGroup(currentPerso, dgNumber, text);
+			}
+			if (!ok) {
+				skipped.add(FIELDS[index][0].replace("\n", " "));
 			}
 		}
 		return skipped;
@@ -941,6 +1153,14 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (placePanel != null && !placePanel.isDisposed()) {
 			placePanel.revert();
 		}
+		// The row reverts to the profile's content, whatever the discarded edit did to the document type.
+		residencePermitShown = currentPerso != null
+				&& (PersonalizationHelper.hasResidencePermitDataGroup(currentPerso, 19)
+						|| PersonalizationHelper.hasResidencePermitDataGroup(currentPerso, 20));
+		residencePermitStructureChanged = false;
+		documentTypeBeforeChange = docTypeFieldIndex < 0 ? ""
+				: valueFields[docTypeFieldIndex].getText().trim().toUpperCase();
+		applyResidencePermitVisibility();
 		// The fields hold the loaded values again, so the verdict of the discarded edit is dropped and the
 		// profile's own values are judged anew.
 		validateAllFields();
@@ -963,6 +1183,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (placePanel != null && !placePanel.isDisposed()) {
 			placePanel.rebaseline();
 		}
+		residencePermitStructureChanged = false;
 		resetChangeStatus();
 	}
 
@@ -1096,7 +1317,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	/** @return {@code true} if at least one value has been changed since it was loaded. */
 	@Override
 	public boolean isDirty() {
-		return dirty;
+		// Adding or removing the residence-permit data groups is a change of its own: their text may well
+		// be empty on both sides, and it still has to be saved.
+		return dirty || residencePermitStructureChanged;
 	}
 
 	/**
@@ -1130,6 +1353,11 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			return new AndChecker(new UpperCaseChecker(), new Din91379Checker(Din91379CharacterSet.B));
 		} else if (OrderedFileList.FID_DG18.equals(fid)) {
 			return new HexChecker();
+		} else if (OrderedFileList.FID_DG19.equals(fid) || OrderedFileList.FID_DG20.equals(fid)) {
+			// Free text by TR-03110, but written in capitals on the card, so the uppercase rule applies,
+			// though only where there is text: both data groups may well be empty (regularly so for the document
+			// types AF and AS), and an empty one is a state of its own, not a mistake.
+			return new OptionalChecker(new UpperCaseChecker());
 		}
 		return null; // DG17: set of structured places, no single value field to check
 	}

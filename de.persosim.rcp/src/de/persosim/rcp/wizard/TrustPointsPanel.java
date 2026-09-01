@@ -274,8 +274,8 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.OPEN);
 		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_TRUST_POINTS);
 		fileDialog.setText("Import CVCA certificate");
-		fileDialog.setFilterExtensions(new String[] { "*.cvcert", "*.*" });
-		fileDialog.setFilterNames(new String[] { "CV certificate files (*.cvcert)", "All files (*.*)" });
+		fileDialog.setFilterExtensions(new String[] { "*.cvcert", PersoSimFileDialog.ALL_FILES_PATTERN });
+		fileDialog.setFilterNames(new String[] { "CV certificate files (*.cvcert)", PersoSimFileDialog.ALL_FILES_NAME });
 		String selection = fileDialog.openDlg();
 		if (selection == null) {
 			return;
@@ -315,8 +315,8 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		PersoSimFileDialog fileDialog = new PersoSimFileDialog(getShell(), SWT.SAVE);
 		fileDialog.setPathMemory(PersoSimFileDialog.MEMORY_TRUST_POINTS);
 		fileDialog.setText("Save trust anchor");
-		fileDialog.setFilterExtensions(new String[] { "*.cvcert", "*.*" });
-		fileDialog.setFilterNames(new String[] { "CV certificate files (*.cvcert)", "All files (*.*)" });
+		fileDialog.setFilterExtensions(new String[] { "*.cvcert", PersoSimFileDialog.ALL_FILES_PATTERN });
+		fileDialog.setFilterNames(new String[] { "CV certificate files (*.cvcert)", PersoSimFileDialog.ALL_FILES_NAME });
 		fileDialog.setOverwrite(true);
 		String selection = fileDialog.openDlg();
 		if (selection == null) {

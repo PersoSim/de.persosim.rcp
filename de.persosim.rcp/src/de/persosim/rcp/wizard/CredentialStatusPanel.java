@@ -180,22 +180,25 @@ public class CredentialStatusPanel extends Composite {
 		PersoSim sim = runningSim();
 		MasterFile counterSource = counterSource(simulationRunning, sim == null ? null : sim.getMasterFile(),
 				profileMasterFile);
-		if (profileMasterFile == null && counterSource == null) {
+		if (counterSource == null) {
+			// counterSource(...) falls back to the profile's master file, so null here means there is
+			// neither a running simulation nor a profile, and nothing to show.
 			return Status.EMPTY;
 		}
 		// The perso argument of the counter getters is unused. Only the MasterFile matters. "Reset Counter" is
 		// the PUK's own reset retry counter, i.e. how often the PUK may still be used. The simulator
 		// decrements it on the addressed object (PinProtocol).
 		return new Status(
-				profileMasterFile == null ? null
-						: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_PIN),
-				profileMasterFile == null ? null
-						: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_CAN),
-				profileMasterFile == null ? null
-						: ProfileHelper.getPasswordFromMasterFile(profileMasterFile, Tr03110.ID_PUK),
-				counterSource == null ? null : ProfileHelper.getPinRetryCounterFromMasterFile(counterSource, null),
-				counterSource == null ? null
-						: ProfileHelper.getResetRetryCounterFromMasterFile(counterSource, null, Tr03110.ID_PUK));
+				passwordOrNull(profileMasterFile, Tr03110.ID_PIN),
+				passwordOrNull(profileMasterFile, Tr03110.ID_CAN),
+				passwordOrNull(profileMasterFile, Tr03110.ID_PUK),
+				ProfileHelper.getPinRetryCounterFromMasterFile(counterSource, null),
+				ProfileHelper.getResetRetryCounterFromMasterFile(counterSource, null, Tr03110.ID_PUK));
+	}
+
+	/** The password from the master file, or {@code null} when there is no profile master file. */
+	private static String passwordOrNull(MasterFile masterFile, byte passwordId) {
+		return masterFile == null ? null : ProfileHelper.getPasswordFromMasterFile(masterFile, passwordId);
 	}
 
 	/**

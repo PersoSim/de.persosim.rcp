@@ -227,6 +227,21 @@ Label.logWarn {
     color: #ffd43b;
 }
 
+/* The text of a check result, one rule per state so each colour can be set on its own. Black would be
+   unreadable on the dark surface, so these carry the scheme's ordinary text colour; the state itself is
+   told by the symbol in front of the text. */
+Label.findingOk {
+    color: #e8e8e8;
+}
+
+Label.findingWarning {
+    color: #e8e8e8;
+}
+
+Label.findingError {
+    color: #e8e8e8;
+}
+
 Label.logError {
     color: #ff6b6b;
 }

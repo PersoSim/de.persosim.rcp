@@ -1091,7 +1091,14 @@ public class ProcessWizard {
 	 *
 	 * @param failed whether the last check failed
 	 */
-	private void setTechnologyCheckFailed(boolean failed) {
+	/**
+	 * Marks or unmarks the technology step because its checks failed or pass again. Public because
+	 * the configuration panels report each new verdict of their own (the "Check" button, a device that
+	 * was just paired): a mark set by a failed start check has to go as soon as the cause is gone.
+	 *
+	 * @param failed whether something known to prevent the simulation from starting was found
+	 */
+	public void setTechnologyCheckFailed(boolean failed) {
 		technologyCheckFailed = failed;
 		applyTechnologyConfigState();
 	}

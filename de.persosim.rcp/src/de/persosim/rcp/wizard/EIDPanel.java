@@ -26,11 +26,15 @@ import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.logging.tags.LogTag;
+import org.osgi.framework.Bundle;
 
-import de.persosim.driver.connector.ui.dialogs.PersoSimFileDialog;
 import de.persosim.driver.connector.ui.checkers.ValidatedInput;
+import de.persosim.driver.connector.ui.dialogs.PersoSimFileDialog;
 import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
-import de.persosim.driver.connector.ui.theme.ThemeColors;
+import de.persosim.simulator.cardobjects.CardObjectIdentifier;
+import de.persosim.simulator.cardobjects.DedicatedFileIdentifier;
+import de.persosim.simulator.cardobjects.ElementaryFile;
+import de.persosim.simulator.cardobjects.FileIdentifier;
 import de.persosim.simulator.checkers.AndChecker;
 import de.persosim.simulator.checkers.Din91379CharacterSet;
 import de.persosim.simulator.checkers.Din91379Checker;
@@ -41,12 +45,8 @@ import de.persosim.simulator.checkers.IcaoStringChecker;
 import de.persosim.simulator.checkers.LengthChecker;
 import de.persosim.simulator.checkers.MultiLengthChecker;
 import de.persosim.simulator.checkers.OptionalChecker;
-import de.persosim.simulator.checkers.ValueChecker;
 import de.persosim.simulator.checkers.UpperCaseChecker;
-import de.persosim.simulator.cardobjects.CardObjectIdentifier;
-import de.persosim.simulator.cardobjects.DedicatedFileIdentifier;
-import de.persosim.simulator.cardobjects.ElementaryFile;
-import de.persosim.simulator.cardobjects.FileIdentifier;
+import de.persosim.simulator.checkers.ValueChecker;
 import de.persosim.simulator.exception.AccessDeniedException;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.DefaultPersonalization;
@@ -56,7 +56,6 @@ import de.persosim.simulator.perso.mapper.CommunityIdMapper;
 import de.persosim.simulator.perso.mapper.IcaoCountryList;
 import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.tlv.ConstructedTlvDataObject;
-import org.osgi.framework.Bundle;
 import de.persosim.simulator.tlv.PrimitiveTlvDataObject;
 import de.persosim.simulator.tlv.TlvConstants;
 import de.persosim.simulator.tlv.TlvDataObject;
@@ -76,6 +75,7 @@ import de.persosim.simulator.utils.HexString;
  */
 public class EIDPanel extends Composite implements ProfileSectionPanel {
 
+	private static final String RIGHT_PANEL = "rightPanel";
 	/** Width of a single value block. */
 	private static final int VALUE_WIDTH = 140;
 	/** Width of a whole field block (header + value). */
@@ -114,9 +114,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** The Document Type (DG1) "Types" dropdown: each entry is {@code {code, description (tooltip)}}. */
 	private static final String[][] DOC_TYPES = {
-			{ "AF", "Residence Permit" },
-			{ "AR", "Residence Permit" },
-			{ "AS", "Residence Permit" },
+			{ "AF", RESIDENCE_PERMIT_TYPE },
+			{ "AR", RESIDENCE_PERMIT_TYPE },
+			{ "AS", RESIDENCE_PERMIT_TYPE },
 			{ "ID", "nPA" },
 			{ "UB", "eID card for union citizens" } };
 
@@ -187,7 +187,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 */
 	public EIDPanel(Composite parent) {
 		super(parent, SWT.NONE);
-		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 
 		GridLayout panelLayout = new GridLayout(1, false);
 		panelLayout.marginWidth = 0;
@@ -209,7 +209,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		frame.setLayout(frameLayout);
 
 		content = new Composite(frame, SWT.NONE);
-		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		content.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		GridLayout layout = new GridLayout(3, true);
 		// Minimal spacing so more fits before scrollbars are needed.
@@ -274,8 +274,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			// BSI TR-03127: the notes of a residence permit, free text, as shown in the card's notes field.
 			tooltip += "\nResidence permit (eAT) only: the notes printed on the card";
 		} else if (OrderedFileList.FID_DG20.equals(FIELDS[index][1])) {
-			tooltip += "\nResidence permit (eAT) only: the notes that do not fit on the card"
-					+ "\n(the supplementary sheet)";
+			tooltip += "\nResidence permit (eAT) only: the notes that do not fit on the card\n(the supplementary sheet)";
 		}
 		fieldGroup.setToolTipText(tooltip);
 		// A field-level frame: same colour as the section title, but not bold (see css/default.css).
@@ -351,15 +350,11 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 		valueFields[index] = value;
 
-		// Validation message, shown below the value only while a checker rejects the input.
-		Label warning = new Label(fieldGroup, SWT.WRAP);
-		warning.setForeground(ThemeColors.color(getDisplay(), ThemeColors.Key.MESSAGE_ERROR));
+		// Validation message, shown below the value only while a checker rejects the input, prefixed
+		// with the symbol of the result (see ValidatedInput.createFinding).
 		GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		warningData.widthHint = VALUE_WIDTH;
-		warningData.exclude = true;
-		warning.setLayoutData(warningData);
-		warning.setVisible(false);
-		fieldWarnings[index] = warning;
+		fieldWarnings[index] = ValidatedInput.createFinding(fieldGroup, warningData);
 		return fieldGroup;
 	}
 
@@ -375,7 +370,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		gd.exclude = true;
 		placePanel.setLayoutData(gd);
 		placePanel.setVisible(false);
-		placePanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		placePanel.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		placePanel.setChangeListener(this::onPlaceChanged);
 	}
 
@@ -388,7 +383,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 */
 	private void createMunicipalityButtons(Composite fieldBlock, int index) {
 		municipalityButtons = new Composite(fieldBlock, SWT.NONE);
-		municipalityButtons.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		municipalityButtons.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridData gd = new GridData(SWT.FILL, SWT.TOP, true, false);
 		gd.exclude = true;
 		municipalityButtons.setLayoutData(gd);
@@ -961,35 +956,40 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 */
 	@Override
 	public List<String> applyChangesToPerso() {
-		List<String> skipped = new ArrayList<>();
-		if (currentPerso == null) {
-			return skipped;
-		}
-		DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
-				HexString.toByteArray(DefaultPersonalization.AID_EID));
-		for (int i = 0; i < valueFields.length; i++) {
-			if (i == placeFieldIndex) {
-				if (placePanel != null && placePanel.isDirty() && !writeBackPlace(dfApplEID)) {
-					skipped.add(FIELDS[i][0].replace("\n", " "));
-				}
-				continue;
-			}
-			if (i == residencePermitIndexI || i == residencePermitIndexII) {
-				continue; // written below: they may have to be created or removed, not just filled
-			}
-			if (valueFields[i] == null || valueFields[i].isDisposed()) {
-				continue;
-			}
-			String current = valueFields[i].getText();
-			if (current.equals(originalValues[i])) {
-				continue; // unchanged
-			}
-			if (!writeBackField(i, current, dfApplEID)) {
-				skipped.add(FIELDS[i][0].replace("\n", " "));
-			}
-		}
-		skipped.addAll(writeBackResidencePermit());
-		return skipped;
+	    List<String> skipped = new ArrayList<>();
+	    if (currentPerso == null) {
+	        return skipped;
+	    }
+
+	    DedicatedFileIdentifier dfApplEID = new DedicatedFileIdentifier(
+	            HexString.toByteArray(DefaultPersonalization.AID_EID));
+
+	    for (int i = 0; i < valueFields.length; i++) {
+	        // Special handling for the place field
+	        if (i == placeFieldIndex) {
+	            if (placePanel != null && placePanel.isDirty() && !writeBackPlace(dfApplEID)) {
+	                skipped.add(FIELDS[i][0].replace("\n", " "));
+	            }
+	        } else if (i == residencePermitIndexI || i == residencePermitIndexII) {
+	            // Residence permit fields are handled separately
+	            // Nothing to do here in this loop
+	        } else if (valueFields[i] == null || valueFields[i].isDisposed()) {
+	            // Skip if the field widget is not available or already disposed
+	            // Nothing to do here
+	        } else {
+	            String current = valueFields[i].getText();
+
+	            // Only process if the value has changed
+	            if (!current.equals(originalValues[i]) && !writeBackField(i, current, dfApplEID)) {
+	                    skipped.add(FIELDS[i][0].replace("\n", " "));
+	                }
+
+	        }
+	    }
+
+	    skipped.addAll(writeBackResidencePermit());
+
+	    return skipped;
 	}
 
 	/**
@@ -1376,16 +1376,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			return FieldCheckResult.OK; // no validation configured for this field
 		}
 		FieldCheckResult result = checker.check(value.getText());
-		Label warning = fieldWarnings[index];
-		if (warning != null && !warning.isDisposed()) {
-			String reason = result.getReason();
-			boolean show = !reason.isEmpty();
-			warning.setText(reason);
-			warning.setToolTipText(show ? reason : null);
-			warning.setVisible(show);
-			((GridData) warning.getLayoutData()).exclude = !show;
-			warning.getParent().requestLayout();
-		}
+		ValidatedInput.showFinding(fieldWarnings[index], result.getReason(), result.getState());
 		ValidatedInput.applyStateColours(value, result.getState());
 		return result;
 	}
@@ -1411,13 +1402,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			// Drop a red/yellow highlight together with the message.
 			ValidatedInput.applyFieldColours(value, editing);
 		}
-		Label warning = fieldWarnings[index];
-		if (warning != null && !warning.isDisposed()) {
-			warning.setText("");
-			warning.setToolTipText(null);
-			warning.setVisible(false);
-			((GridData) warning.getLayoutData()).exclude = true;
-		}
+		ValidatedInput.showFinding(fieldWarnings[index], "", null);
 	}
 
 	/** @return {@code true} if the field has a checker that currently reports an ERROR (red). */

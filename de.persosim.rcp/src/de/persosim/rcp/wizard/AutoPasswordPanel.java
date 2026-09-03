@@ -34,8 +34,13 @@ import de.persosim.simulator.protocols.Tr03110;
  * persists the entered value in the preferences and can pre-fill the value from the selected
  * personalization.
  * <p>
- * Extracted from {@code Simulation} into its own widget. It is created and positioned by
- * {@code Simulation} at the same place (top of the left side).
+ * "Automatic Input" may be switched at any time, a running simulation included, and takes effect at once
+ * (see {@link #onAutomaticInputToggled()}): switched on it answers a request that is already waiting and
+ * arms the answer for the ones to come, switched off the next request waits for the user again. Which
+ * password is asked for stays the scenario's decision throughout (see {@link #setPrompt(String)}), and the
+ * OK button follows the checkbox: when it is checked, there is nothing to press it for.
+ * <p>
+ * Created and positioned by {@code Simulation} (top of the left side).
  */
 public class AutoPasswordPanel extends Composite {
 
@@ -195,10 +200,9 @@ public class AutoPasswordPanel extends Composite {
 		// Validation message below the input row. Its line is reserved permanently (no exclude), so the
 		// panel is one line taller and the "Automatic Input" row below stays fully readable when a
 		// message appears and is not pushed out of the area.
-		passwordWarning = new Label(inputBlock, SWT.WRAP);
+		passwordWarning = ValidatedInput.createFinding(inputBlock,
+				new GridData(SWT.FILL, SWT.TOP, true, false), true);
 		passwordWarning.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
-		passwordWarning.setForeground(ThemeColors.color(getDisplay(), ThemeColors.Key.MESSAGE_ERROR));
-		passwordWarning.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		// Validate on every change, also on the programmatic pre-fill.
 		passwordText.addListener(SWT.Modify, e -> validatePassword());
@@ -210,9 +214,10 @@ public class AutoPasswordPanel extends Composite {
 		automaticInputCheckbox.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		automaticInputCheckbox
 				.setToolTipText("Enable automatic input of the appropriate password (PIN, PUK, or CAN).");
-		// With automatic input the password is answered without the user, so OK is not needed.
+		// May be switched during a running simulation and takes effect immediately (see
+		// onAutomaticInputToggled).
 		automaticInputCheckbox
-				.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> updateOkButtonEnablement()));
+				.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> onAutomaticInputToggled()));
 
 		// The CHAT of the running authentication, below the checkbox: the same text the reader shows
 		// ("Terminal type: AT" / "Requested access rights: 000513FF00", a line each). Its height is
@@ -306,10 +311,10 @@ public class AutoPasswordPanel extends Composite {
 	}
 
 	/**
-	 * "OK" saves the entered password and, while the workflow waits for one, submits it. It is
-	 * therefore enabled whenever the user may enter a password at all, also before the workflow asks
-	 * for one, but not with "Automatic Input" checked, where the value is answered without the user,
-	 * nor for a reader type without password entry.
+	 * "OK" saves the entered password and, while the workflow waits for one, submits it. Its enablement
+	 * follows the "Automatic Input" checkbox: checked, the value is answered without the user and OK is
+	 * disabled. Unchecked, it is enabled, also before the workflow asks for anything, since OK saves as
+	 * well. A reader type without password entry has no entry at all, hence no enabled OK either.
 	 */
 	private void updateOkButtonEnablement() {
 		if (okButton == null || okButton.isDisposed()) {
@@ -463,9 +468,27 @@ public class AutoPasswordPanel extends Composite {
 	 *         asks for one.
 	 */
 	private boolean isEntryAllowed() {
-		boolean automaticInput = automaticInputCheckbox != null && !automaticInputCheckbox.isDisposed()
+		return entryAllowed(isStandardReader(), isAutomaticInput());
+	}
+
+	/**
+	 * The rule behind the OK button, as a decision: entry belongs to the Standard Reader, and with
+	 * "Automatic Input" checked the value is answered without the user, so there is nothing to press OK
+	 * for. Independent of a running request, because OK saves a password before the workflow asks for one
+	 * as well.
+	 *
+	 * @param standardReader whether the Standard Reader is selected
+	 * @param automaticInput whether "Automatic Input" is checked
+	 * @return whether the user may enter and submit a password
+	 */
+	static boolean entryAllowed(boolean standardReader, boolean automaticInput) {
+		return standardReader && !automaticInput;
+	}
+
+	/** @return whether "Automatic Input" is checked, i.e. a request is answered without the user */
+	private boolean isAutomaticInput() {
+		return automaticInputCheckbox != null && !automaticInputCheckbox.isDisposed()
 				&& automaticInputCheckbox.getSelection();
-		return isStandardReader() && !automaticInput;
 	}
 
 	/** @return whether the Standard Reader is selected, i.e. this panel's password is used at all */
@@ -564,9 +587,7 @@ public class AutoPasswordPanel extends Composite {
 		passwordState = result.getState();
 
 		if (passwordWarning != null && !passwordWarning.isDisposed()) {
-			String reason = result.getReason();
-			passwordWarning.setText(reason);
-			passwordWarning.setToolTipText(reason.isEmpty() ? null : reason);
+			ValidatedInput.showFinding(passwordWarning, result.getReason(), result.getState());
 			passwordWarning.getParent().layout(true, true);
 			// Let the panel (and with it the surrounding page) grow should the message wrap.
 			requestLayout();
@@ -690,45 +711,103 @@ public class AutoPasswordPanel extends Composite {
 	}
 
 	/**
-	 * Pre-fills the input field with the PIN/CAN/PUK value of the selected
-	 * personalization that matches the requested prompt. Only applies when
-	 * "Automatic Input" is checked. No-op when no profile is selected, the prompt
-	 * type cannot be determined, the value is unavailable, or a Change PIN process
-	 * is in progress (the user is dealing with a new PIN, so the stored value must
-	 * never be filled in).
+	 * Arms the automatic answer for the requests to come: the reader returns it from {@code getPin()}
+	 * directly, without the user pressing OK (same behaviour for Remote IFD and Virtual PCSC). Any
+	 * armed value is dropped first, so this also disarms it.
 	 *
-	 * @param prompt the reader's prompt text, e.g. "Enter PIN" / "Enter CAN" /
-	 *               "Enter PUK"
+	 * @param prompt the reader's prompt text, e.g. "Enter PIN" / "Enter CAN" / "Enter PUK"
 	 */
 	private void prefill(String prompt) {
-		// Reset any pending automatic answer. It is re-armed below only when
-		// applicable.
+		// Reset any pending automatic answer. It is re-armed below only when applicable.
 		wizard.getReaderPart().setAutomaticPassword(null);
+		String value = automaticAnswer(prompt);
+		if (value != null) {
+			wizard.getReaderPart().setAutomaticPassword(value);
+		}
+	}
+
+	/**
+	 * The answer "Automatic Input" gives to the given prompt. This is the one place that decides it, used
+	 * both for arming the answer of the next request and for answering one that is already waiting.
+	 * <p>
+	 * Nothing is answered without "Automatic Input", without a profile, for a prompt whose type cannot be
+	 * determined, or during a Change PIN process resp. for a prompt asking for a *new* password: the user
+	 * is dealing with a new PIN there, and a stored value must never be submitted for it (the PIN
+	 * Management CHAT is recognised through the reader, the new-PIN prompts through "NEW").
+	 *
+	 * @param prompt the reader's prompt text
+	 * @return the value to submit, or {@code null} where nothing may be answered automatically
+	 */
+	private String automaticAnswer(String prompt) {
 		Personalization perso = wizard.getSelectedPerso();
-		if (passwordText == null || passwordText.isDisposed() || perso == null || prompt == null) {
-			return;
+		if (passwordText == null || passwordText.isDisposed() || perso == null) {
+			return null;
 		}
-		if (automaticInputCheckbox == null || automaticInputCheckbox.isDisposed()
-				|| !automaticInputCheckbox.getSelection()) {
-			return;
-		}
-		// Never pre-fill anything during a Change PIN process: the PIN Management CHAT
-		// (current-PIN entry) is detected via the reader, the new-PIN prompts via
-		// "NEW".
-		if (wizard.isPinManagementRequested()) {
-			return;
-		}
-		if (asksForNewPassword(prompt) || passwordTypeOf(prompt) == PasswordType.UNKNOWN) {
-			return;
+		if (!answersAutomatically(isAutomaticInput(), wizard.isPinManagementRequested(), prompt)) {
+			return null;
 		}
 		// Exactly the value shown in the field (put there for the requested type by setPrompt or picked
 		// by the user), so the automatic answer and OK always submit the same thing.
 		String value = passwordText.getText().trim();
-		if (!value.isEmpty()) {
-			// Automatic Input + verify: provide the value so getPin() returns it directly,
-			// without the user pressing OK (same behaviour for Remote IFD and Virtual
-			// PCSC).
-			wizard.getReaderPart().setAutomaticPassword(value);
+		return value.isEmpty() ? null : value;
+	}
+
+	/**
+	 * Whether "Automatic Input" answers the given prompt at all, as a decision of its own: only when it is
+	 * switched on, only for a prompt naming one of the three passwords, and never for a new password:
+	 * during a Change PIN process the user is dealing with a PIN that is not stored anywhere, so nothing
+	 * may be submitted for it.
+	 *
+	 * @param automaticInput          whether "Automatic Input" is checked
+	 * @param pinManagementRequested  whether a Change PIN process is running
+	 * @param prompt                  the reader's prompt text
+	 * @return whether an answer is given without the user
+	 */
+	static boolean answersAutomatically(boolean automaticInput, boolean pinManagementRequested, String prompt) {
+		if (!automaticInput || pinManagementRequested || prompt == null) {
+			return false;
 		}
+		return !asksForNewPassword(prompt) && passwordTypeOf(prompt) != PasswordType.UNKNOWN;
+	}
+
+	/**
+	 * Switched during a running simulation (the purpose of the checkbox), the new setting has to
+	 * take effect at once:
+	 * <ul>
+	 * <li>switched on: the answer is armed for the requests to come and a request that is
+	 * already waiting is answered right away. The armed value cannot reach that one (the reader
+	 * consumes it when a request starts), so without this the simulation would stand still with
+	 * a disabled OK button.</li>
+	 * <li>switched off: the armed value is dropped, so the next request waits for the user
+	 * again.</li>
+	 * </ul>
+	 * Which password is asked for stays the scenario's decision either way (see {@link #setPrompt}), and the
+	 * OK button follows the checkbox.
+	 */
+	private void onAutomaticInputToggled() {
+		updateOkButtonEnablement();
+		if (!isAutomaticInput()) {
+			wizard.getReaderPart().setAutomaticPassword(null);
+			return;
+		}
+		prefill(lastPrompt);
+		answerPendingRequestAutomatically();
+	}
+
+	/**
+	 * Answers a request the reader is already waiting for, the same way OK does. Used when "Automatic
+	 * Input" is switched on while a password is awaited. Does nothing where the automatic input may not
+	 * answer this prompt at all (a new PIN, an unknown type, no value).
+	 */
+	private void answerPendingRequestAutomatically() {
+		if (!attentionRequested) {
+			return;
+		}
+		String value = automaticAnswer(lastPrompt);
+		if (value == null) {
+			return;
+		}
+		clearAttention();
+		wizard.submitStandardReaderPassword(value);
 	}
 }

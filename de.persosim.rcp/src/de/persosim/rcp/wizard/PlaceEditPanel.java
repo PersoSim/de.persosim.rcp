@@ -263,14 +263,11 @@ public class PlaceEditPanel extends Composite {
 		field.setLayoutData(fieldData);
 		field.addListener(SWT.Modify, e -> onUserEdit());
 
-		// Validation message, shown below the field only while its checker rejects the input.
-		Label warning = new Label(cell, SWT.WRAP);
-		warning.setForeground(ThemeColors.color(getDisplay(), ThemeColors.Key.MESSAGE_ERROR));
+		// Validation message, shown below the field only while its checker rejects the input, prefixed
+		// with the symbol of the result (see ValidatedInput.createFinding).
 		GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		warningData.widthHint = width;
-		warningData.exclude = true;
-		warning.setLayoutData(warningData);
-		warning.setVisible(false);
+		Label warning = ValidatedInput.createFinding(cell, warningData);
 		if (checker != null) {
 			validatedFields.add(new ValidatedField(field, checker, warning));
 		}
@@ -829,15 +826,7 @@ public class PlaceEditPanel extends Composite {
 		FieldCheckResult result = active ? validated.checker.check(field.getText()) : FieldCheckResult.OK;
 		String reason = result.getReason();
 		boolean show = active && !reason.isEmpty();
-		Label warning = validated.warning;
-		if (warning != null && !warning.isDisposed()) {
-			warning.setText(show ? reason : "");
-			warning.setToolTipText(show ? reason : null);
-			warning.setVisible(show);
-			if (warning.getLayoutData() instanceof GridData gd) {
-				gd.exclude = !show;
-			}
-		}
+		ValidatedInput.showFinding(validated.warning, show ? reason : "", result.getState());
 		if (!active) {
 			return; // keep the read-only background applied by setEditableStyle
 		}

@@ -292,6 +292,12 @@ public class TechnologySelection extends Composite {
 		if (activeConfiguration != null) {
 			activeConfiguration.setValidationListener(this::reportConfigurationValidity);
 		}
+		// Every fresh verdict of the shown technology reaches the flow bar: pressing "Check" and a change
+		// of state (a device paired, a certificate deleted) clear a mark whose cause is gone, and set one
+		// when a check starts failing.
+		if (activeConfiguration instanceof CheckableTechnology checkable) {
+			checkable.setCheckResultListener(ready -> wizard.setTechnologyCheckFailed(!ready));
+		}
 		reportConfigurationValidity();
 
 		// The freshly built widgets are styled by the SWT.Skin hook (see ThemeApplier.installDialogStyling),

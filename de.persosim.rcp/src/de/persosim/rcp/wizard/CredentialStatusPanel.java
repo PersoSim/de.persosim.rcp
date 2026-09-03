@@ -38,6 +38,7 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
  */
 public class CredentialStatusPanel extends Composite {
 
+	private static final String RIGHT_PANEL = "rightPanel";
 	/** Placeholder shown when a value/counter is not available (e.g. simulator not running). */
 	private static final String NOT_SET = "";
 	/** Fixed width of the counter column. */
@@ -57,7 +58,9 @@ public class CredentialStatusPanel extends Composite {
 	 * PIN/CAN/PUK values; {@code null} means "no profile selected" and the panel stays empty.
 	 */
 	private Personalization perso;
-	/** Name of the running profile, used in the "profile no longer usable" warning. */
+	/** Title of the report shown once the PUK is used up. */
+	private static final String PROFILE_UNUSABLE_TITLE = "Profile no longer usable";
+	/** Name of the running profile, used in the "profile no longer usable" report. */
 	private String profileName = "";
 	/** {@code true} while the PUK/reset-counter-exhausted warning has already been shown (re-arms at &gt; 0). */
 	private boolean pukExhaustedWarned;
@@ -78,7 +81,7 @@ public class CredentialStatusPanel extends Composite {
 
 	public CredentialStatusPanel(Composite parent, int style) {
 		super(parent, style);
-		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 
 		GridLayout outerLayout = new GridLayout(1, false);
 		outerLayout.marginWidth = 0;
@@ -257,8 +260,9 @@ public class CredentialStatusPanel extends Composite {
 	}
 
 	/**
-	 * Shows a one-time warning when the PUK's reset counter has reached 0: the PUK is then used up and the
-	 * profile can no longer be unblocked. The warning re-arms once the counter is above 0 (or absent) again.
+	 * Reports once that the PUK's reset counter has reached 0: the PUK is then used up, the PIN cannot be
+	 * unblocked and the profile is at the end of its life. The report re-arms once the counter is
+	 * above 0 (or absent) again, i.e. for the next profile.
 	 *
 	 * @param pukResetCounter the current PUK reset counter, or {@code null} if the profile has none
 	 */
@@ -266,15 +270,28 @@ public class CredentialStatusPanel extends Composite {
 		if (pukResetCounter != null && pukResetCounter == 0) {
 			if (!pukExhaustedWarned) {
 				pukExhaustedWarned = true;
-				String name = (profileName == null || profileName.isBlank()) ? "the selected profile"
-						: "'" + profileName + "'";
-				ThemedMessageDialog.openWarning(getShell(), "Profile no longer usable",
-						"The PUK reset counter of profile " + name + " has reached 0.\n\n"
-								+ "This profile can no longer be used.");
+				ThemedMessageDialog.openError(getShell(), PROFILE_UNUSABLE_TITLE, profileUnusableMessage(
+						perso == null ? null : perso.getClass().getSimpleName(), profileName));
 			}
 		} else {
 			pukExhaustedWarned = false;
 		}
+	}
+
+	/**
+	 * Builds the report message: the counter has reached 0, and which profile is at its end. The profile is
+	 * named as the Retrieved Data header names it: the class stored in the {@code .perso} file followed by the
+	 * file name, e.g. {@code Profile12 (Profile12.perso)}, or generically where neither is known.
+	 *
+	 * @param className the profile class's simple name, may be {@code null}
+	 * @param fileName  the profile file's name, may be {@code null}
+	 * @return the message of the report
+	 */
+	static String profileUnusableMessage(String className, String fileName) {
+		String label = RetrievedDataPanel.profileLabel(className, fileName);
+		return "The reset counter of the PUK has reached 0.\n\n"
+				+ "The PUK is used up, so the PIN cannot be unblocked any more: the selected profile "
+				+ (label.isEmpty() ? "" : "'" + label + "' ") + "can no longer be used.";
 	}
 
 	private void onSimulatorEvent() {
@@ -315,7 +332,7 @@ public class CredentialStatusPanel extends Composite {
 	 */
 	private Text createRow(String name, String counterLabel) {
 		Composite row = new Composite(frame, SWT.NONE);
-		row.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		row.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		row.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		GridLayout rowLayout = new GridLayout(2, false);
 		rowLayout.horizontalSpacing = 20;
@@ -329,7 +346,7 @@ public class CredentialStatusPanel extends Composite {
 		} else {
 			lastCounter = null;
 			Composite spacer = new Composite(row, SWT.NONE);
-			spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+			spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 			GridData spacerData = new GridData(SWT.LEFT, SWT.TOP, false, false);
 			spacerData.widthHint = COUNTER_COLUMN_WIDTH;
 			// An empty Composite is 64x64 by default. Without this its height would inflate the row and
@@ -343,7 +360,7 @@ public class CredentialStatusPanel extends Composite {
 	/** Builds a labelled read-only text field inside a cell of the row. */
 	private Text createReadOnlyField(Composite row, String label, boolean grab) {
 		Composite cell = new Composite(row, SWT.NONE);
-		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridData cellData = grab ? new GridData(SWT.FILL, SWT.TOP, true, false)
 				: new GridData(SWT.LEFT, SWT.TOP, false, false);
 		if (!grab) {

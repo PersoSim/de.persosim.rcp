@@ -416,14 +416,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		FieldCheckResult result = field.checker.check(field.value.getText());
 		String reason = result.getReason();
 		boolean show = !reason.isEmpty();
-		if (field.warning != null && !field.warning.isDisposed()) {
-			field.warning.setText(reason);
-			field.warning.setToolTipText(show ? reason : null);
-			field.warning.setVisible(show);
-			if (field.warning.getLayoutData() instanceof GridData gd) {
-				gd.exclude = !show;
-			}
-		}
+		ValidatedInput.showFinding(field.warning, reason, result.getState());
 		ValidatedInput.applyStateColours(field.value, result.getState());
 		return result;
 	}
@@ -433,14 +426,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 			// Drop a red/yellow highlight together with the message.
 			ValidatedInput.applyFieldColours(field.value, editing);
 		}
-		if (field.warning != null && !field.warning.isDisposed()) {
-			field.warning.setText("");
-			field.warning.setToolTipText(null);
-			field.warning.setVisible(false);
-			if (field.warning.getLayoutData() instanceof GridData gd) {
-				gd.exclude = true;
-			}
-		}
+		ValidatedInput.showFinding(field.warning, "", null);
 	}
 
 	/**
@@ -600,12 +586,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		}
 		valueText.setLayoutData(valueData);
 
-		Label warning = new Label(cell, SWT.WRAP);
-		warning.setForeground(ThemeColors.color(getDisplay(), ThemeColors.Key.MESSAGE_ERROR));
-		GridData warningData = new GridData(SWT.FILL, SWT.TOP, true, false);
-		warningData.exclude = true;
-		warning.setLayoutData(warningData);
-		warning.setVisible(false);
+		// The reason with the symbol of the result in front of it (see ValidatedInput.createFinding).
+		Label warning = ValidatedInput.createFinding(cell, new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		CredentialField field = new CredentialField(passwordId, label, counter, fieldLabel, valueText, warning, checker);
 		fields.add(field);

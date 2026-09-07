@@ -325,19 +325,29 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 			ensureEfCardAccess(mf);
 			new SecInfoFileUpdater(null, new FileIdentifier(FID_CARD_ACCESS), SecInfoPublicity.PUBLIC).execute(perso);
 		}
+		// The publicity level of a file has to match the condition under which it may be read, as built by
+		// ensureEfCardSecurity/ensureEfChipSecurity below and by AbstractProfile for every shipped profile:
+		// EF.CardSecurity is readable after ANY Terminal Authentication and therefore gets the AUTHENTICATED
+		// set, while EF.ChipSecurity is reserved for an IS or an AT holding the privileged bit and therefore
+		// gets the PRIVILEGED one. This also puts the EIDSecurityInfo with the hashes of the eID data groups
+		// into EF.ChipSecurity only: NpaProtocol emits it at PRIVILEGED, and TR-03110 has it in that file
+		// alone, because hashes over data groups with little entropy (date of birth, community id) can be
+		// brute-forced and must not be open to every authenticated terminal.
+		// Do not swap these two levels: the strictly guarded file would then carry the less privileged
+		// content, and an ordinary AT could read the privileged CA key and those hashes.
 		try {
 			if (updateCardSecurity) {
 				ensureEfCardSecurity(mf);
 				SecInfoCmsBuilder builder = new SecInfoCmsBuilder(Files.readAllBytes(Paths.get(dsCert)),
 						Files.readAllBytes(Paths.get(dsKey)), dsAlgo);
-				new SignedSecInfoFileUpdater(null, new FileIdentifier(FID_CARD_SECURITY), SecInfoPublicity.PRIVILEGED, builder)
+				new SignedSecInfoFileUpdater(null, new FileIdentifier(FID_CARD_SECURITY), SecInfoPublicity.AUTHENTICATED, builder)
 						.execute(perso);
 			}
 			if (updateChipSecurity) {
 				ensureEfChipSecurity(mf);
 				SecInfoCmsBuilder builder = new SecInfoCmsBuilder(Files.readAllBytes(Paths.get(dsCert)),
 						Files.readAllBytes(Paths.get(dsKey)), dsAlgo);
-				new SignedSecInfoFileUpdater(null, new FileIdentifier(FID_CHIP_SECURITY), SecInfoPublicity.AUTHENTICATED, builder)
+				new SignedSecInfoFileUpdater(null, new FileIdentifier(FID_CHIP_SECURITY), SecInfoPublicity.PRIVILEGED, builder)
 						.execute(perso);
 			}
 		} catch (InvalidKeySpecException | IOException e) {

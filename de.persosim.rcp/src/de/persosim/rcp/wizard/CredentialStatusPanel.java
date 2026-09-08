@@ -284,7 +284,8 @@ public class CredentialStatusPanel extends Composite {
 	/**
 	 * Builds the report message: the counter has reached 0, and which profile is at its end. The profile is
 	 * named as the Retrieved Data header names it: the class stored in the {@code .perso} file followed by the
-	 * file name, e.g. {@code Profile12 (Profile12.perso)}, or generically where neither is known.
+	 * file name, e.g. {@code Profile12 (nPA_12_SUPPORTED_CHARACTERS_1.perso)}, or generically where neither is
+	 * known.
 	 *
 	 * @param className the profile class's simple name, may be {@code null}
 	 * @param fileName  the profile file's name, may be {@code null}

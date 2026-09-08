@@ -96,12 +96,18 @@ public class ProfileSelection extends Composite {
 	public static final String DE_PERSOSIM_SIMULATOR_BUNDLE = "de.persosim.simulator";
 	public static final String PERSO_PATH = "personalization/profiles/";
 
-	/** Predefined profiles whose file name starts with this prefix are offered under the "UB" template. */
-	private static final String UB_PROFILE_PREFIX = "ProfileUB";
-	/** File-name prefix of the residence-permit profiles (elektronischer Aufenthaltstitel). */
-	private static final String EAT_PROFILE_PREFIX = "ProfileAT";
-	/** File-name prefix of the profiles that exercise special character encodings. */
-	private static final String SPECIAL_CHARACTERS_PROFILE_PREFIX = "ProfileSpecial";
+	/*
+	 * The file name says which kind a profile belongs to. Since 2026-09-07 the shipped files are named
+	 * <kind>_<number>_<initial>-<FAMILY-NAME>, e.g. UB_03_M-GARCIA-LOPEZ.perso, so the prefix is the kind
+	 * plus the separating underscore. The older Profile* names are still recognised: the profiles that were
+	 * not renamed keep them, and so may a file a user made by hand.
+	 */
+	/** Predefined profiles whose file name starts with one of these are offered under the "UB" template. */
+	private static final List<String> UB_PROFILE_PREFIXES = List.of("UB_", "ProfileUB");
+	/** File-name prefixes of the residence-permit profiles (elektronischer Aufenthaltstitel). */
+	private static final List<String> EAT_PROFILE_PREFIXES = List.of("eAT_", "ProfileAT");
+	/** File-name prefixes of the profiles that exercise special character encodings. */
+	private static final List<String> SPECIAL_CHARACTERS_PROFILE_PREFIXES = List.of("SP_", "ProfileSpecial");
 
 	/**
 	 * The kinds of bundled profiles the dropdown offers, in the order of their radio buttons. A profile's
@@ -114,23 +120,23 @@ public class ProfileSelection extends Composite {
 		NPA("nPA Standard Profile  ", "Use one of the nPA standard profiles shipped with PersoSim", null),
 		/** Profiles of the electronic residence permit. */
 		EAT("eAT Standard Profile  ", "Use one of the eAT standard profiles shipped with PersoSim",
-				EAT_PROFILE_PREFIX),
+				EAT_PROFILE_PREFIXES),
 		/** Profiles of the eID card for union citizens. */
-		UB("UB Standard Profile  ", "Use one of the UB standard profiles shipped with PersoSim", UB_PROFILE_PREFIX),
+		UB("UB Standard Profile  ", "Use one of the UB standard profiles shipped with PersoSim", UB_PROFILE_PREFIXES),
 		/** Profiles whose data exercise special character encodings. */
 		SPECIAL_CHARACTERS("Profile with special character encoding  ",
 				"Use one of the profiles with special character encoding shipped with PersoSim",
-				SPECIAL_CHARACTERS_PROFILE_PREFIX);
+				SPECIAL_CHARACTERS_PROFILE_PREFIXES);
 
 		// The trailing spaces of the labels work around the SWT radio-button clipping bug, so do not remove them.
 		private final String label;
 		private final String tooltip;
-		private final String prefix;
+		private final List<String> prefixes;
 
-		ProfileKind(String label, String tooltip, String prefix) {
+		ProfileKind(String label, String tooltip, List<String> prefixes) {
 			this.label = label;
 			this.tooltip = tooltip;
-			this.prefix = prefix;
+			this.prefixes = prefixes;
 		}
 
 		/**
@@ -139,8 +145,13 @@ public class ProfileSelection extends Composite {
 		 */
 		static ProfileKind of(String fileName) {
 			for (ProfileKind kind : values()) {
-				if (kind.prefix != null && fileName.startsWith(kind.prefix)) {
-					return kind;
+				if (kind.prefixes == null) {
+					continue;
+				}
+				for (String prefix : kind.prefixes) {
+					if (fileName.startsWith(prefix)) {
+						return kind;
+					}
 				}
 			}
 			return NPA;

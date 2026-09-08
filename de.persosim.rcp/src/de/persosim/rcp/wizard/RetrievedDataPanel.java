@@ -58,7 +58,12 @@ public class RetrievedDataPanel extends Composite {
 	/** All editable sections the Edit/Done button acts on (top to bottom). */
 	private final List<ProfileSectionPanel> sections;
 
+	/** Title text when it is not shortened. The tooltip then explains the panel. */
+	private static final String HEADER_TOOLTIP = "Displayed data read from the selected personalization profile";
+
 	private Label header;
+	/** The title in full. What the label shows may be shortened to the width it got. */
+	private String headerFullText;
 	private Button editButton;
 	private Button expertModeCheckbox;
 	private Button exportButton;
@@ -189,9 +194,17 @@ public class RetrievedDataPanel extends Composite {
 
 		header = new Label(headerBar, SWT.NONE);
 		header.setText("Retrieved Data");
-		header.setToolTipText("Displayed data read from the selected personalization profile");
+		header.setToolTipText(HEADER_TOOLTIP);
 		header.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "headerTable");
-		header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		GridData headerData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+		// A label's minimum width is the width of its text, so without a hint the title would push the
+		// buttons out of the row and run underneath them, e.g. with a profile file name like
+		// nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso. With a minimum of one pixel the buttons keep
+		// their size and the title gets the remaining width, and fitHeaderToWidth then shortens the text to it.
+		headerData.widthHint = 1;
+		header.setLayoutData(headerData);
+		// The available width is only known once the row has been laid out, and it changes with the window.
+		headerBar.addListener(SWT.Resize, e -> fitHeaderToWidth());
 
 		if (showEditButton) {
 			// Order in the row: title, "Export to JSON", "Edit", "Expert Mode". The export button sits left
@@ -537,8 +550,22 @@ public class RetrievedDataPanel extends Composite {
 		if (isDirty()) {
 			text += CHANGED_MARKER;
 		}
-		header.setText(text);
+		headerFullText = text;
 		header.getParent().layout(true, true);
+		fitHeaderToWidth();
+	}
+
+	/**
+	 * Shows as much of the title as the row leaves for it. What is cut off is not lost: while the title is
+	 * shortened its full form is the tooltip, and only while it is shown whole does the tooltip say what
+	 * the panel is (the title then says it itself).
+	 */
+	private void fitHeaderToWidth() {
+		if (header == null || header.isDisposed() || headerFullText == null) {
+			return;
+		}
+		boolean shortened = LabelTexts.showShortened(header, headerFullText, header.getBounds().width);
+		header.setToolTipText(shortened ? headerFullText : HEADER_TOOLTIP);
 	}
 
 	/**

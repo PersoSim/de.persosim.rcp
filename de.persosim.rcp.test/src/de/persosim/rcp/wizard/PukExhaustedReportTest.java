@@ -12,7 +12,7 @@ import org.junit.Test;
 public class PukExhaustedReportTest {
 
 	private static final String CLASS_NAME = "Profile12";
-	private static final String FILE_NAME = "Profile12.perso";
+	private static final String FILE_NAME = "nPA_12_SUPPORTED_CHARACTERS_1.perso";
 
 	/** The report says what happened: the counter is at 0. */
 	@Test

@@ -102,6 +102,11 @@ public class ProcessWizard {
 	private final String[] nodeTexts = { "Profile", "Technology", "Simulation" };
 
 	/** Prefixes of the flow-bar labels below the first and the middle dot. */
+	/** Space kept between two flow-bar labels, so their texts cannot touch. */
+	private static final int FLOW_LABEL_GAP = 16;
+	/** Key under which a flow-bar label keeps its unshortened text. See {@link #setFlowLabelText}. */
+	private static final String FLOW_LABEL_FULL_TEXT = "de.persosim.rcp.flowLabel.fullText";
+
 	private static final String PROFILE_LABEL_PREFIX = "Profile: ";
 	private static final String TECHNOLOGY_LABEL_PREFIX = "Technology: ";
 
@@ -371,8 +376,7 @@ public class ProcessWizard {
 
 		for (int i = 0; i < 3; i++) {
 			Label lbl = new Label(labelsRow, SWT.CENTER);
-			lbl.setText(nodeTexts[i]);
-			lbl.setToolTipText(nodeTexts[i]);
+			setFlowLabelText(lbl, nodeTexts[i]);
 			lbl.setBackground(flowPanel.getBackground());
 			lbl.setForeground(themeText);
 			flowLabels[i] = lbl;
@@ -437,15 +441,81 @@ public class ProcessWizard {
 	 * @return the x centres of the three flow dots. This is the single source of truth for painting them,
 	 *         for hit-testing them and for centring their labels
 	 */
+	/**
+	 * Sets what a flow-bar label says. The text is kept unshortened as the label's data and as its
+	 * tooltip. The displayed text may be shortened by the layout to the width the label got, so a
+	 * long profile file name cannot run into the next step's text.
+	 *
+	 * @param label the flow-bar label
+	 * @param text  the full text of that step
+	 */
+	private static void setFlowLabelText(Label label, String text) {
+		label.setData(FLOW_LABEL_FULL_TEXT, text);
+		label.setToolTipText(text);
+		label.setText(text);
+	}
+
 	private static int[] dotCenters(int width) {
 		return new int[] { width / 8, width / 2, width * 7 / 8 };
 	}
 
 	/**
-	 * Layout for the flow-bar label row: places each child centred under its dot (see
-	 * {@link #dotCenters(int)}), clamped to stay inside the row.
+	 * Shares a row's width among labels that each want a width of their own: each label that fits into an
+	 * equal share gets the width it needs, and what those leave over is shared among the rest,
+	 * repeatedly. So a long text may use the room its short neighbours do not need, and only what still
+	 * does not fit is cut back. Without a limit a long text runs into its neighbour (a profile file name
+	 * such as {@code nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso} is long enough for that).
+	 *
+	 * @param want the width each label would like
+	 * @param free the width available to all of them together, gaps already deducted
+	 * @return what each label may occupy. No label gets more than it wanted, and the sum is never more
+	 *         than {@code free}
 	 */
-	private static class DotCenteredLayout extends Layout {
+	static int[] shareWidths(int[] want, int free) {
+		int[] allowed = new int[want.length];
+		boolean[] settled = new boolean[want.length];
+		int open = want.length;
+		int rest = Math.max(0, free);
+
+		while (open > 0) {
+			int each = rest / open;
+			boolean anySettled = false;
+			for (int i = 0; i < want.length; i++) {
+				if (!settled[i] && want[i] <= each) {
+					allowed[i] = want[i];
+					settled[i] = true;
+					rest -= want[i];
+					open--;
+					anySettled = true;
+				}
+			}
+			if (anySettled) {
+				continue;
+			}
+			// All remaining labels exceed an equal share, so they are cut back and share what is left. The
+			// division remainder goes to the first of them, so the full width is used.
+			int share = open == 0 ? 0 : rest / open;
+			int remainder = open == 0 ? 0 : rest % open;
+			for (int i = 0; i < want.length; i++) {
+				if (!settled[i]) {
+					allowed[i] = share + (remainder > 0 ? 1 : 0);
+					if (remainder > 0) {
+						remainder--;
+					}
+					settled[i] = true;
+				}
+			}
+			break;
+		}
+		return allowed;
+	}
+
+	/**
+	 * Layout for the flow-bar label row: places each child centred under its dot (see
+	 * {@link #dotCenters(int)}), but never lets two of them touch: each label is limited to the width
+	 * {@link #shareWidths(int[], int)} grants it, and its text is shortened to that width.
+	 */
+	static class DotCenteredLayout extends Layout {
 
 		@Override
 		protected Point computeSize(Composite composite, int wHint, int hHint, boolean flushCache) {
@@ -462,12 +532,40 @@ public class ProcessWizard {
 		@Override
 		protected void layout(Composite composite, boolean flushCache) {
 			int width = composite.getClientArea().width;
-			int[] centers = dotCenters(width);
 			Control[] children = composite.getChildren();
-			for (int i = 0; i < children.length && i < centers.length; i++) {
+			int[] centers = dotCenters(width);
+			int count = Math.min(children.length, centers.length);
+			if (count == 0 || width <= 0) {
+				return;
+			}
+
+			int[] want = new int[count];
+			int height = 0;
+			for (int i = 0; i < count; i++) {
 				Point size = children[i].computeSize(SWT.DEFAULT, SWT.DEFAULT, flushCache);
-				int x = Math.max(0, Math.min(centers[i] - size.x / 2, width - size.x));
-				children[i].setBounds(x, 0, size.x, size.y);
+				want[i] = size.x;
+				height = Math.max(height, size.y);
+			}
+			int[] allowed = shareWidths(want, width - (count - 1) * FLOW_LABEL_GAP);
+
+			int previousRight = Integer.MIN_VALUE;
+			for (int i = 0; i < count; i++) {
+				int w = allowed[i];
+				// Room the labels still to come need, so this one cannot push them out of the row.
+				int roomAfter = 0;
+				for (int j = i + 1; j < count; j++) {
+					roomAfter += allowed[j] + FLOW_LABEL_GAP;
+				}
+				int minX = i == 0 ? 0 : previousRight + FLOW_LABEL_GAP;
+				int maxX = Math.max(minX, width - roomAfter - w);
+				int x = Math.max(minX, Math.min(centers[i] - w / 2, maxX));
+
+				if (children[i] instanceof Label label) {
+					Object full = label.getData(FLOW_LABEL_FULL_TEXT);
+					LabelTexts.showShortened(label, full instanceof String s ? s : label.getText(), w);
+				}
+				children[i].setBounds(x, 0, w, height);
+				previousRight = x + w;
 			}
 		}
 	}
@@ -964,8 +1062,7 @@ public class ProcessWizard {
 		}
 		String text = PROFILE_LABEL_PREFIX + (noProfile ? NO_PROFILE_SELECTED
 				: RetrievedDataPanel.profileLabel(selectedProfileClassName, name));
-		flowLabels[0].setText(text);
-		flowLabels[0].setToolTipText(text);
+		setFlowLabelText(flowLabels[0], text);
 		// Mark the missing selection with a red box behind the (black) text and a red dot above it. A
 		// null background falls back to the inherited one, i.e. the flow bar's grey.
 		markStep(PROFILE_SELECTION_PAGE_INDEX, profileMarkColor());
@@ -978,8 +1075,7 @@ public class ProcessWizard {
 
 	public void setTechnologySelection(String name) {
 		String text = TECHNOLOGY_LABEL_PREFIX + (name == null ? "" : name);
-		flowLabels[1].setText(text);
-		flowLabels[1].setToolTipText(text);
+		setFlowLabelText(flowLabels[1], text);
 		applyTechnologyConfigState();
 		flowLabels[1].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
@@ -987,8 +1083,7 @@ public class ProcessWizard {
 	}
 
 	public void setSimulation(String status) {
-		flowLabels[2].setText(status);
-		flowLabels[2].setToolTipText(status);
+		setFlowLabelText(flowLabels[2], status);
 		applyPasswordRequestState();
 		flowLabels[2].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);

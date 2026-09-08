@@ -36,7 +36,7 @@ public class RetrievedDataResetTest extends SwtTestSupport {
 	private static final String NO_TRUST_ANCHOR = "<none>";
 	/** A value of {@link Profile01} that is easy to recognise in the panel. */
 	private static final String PROFILE01_FAMILY_NAME = "MUSTERMANN";
-	private static final String PROFILE_NAME = "Profile01.perso";
+	private static final String PROFILE_NAME = "nPA_01_E-MUSTERMANN.perso";
 
 	private Shell shell;
 	private RetrievedDataPanel panel;
@@ -111,7 +111,7 @@ public class RetrievedDataResetTest extends SwtTestSupport {
 
 	/**
 	 * The header names the class stored in the file next to the file name: "Retrieved Data - Profile01
-	 * (Profile01.perso)" for the profile of this test.
+	 * (nPA_01_E-MUSTERMANN.perso)" for the profile of this test.
 	 */
 	@Test
 	public void testTheHeaderNamesTheProfileClassAndFile() {

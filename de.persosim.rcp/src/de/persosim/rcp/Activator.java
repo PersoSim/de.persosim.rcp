@@ -34,7 +34,7 @@ public class Activator implements BundleActivator
 	 */
 	private static LinkedListLogListener linkedListLogger = LinkedListLogListener.getShared();
 
-	public static final String DEFAULT_PERSO_FILE = "Profile01.perso";
+	public static final String DEFAULT_PERSO_FILE = "nPA_01_E-MUSTERMANN.perso";
 
 	@Override
 	public void start(BundleContext context) throws Exception

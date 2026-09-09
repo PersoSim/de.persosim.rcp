@@ -18,14 +18,15 @@ import de.persosim.rcp.test.SwtTestSupport;
 
 /**
  * The flow bar's three step labels must never overlap, whatever the selected profile is called. They did:
- * with the profile file names introduced in 2026-09 the first label ("Profile: Profile06
+ * with the profile file names introduced in 2026-09 the first label ("Profile: nPA_06
  * (nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso)") ran straight into the second one, because each label was
  * given its natural width and only centred under its dot.
  */
 public class FlowBarOverlapTest extends SwtTestSupport {
 
 	/** The text that showed the problem, as the wizard builds it. */
-	private static final String LONG_PROFILE = "Profile: Profile06 (nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso)";
+	/** The longest first label the application really shows: the profile id and the longest file name. */
+	private static final String LONG_PROFILE = "Profile: nPA_06 (nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso)";
 
 	private Shell shell;
 	private Composite row;

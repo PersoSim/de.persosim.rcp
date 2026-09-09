@@ -20,6 +20,7 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
 import de.persosim.simulator.perso.Personalization;
+import de.persosim.simulator.perso.ProfileId;
 import de.persosim.simulator.perso.export.Profile;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.perso.export.ProfileMapper;
@@ -504,39 +505,53 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * How a profile is named wherever the application shows which one is loaded: the class the
-	 * {@code .perso} file deserializes to, followed by the file name, e.g.
-	 * {@code Profile01 (Profile01.perso)}. The class name is the root element of the file (a personalization
-	 * is marshalled under its class name), so it is read from the loaded object, not from the text.
+	 * How a profile is named wherever the application shows which one is loaded: its
+	 * {@linkplain ProfileId#id() id}, followed by the file name, e.g.
+	 * {@code eAT_01 (eAT_01_K-SATO.perso)}.
 	 *
-	 * @param className the profile class's simple name, may be {@code null} or blank
+	 * @param profileId the profile's id, see {@link #profileNameOf(Personalization)}, may be
+	 *                  {@code null} or blank
 	 * @param fileName  the profile file's name, may be {@code null} or blank
 	 * @return the label, or an empty string if neither part is known
 	 */
-	static String profileLabel(String className, String fileName) {
-		boolean haveClass = className != null && !className.isBlank();
+	static String profileLabel(String profileId, String fileName) {
+		boolean haveProfile = profileId != null && !profileId.isBlank();
 		boolean haveFile = fileName != null && !fileName.isBlank();
-		if (haveClass && haveFile) {
-			return className + " (" + fileName + ")";
+		if (haveProfile && haveFile) {
+			return profileId + " (" + fileName + ")";
 		}
-		if (haveClass) {
-			return className;
+		if (haveProfile) {
+			return profileId;
 		}
 		return haveFile ? fileName : "";
 	}
 
-	/** @return the name of the class of the shown profile, or {@code null} while none is shown */
-	String shownProfileClassName() {
-		return profileClassName();
+	/**
+	 * The name a loaded profile is shown under: its {@linkplain ProfileId#id() id}. The profile is known by
+	 * this id everywhere else (the file's root element, its overlay, {@code loadperso}), and it is readable
+	 * (`eAT_01`), whereas the class name only repeats it in Java spelling.
+	 * <p>
+	 * A profile this build does not know (one a user made by hand) has no id and is named by its
+	 * personalization class.
+	 *
+	 * @param perso a loaded personalization, may be {@code null}
+	 * @return its id, its class' simple name, or {@code null} while no profile is loaded
+	 */
+	static String profileNameOf(Personalization perso) {
+		if (perso == null) {
+			return null;
+		}
+		ProfileId profile = ProfileId.of(perso.getClass());
+		return profile != null ? profile.id() : perso.getClass().getSimpleName();
 	}
 
-	/** @return the name of the class of the shown profile, or {@code null} while none is shown */
-	private String profileClassName() {
-		return currentPerso == null ? null : currentPerso.getClass().getSimpleName();
+	/** @return the name of the shown profile, or {@code null} while none is shown */
+	String shownProfileName() {
+		return profileNameOf(currentPerso);
 	}
 
 	/**
-	 * Updates the title: "Retrieved Data - &lt;class&gt; (&lt;file&gt;)" normally, or
+	 * Updates the title: "Retrieved Data - &lt;profile id&gt; (&lt;file&gt;)" normally, or
 	 * "Edit Retrieved Data - …" while editing. The suffix is omitted while nothing is known about the
 	 * profile, and a trailing "*" is appended whenever any section has a change.
 	 */
@@ -545,7 +560,7 @@ public class RetrievedDataPanel extends Composite {
 			return;
 		}
 		String base = editing ? "Edit Retrieved Data" : "Retrieved Data";
-		String profile = profileLabel(profileClassName(), profileName);
+		String profile = profileLabel(shownProfileName(), profileName);
 		String text = profile.isEmpty() ? base : base + " - " + profile;
 		if (isDirty()) {
 			text += CHANGED_MARKER;

@@ -113,7 +113,8 @@ public class ProcessWizard {
 	/** The selected profile file name, without the flow-bar label prefix. */
 	private String selectedProfileName;
 	/** The class of the selected profile, shown next to its file name; {@code null} while none is known. */
-	private String selectedProfileClassName;
+	/** The id of the selected profile, as the flow bar and the Retrieved Data header name it. */
+	private String selectedProfileId;
 
 	private int currentIndex = 0;
 
@@ -727,7 +728,7 @@ public class ProcessWizard {
 		}
 		// The marked steps (no profile, failed technology check) keep their red/yellow box, and the others fall
 		// back to the bar's colour. Both are recomputed from the new panel colour.
-		setProfileSelection(selectedProfileName, selectedProfileClassName);
+		setProfileSelection(selectedProfileName, selectedProfileId);
 		applyTechnologyConfigState();
 		if (flowCanvas != null && !flowCanvas.isDisposed()) {
 			flowCanvas.setBackground(panelBackgroundHeaderAndFooter);
@@ -1036,8 +1037,8 @@ public class ProcessWizard {
 	}
 
 	/**
-	 * Names the selected profile in the flow bar by its file alone, for a caller that does not know which
-	 * class the file contains.
+	 * Names the selected profile in the flow bar by its file alone, for a caller that does not know
+	 * which profile the file contains.
 	 *
 	 * @param name the profile file's name, or {@code null} for "no profile"
 	 */
@@ -1046,22 +1047,23 @@ public class ProcessWizard {
 	}
 
 	/**
-	 * Names the selected profile in the flow bar as "Profile: &lt;class&gt; (&lt;file&gt;)".
+	 * Names the selected profile in the flow bar as "Profile: &lt;profile id&gt; (&lt;file&gt;)".
 	 *
 	 * @param name      the profile file's name, or {@code null} for "no profile"
-	 * @param className the simple name of the class the file holds, or {@code null} if not known
+	 * @param profileId the id of the profile the file holds
+	 *                  ({@link RetrievedDataPanel#profileNameOf}), or {@code null} if not known
 	 */
-	public void setProfileSelection(String name, String className) {
+	public void setProfileSelection(String name, String profileId) {
 		boolean noProfile = name == null || name.isBlank();
 		profileSelected = !noProfile;
 		selectedProfileName = noProfile ? null : name;
-		selectedProfileClassName = noProfile ? null : className;
+		selectedProfileId = noProfile ? null : profileId;
 		if (simulation != null) {
 			// A different profile (or none) must be read again on the Simulation page.
 			simulation.invalidateDisplayedData();
 		}
 		String text = PROFILE_LABEL_PREFIX + (noProfile ? NO_PROFILE_SELECTED
-				: RetrievedDataPanel.profileLabel(selectedProfileClassName, name));
+				: RetrievedDataPanel.profileLabel(selectedProfileId, name));
 		setFlowLabelText(flowLabels[0], text);
 		// Mark the missing selection with a red box behind the (black) text and a red dot above it. A
 		// null background falls back to the inherited one, i.e. the flow bar's grey.

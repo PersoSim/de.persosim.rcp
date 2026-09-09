@@ -11,25 +11,25 @@ import org.junit.Test;
  */
 public class PukExhaustedReportTest {
 
-	private static final String CLASS_NAME = "Profile12";
+	private static final String PROFILE_ID = "nPA_12";
 	private static final String FILE_NAME = "nPA_12_SUPPORTED_CHARACTERS_1.perso";
 
 	/** The report says what happened: the counter is at 0. */
 	@Test
 	public void testTheReportNamesTheCounter() {
-		String message = CredentialStatusPanel.profileUnusableMessage(CLASS_NAME, FILE_NAME);
+		String message = CredentialStatusPanel.profileUnusableMessage(PROFILE_ID, FILE_NAME);
 
 		assertTrue("the counter is not named: " + message, message.contains("reset counter of the PUK"));
 		assertTrue("the value 0 is not named: " + message, message.contains("0"));
 	}
 
-	/** Also names the profile: the class stored in the file and the file name, as in the header. */
+	/** Also names the profile: its id and the file name, as in the header. */
 	@Test
-	public void testTheReportNamesTheProfileClassAndFile() {
-		String message = CredentialStatusPanel.profileUnusableMessage(CLASS_NAME, FILE_NAME);
+	public void testTheReportNamesTheProfileIdAndFile() {
+		String message = CredentialStatusPanel.profileUnusableMessage(PROFILE_ID, FILE_NAME);
 
-		assertTrue("the profile is not named as class and file: " + message,
-				message.contains(CLASS_NAME + " (" + FILE_NAME + ")"));
+		assertTrue("the profile is not named as id and file: " + message,
+				message.contains(PROFILE_ID + " (" + FILE_NAME + ")"));
 		assertTrue("the report does not say the profile is unusable: " + message,
 				message.contains("can no longer be used"));
 	}

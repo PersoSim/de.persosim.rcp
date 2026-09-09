@@ -20,7 +20,7 @@ import de.persosim.rcp.test.SwtTestSupport;
 
 /**
  * Checks that the title of the Retrieved Data header does not run into the buttons next to it. A
- * label's minimum width is the width of its text, so a long title ("Edit Retrieved Data - Profile06
+ * label's minimum width is the width of its text, so a long title ("Edit Retrieved Data - nPA_06
  * (nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso)") pushes "Export to JSON", "Done" and "Expert Mode" out of
  * the row and is drawn underneath them unless it yields.
  * <p>
@@ -29,8 +29,9 @@ import de.persosim.rcp.test.SwtTestSupport;
  */
 public class HeaderTitleFitTest extends SwtTestSupport {
 
+	/** The longest title the application really shows: the profile with the longest file name, editing. */
 	private static final String LONG_TITLE =
-			"Edit Retrieved Data - Profile06 (nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso)";
+			"Edit Retrieved Data - nPA_06 (nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso)";
 
 	private Shell shell;
 	private Composite headerBar;

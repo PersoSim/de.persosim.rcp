@@ -191,7 +191,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 
 	/**
 	 * Sets the profile file's name, used in the messages of the persist action. What the button shows is the
-	 * profile's class, see {@link #updatePersistButtonText()}.
+	 * profile's id, see {@link #updatePersistButtonText()}.
 	 *
 	 * @param name the profile name, or {@code null}
 	 */
@@ -201,19 +201,22 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	/**
-	 * Names the profile on the button by the class the {@code .perso} file holds, not by the file:
-	 * "Persist for Profile01". The overlay the button writes belongs to that class
-	 * ({@code <PersoClass>.json}), which is why it names it. Without a loaded profile the button is simply
-	 * "Persist".
+	 * Names the profile on the button by its id, not by the file it was loaded from: "Persist for
+	 * eAT_01". That is what the overlay the button writes is named after ({@code ProfileId}), and it is how
+	 * the rest of the application names a loaded profile. The dialog afterwards shows the written path
+	 * itself. Without a loaded profile the button is simply "Persist".
 	 */
 	private void updatePersistButtonText() {
-		String className = profileClassName();
-		persistButton.setText(className == null ? "Persist" : "Persist for " + className);
+		String profileId = profileId();
+		persistButton.setText(profileId == null ? "Persist" : "Persist for " + profileId);
 	}
 
-	/** @return the simple name of the loaded profile's class, or {@code null} while none is loaded */
-	private String profileClassName() {
-		return perso == null ? null : perso.getClass().getSimpleName();
+	/**
+	 * @return the id of the loaded profile, or {@code null} while none is loaded. Not to be confused
+	 *         with the field {@code profileName}, which is the name of the file it came from
+	 */
+	private String profileId() {
+		return RetrievedDataPanel.profileNameOf(perso);
 	}
 
 	@Override
@@ -368,7 +371,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		if (perso == null) {
 			return;
 		}
-		String name = RetrievedDataPanel.profileLabel(profileClassName(), profileName);
+		String name = RetrievedDataPanel.profileLabel(profileId(), profileName);
 		name = name.isEmpty() ? "the profile" : "'" + name + "'";
 		String overlayPath = ProfileHelper.persistOverlayProfileForPerso(perso);
 		if (overlayPath != null) {

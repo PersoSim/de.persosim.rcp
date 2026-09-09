@@ -21,6 +21,7 @@ import de.persosim.simulator.log.ConsoleErrorLogger;
 import de.persosim.simulator.log.StartupProblemCollector;
 import de.persosim.simulator.log.PersoSimLogTags;
 import de.persosim.simulator.perso.Personalization;
+import de.persosim.simulator.perso.ProfileId;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.preferences.EclipsePreferenceAccessor;
 import de.persosim.simulator.preferences.PersoSimPreferenceManager;
@@ -34,7 +35,8 @@ public class Activator implements BundleActivator
 	 */
 	private static LinkedListLogListener linkedListLogger = LinkedListLogListener.getShared();
 
-	public static final String DEFAULT_PERSO_FILE = "nPA_01_E-MUSTERMANN.perso";
+	/** The profile the application starts with. Its file name comes from the one table that has it. */
+	public static final String DEFAULT_PERSO_FILE = ProfileId.NPA_01.fileName();
 
 	@Override
 	public void start(BundleContext context) throws Exception

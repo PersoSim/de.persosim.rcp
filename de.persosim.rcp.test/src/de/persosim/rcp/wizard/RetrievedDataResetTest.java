@@ -23,7 +23,8 @@ import org.junit.Test;
 
 import de.persosim.rcp.test.SwtTestSupport;
 import de.persosim.simulator.perso.Personalization;
-import de.persosim.simulator.perso.Profile01;
+import de.persosim.simulator.perso.ProfileId;
+import de.persosim.simulator.perso.ProfileNPA01;
 
 /**
  * Tests that the Retrieved Data panel empties itself when no profile can be shown: a profile kind that
@@ -34,8 +35,8 @@ public class RetrievedDataResetTest extends SwtTestSupport {
 
 	/** What the trust-point section shows without a certificate: a placeholder, not leftover data. */
 	private static final String NO_TRUST_ANCHOR = "<none>";
-	/** A value of {@link Profile01} that is easy to recognise in the panel. */
-	private static final String PROFILE01_FAMILY_NAME = "MUSTERMANN";
+	/** A value of {@link ProfileNPA01} that is easy to recognise in the panel. */
+	private static final String PROFILE_NPA_01_FAMILY_NAME = "MUSTERMANN";
 	private static final String PROFILE_NAME = "nPA_01_E-MUSTERMANN.perso";
 
 	private Shell shell;
@@ -72,13 +73,13 @@ public class RetrievedDataResetTest extends SwtTestSupport {
 		panel.update(profile());
 		pump();
 		assertTrue("the profile's data are not shown at all: " + values(),
-				values().contains(PROFILE01_FAMILY_NAME));
+				values().contains(PROFILE_NPA_01_FAMILY_NAME));
 
 		panel.update(null);
 		pump();
 
 		List<String> left = values();
-		assertFalse("the previous profile's data are still shown: " + left, left.contains(PROFILE01_FAMILY_NAME));
+		assertFalse("the previous profile's data are still shown: " + left, left.contains(PROFILE_NPA_01_FAMILY_NAME));
 		assertTrue("value fields still carry content: " + left, left.isEmpty());
 	}
 
@@ -110,16 +111,16 @@ public class RetrievedDataResetTest extends SwtTestSupport {
 	}
 
 	/**
-	 * The header names the class stored in the file next to the file name: "Retrieved Data - Profile01
+	 * The header names the profile's id (not its class) next to the file name: "Retrieved Data - nPA_01
 	 * (nPA_01_E-MUSTERMANN.perso)" for the profile of this test.
 	 */
 	@Test
-	public void testTheHeaderNamesTheProfileClassAndFile() {
+	public void testTheHeaderNamesTheProfileIdAndFile() {
 		panel.setProfileName(PROFILE_NAME);
 		panel.update(profile());
 		pump();
 
-		String expected = "Retrieved Data - " + Profile01.class.getSimpleName() + " (" + PROFILE_NAME + ")";
+		String expected = "Retrieved Data - " + ProfileId.NPA_01.id() + " (" + PROFILE_NAME + ")";
 		assertTrue("the header does not read '" + expected + "': " + headers(), headers().contains(expected));
 	}
 
@@ -136,7 +137,7 @@ public class RetrievedDataResetTest extends SwtTestSupport {
 	}
 
 	private static Personalization profile() {
-		return new Profile01();
+		return new ProfileNPA01();
 	}
 
 	/**

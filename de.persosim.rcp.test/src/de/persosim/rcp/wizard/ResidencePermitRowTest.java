@@ -27,8 +27,8 @@ import org.junit.Test;
 
 import de.persosim.rcp.test.SwtTestSupport;
 import de.persosim.simulator.perso.Personalization;
-import de.persosim.simulator.perso.Profile01;
-import de.persosim.simulator.perso.ProfileAT01;
+import de.persosim.simulator.perso.ProfileNPA01;
+import de.persosim.simulator.perso.ProfileEAT01;
 import de.persosim.simulator.platform.PersonalizationHelper;
 
 /**
@@ -73,7 +73,7 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 	/** An nPA has neither data group, so the row takes no space at all. */
 	@Test
 	public void testAnIdCardShowsNeither() {
-		panel.update(new Profile01());
+		panel.update(new ProfileNPA01());
 		pump();
 
 		assertFalse(DG19 + " is shown for an nPA", isShown(DG19));
@@ -83,7 +83,7 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 	/** An eAT profile shows both, with the content of its data groups. */
 	@Test
 	public void testAnEatShowsBothWithTheirContent() {
-		panel.update(new ProfileAT01());
+		panel.update(new ProfileEAT01());
 		pump();
 
 		assertTrue(DG19 + " is missing for an eAT", isShown(DG19));
@@ -95,7 +95,7 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 	/** Both fields sit in the same row, i.e. next to each other. */
 	@Test
 	public void testBothStandNextToEachOther() {
-		panel.update(new ProfileAT01());
+		panel.update(new ProfileEAT01());
 		pump();
 
 		assertEquals("the two are not in the same row", group(DG19).getBounds().y, group(DG20).getBounds().y);
@@ -106,7 +106,7 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 	/** Switching the document type to a residence permit adds them, empty and as an unsaved change. */
 	@Test
 	public void testSwitchingToAResidencePermitAddsThem() {
-		panel.update(new Profile01());
+		panel.update(new ProfileNPA01());
 		pump();
 
 		enter(DG1, "AR");
@@ -121,7 +121,7 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 	/** Switching away from a residence permit removes them once the user confirmed it. */
 	@Test
 	public void testSwitchingAwayRemovesThemAfterConfirmation() {
-		panel.update(new ProfileAT01());
+		panel.update(new ProfileEAT01());
 		pump();
 
 		answerDialog("OK");
@@ -136,7 +136,7 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 	/** Cancelling that question keeps them and restores the document type. */
 	@Test
 	public void testCancellingKeepsThemAndTheDocumentType() {
-		panel.update(new ProfileAT01());
+		panel.update(new ProfileEAT01());
 		pump();
 		String before = value(DG1);
 
@@ -151,7 +151,7 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 	/** Saving creates the files, with the entered text, on a profile that had none. */
 	@Test
 	public void testSavingCreatesThem() {
-		Personalization perso = new Profile01();
+		Personalization perso = new ProfileNPA01();
 		panel.update(perso);
 		pump();
 
@@ -168,7 +168,7 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 	/** And it removes them from a profile that stops being a residence permit. */
 	@Test
 	public void testSavingRemovesThem() {
-		Personalization perso = new ProfileAT01();
+		Personalization perso = new ProfileEAT01();
 		panel.update(perso);
 		pump();
 
@@ -188,7 +188,7 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 	 */
 	@Test
 	public void testEmptyDataGroupsAreAccepted() {
-		Personalization perso = new ProfileAT01();
+		Personalization perso = new ProfileEAT01();
 		panel.update(perso);
 		pump();
 

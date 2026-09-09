@@ -274,7 +274,7 @@ public class CredentialStatusPanel extends Composite {
 			if (!pukExhaustedWarned) {
 				pukExhaustedWarned = true;
 				ThemedMessageDialog.openError(getShell(), PROFILE_UNUSABLE_TITLE, profileUnusableMessage(
-						perso == null ? null : perso.getClass().getSimpleName(), profileName));
+						RetrievedDataPanel.profileNameOf(perso), profileName));
 			}
 		} else {
 			pukExhaustedWarned = false;
@@ -283,16 +283,17 @@ public class CredentialStatusPanel extends Composite {
 
 	/**
 	 * Builds the report message: the counter has reached 0, and which profile is at its end. The profile is
-	 * named as the Retrieved Data header names it: the class stored in the {@code .perso} file followed by the
-	 * file name, e.g. {@code Profile12 (nPA_12_SUPPORTED_CHARACTERS_1.perso)}, or generically where neither is
-	 * known.
+	 * named as the Retrieved Data header names it: its id followed by the file name, e.g.
+	 * {@code nPA_12 (nPA_12_SUPPORTED_CHARACTERS_1.perso)}, or generically where neither is known.
 	 *
-	 * @param className the profile class's simple name, may be {@code null}
-	 * @param fileName  the profile file's name, may be {@code null}
+	 * @param profileId the profile's id, see {@link RetrievedDataPanel#profileNameOf}, may be
+	 *                  {@code null}
+	 * @param fileName  the profile file's name, may be {@code null}. Note that the panel's own field
+	 *                  {@code profileName} holds this file name, not the id
 	 * @return the message of the report
 	 */
-	static String profileUnusableMessage(String className, String fileName) {
-		String label = RetrievedDataPanel.profileLabel(className, fileName);
+	static String profileUnusableMessage(String profileId, String fileName) {
+		String label = RetrievedDataPanel.profileLabel(profileId, fileName);
 		return "The reset counter of the PUK has reached 0.\n\n"
 				+ "The PUK is used up, so the PIN cannot be unblocked any more: the selected profile "
 				+ (label.isEmpty() ? "" : "'" + label + "' ") + "can no longer be used.";

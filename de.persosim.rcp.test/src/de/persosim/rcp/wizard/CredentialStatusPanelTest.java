@@ -29,8 +29,8 @@ import de.persosim.simulator.cardobjects.CardObjectUtils;
 import de.persosim.simulator.cardobjects.ChangeablePasswordAuthObject;
 import de.persosim.simulator.cardobjects.MasterFile;
 import de.persosim.simulator.perso.Personalization;
-import de.persosim.simulator.perso.Profile01;
-import de.persosim.simulator.perso.Profile12;
+import de.persosim.simulator.perso.ProfileNPA01;
+import de.persosim.simulator.perso.ProfileNPA12;
 import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.protocols.Tr03110;
 
@@ -82,7 +82,7 @@ public class CredentialStatusPanelTest extends SwtTestSupport {
 	@Test
 	public void testTheInitialPukResetCountIsShownBeforeTheStart() {
 		panel.setSimulationRunning(false);
-		panel.setPerso(new Profile12());
+		panel.setPerso(new ProfileNPA12());
 		panel.refresh();
 		pump();
 
@@ -96,7 +96,7 @@ public class CredentialStatusPanelTest extends SwtTestSupport {
 	 */
 	@Test
 	public void testADecrementedCounterIsShownOnTheNextRefresh() {
-		Personalization perso = new Profile12();
+		Personalization perso = new ProfileNPA12();
 		panel.setPerso(perso);
 		panel.refresh();
 		pump();
@@ -111,7 +111,7 @@ public class CredentialStatusPanelTest extends SwtTestSupport {
 	/** A profile whose PUK has no reset counter leaves the field empty, as before. */
 	@Test
 	public void testAProfileWithoutAPukCounterShowsNothing() {
-		panel.setPerso(new Profile01());
+		panel.setPerso(new ProfileNPA01());
 		panel.refresh();
 		pump();
 
@@ -122,7 +122,7 @@ public class CredentialStatusPanelTest extends SwtTestSupport {
 	/** Without a profile the panel shows nothing at all, not even the previous profile's counter. */
 	@Test
 	public void testWithoutAProfileTheCountersAreEmpty() {
-		panel.setPerso(new Profile12());
+		panel.setPerso(new ProfileNPA12());
 		panel.refresh();
 		pump();
 
@@ -140,7 +140,7 @@ public class CredentialStatusPanelTest extends SwtTestSupport {
 	 */
 	@Test
 	public void testOnlyAChangedValueIsWritten() {
-		Personalization perso = new Profile12();
+		Personalization perso = new ProfileNPA12();
 		panel.setPerso(perso);
 		panel.refresh();
 		pump();
@@ -171,8 +171,8 @@ public class CredentialStatusPanelTest extends SwtTestSupport {
 	 */
 	@Test
 	public void testWhereTheCountersAreReadFrom() {
-		MasterFile live = PersonalizationHelper.getMasterFile(new Profile12());
-		MasterFile profile = PersonalizationHelper.getMasterFile(new Profile01());
+		MasterFile live = PersonalizationHelper.getMasterFile(new ProfileNPA12());
+		MasterFile profile = PersonalizationHelper.getMasterFile(new ProfileNPA01());
 
 		assertSame("before the start the profile decides", profile,
 				CredentialStatusPanel.counterSource(false, live, profile));

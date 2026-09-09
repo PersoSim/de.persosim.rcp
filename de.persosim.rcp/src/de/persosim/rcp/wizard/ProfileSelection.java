@@ -567,7 +567,7 @@ public class ProfileSelection extends Composite {
 		profileHistory.setSelection(false);
 		persoFromFile.setSelection(true);
 		clearProfileCombos();
-		wizard.setProfileSelection(metadata.getFileName(), retrievedData.shownProfileClassName());
+		wizard.setProfileSelection(metadata.getFileName(), retrievedData.shownProfileName());
 		retrievedData.setProfileName(metadata.getFileName());
 		setProfileFileText(targetPath);
 	}
@@ -687,7 +687,7 @@ public class ProfileSelection extends Composite {
 		rememberSelectedProfile(metadata.getAbsolutePath());
 		updateRightArea(perso);
 		// Now that the file is loaded, the flow bar can name the class it holds as well.
-		wizard.setProfileSelection(profileName, perso.getClass().getSimpleName());
+		wizard.setProfileSelection(profileName, RetrievedDataPanel.profileNameOf(perso));
 	}
 
 	/**
@@ -808,7 +808,7 @@ public class ProfileSelection extends Composite {
 				handleNoProfileSelected();
 				return;
 			}
-			wizard.setProfileSelection(metadata.getFileName(), perso.getClass().getSimpleName());
+			wizard.setProfileSelection(metadata.getFileName(), RetrievedDataPanel.profileNameOf(perso));
 			// A profile loaded from a file counts for the profiles from history just like a predefined one.
 			rememberSelectedProfile(metadata.getAbsolutePath());
 			updateRightArea(perso);

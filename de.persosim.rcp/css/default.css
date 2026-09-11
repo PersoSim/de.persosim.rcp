@@ -1,6 +1,7 @@
 /* The window itself (#ffffff white). Hexadecimal, like every colour in this sheet, so the code that paints what the CSS
    engine does not reach can read it (ThemeColors). */
 Shell {
+	/* SWT-specific e4 CSS property. The generic CSS validator flags it as unknown, but the e4 engine understands it */
 	swt-background-mode: default;
     background-color: #f8fbf6;
 }
@@ -175,8 +176,13 @@ Label{
    not reach: the validation highlights of the input fields, the marks of the flow bar, the levels of the log
    window and the track of the progress bar (de.persosim.driver.connector.ui.theme.ThemeColors). The widgets
    they name are not styled by the engine; the value is defined only in the CSS. */
-Label.stateError {
+/* State and log colours, read by ThemeColors (see comment above): one value per rule, named by
+   purpose, so no rule ever pairs a text colour with a background, neither for the CSS engine
+   nor for a linter computing contrast. */
+Label.stateErrorBackground {
     background-color: #e03131;
+}
+Label.stateErrorForeground {
     color: #c52828;
 }
 
@@ -193,6 +199,14 @@ Label.stateOk {
 
 Text.stateNormal {
     background-color: #ffffff;
+}
+
+/* A field that cannot be edited: the value fields of the Retrieved Data on the Simulation page, the
+   "Selected File" path, the DG1/DG10 picker while it only displays its value. The very light green of the
+   page surface, so such a field reads as "shown, not editable" - a rule of its own, so this can be changed
+   without touching an editable field (Text.stateNormal) or a read-only label (Label.fieldValue). */
+Text.readOnly {
+    background-color: #f2f8ef;
 }
 
 /* The page's header row (title plus the Info button) and the footer flow bar with its dots. Currently

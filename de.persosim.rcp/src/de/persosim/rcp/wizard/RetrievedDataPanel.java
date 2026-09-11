@@ -46,6 +46,8 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
  */
 public class RetrievedDataPanel extends Composite {
 
+	private static final String RIGHT_PANEL = "rightPanel";
+
 	/** Marker appended to the header title when any section has an unsaved change. */
 	private static final String CHANGED_MARKER = " *";
 
@@ -58,6 +60,12 @@ public class RetrievedDataPanel extends Composite {
 	private final TrustPointsPanel trustPointsPanel;
 	/** All editable sections the Edit/Done button acts on (top to bottom). */
 	private final List<ProfileSectionPanel> sections;
+
+	/**
+	 * Whether this instance may be edited at all. The Simulation page shows the very same panel purely for
+	 * reading, so there every section is read-only and no change can start edit mode.
+	 */
+	private final boolean editable;
 
 	/** Title text when it is not shortened. The tooltip then explains the panel. */
 	private static final String HEADER_TOOLTIP = "Displayed data read from the selected personalization profile";
@@ -85,7 +93,7 @@ public class RetrievedDataPanel extends Composite {
 	 */
 	public RetrievedDataPanel(Composite parent, boolean showEditButton) {
 		super(parent, SWT.BORDER);
-		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 
 		GridLayout panelLayout = new GridLayout(1, false);
 		panelLayout.marginWidth = 0;
@@ -103,7 +111,7 @@ public class RetrievedDataPanel extends Composite {
 
 		// Shared scroll content: the sections stacked vertically, all governed by the single scrollbar.
 		content = new Composite(scroll, SWT.NONE);
-		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridLayout contentLayout = new GridLayout(1, false);
 		contentLayout.marginWidth = 0;
 		contentLayout.marginHeight = 0;
@@ -172,10 +180,15 @@ public class RetrievedDataPanel extends Composite {
 
 		scroll.setContent(content);
 		scroll.addListener(SWT.Resize, e -> refreshScrollMinSize());
+		editable = showEditButton;
 		if (showEditButton) {
 			// The fields are editable from the start: that is how the first change can start edit mode.
-			// The view-only instance on the Simulation page stays read-only.
 			makeSectionsEditable();
+		} else {
+			// The view-only instance of the Simulation page is set read-only explicitly. Otherwise the value
+			// fields keep the surface of an editable field, the DG1/DG10 drop-downs can be opened and a picked
+			// entry changes the value, and DG17 is shown as its editable panel and not as text.
+			makeSectionsReadOnly();
 		}
 		refreshScrollMinSize();
 		updateHeaderText();
@@ -187,7 +200,7 @@ public class RetrievedDataPanel extends Composite {
 	private void createHeaderBar(boolean showEditButton) {
 		Composite headerBar = new Composite(this, SWT.NONE);
 		headerBar.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		headerBar.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		headerBar.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridLayout headerLayout = new GridLayout(showEditButton ? 4 : 1, false);
 		headerLayout.marginWidth = 6;
 		headerLayout.marginHeight = 6;
@@ -234,7 +247,7 @@ public class RetrievedDataPanel extends Composite {
 			expertModeCheckbox = new Button(headerBar, SWT.CHECK);
 			expertModeCheckbox.setText("Expert Mode");
 			expertModeCheckbox.setToolTipText("Show expert features (signature settings and JSON export)");
-			expertModeCheckbox.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+			expertModeCheckbox.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 			expertModeCheckbox.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
 			expertModeCheckbox.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> applyExpertModeVisibility()));
 		}
@@ -329,10 +342,13 @@ public class RetrievedDataPanel extends Composite {
 		boolean hasInvalid = !validateSections();
 		if (hasInvalid) {
 			MessageDialog dialog = new ThemedMessageDialog(getShell(), "Invalid data",
-					"Some fields contain invalid values.\n\n"
-							+ "Fields marked yellow (warnings) will be saved as entered.\n"
-							+ "Fields marked red (errors) will be saved with their previous value.\n\n"
-							+ "Do you want to continue?",
+					"""
+						Some fields contain invalid values.
+
+						Fields marked yellow (warnings) will be saved as entered.
+						Fields marked red (errors) will be saved with their previous value.
+
+						Do you want to continue?""",
 					MessageDialog.WARNING, new String[] { "Save", "Cancel" }, 1);
 			if (dialog.open() != 0) {
 				// "Cancel" (or dialog closed): discard the unsaved edits and finish edit mode.
@@ -442,7 +458,9 @@ public class RetrievedDataPanel extends Composite {
 	 * and the header's change marker follows. Reverting the last change also leaves edit mode again.
 	 */
 	private void handleSectionChanged() {
-		setEditing(isDirty());
+		// The view-only instance must never enter edit mode, not even through a section reporting itself
+		// dirty.
+		setEditing(editable && isDirty());
 		updateHeaderText();
 	}
 
@@ -450,6 +468,13 @@ public class RetrievedDataPanel extends Composite {
 	private void makeSectionsEditable() {
 		for (ProfileSectionPanel section : sections) {
 			section.setEditing(true);
+		}
+	}
+
+	/** Puts every section into its read-only state. The Simulation page's instance stays in it. */
+	private void makeSectionsReadOnly() {
+		for (ProfileSectionPanel section : sections) {
+			section.setEditing(false);
 		}
 	}
 

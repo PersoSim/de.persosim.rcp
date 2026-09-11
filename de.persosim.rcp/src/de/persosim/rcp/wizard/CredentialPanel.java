@@ -16,7 +16,6 @@ import org.globaltester.logging.BasicLogger;
 import org.globaltester.logging.tags.LogLevel;
 
 import de.persosim.driver.connector.ui.checkers.ValidatedInput;
-import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.simulator.checkers.AndChecker;
 import de.persosim.simulator.checkers.FieldCheckResult;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
@@ -42,6 +41,8 @@ import de.persosim.simulator.protocols.Tr03110;
  * the same e4 CSS classes as the {@link EIDPanel} ({@code fieldHeader} / {@code fieldValue}).
  */
 public class CredentialPanel extends Composite implements ProfileSectionPanel {
+
+	private static final String RIGHT_PANEL = "rightPanel";
 
 	/** Placeholder shown for a password/counter that is not present in the profile. */
 	private static final String NOT_SET = "";
@@ -118,7 +119,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	 */
 	public CredentialPanel(Composite parent, int style) {
 		super(parent, style);
-		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 
 		GridLayout outerLayout = new GridLayout(1, false);
 		outerLayout.marginWidth = 0;
@@ -185,8 +186,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		} finally {
 			updating = false;
 		}
-		// Every field is checked, the loaded values included (a 5-digit PIN without T-PIN, for instance);
-		// without a profile the fields show a placeholder, which there is nothing to judge about.
+		// Every field is checked, the loaded values included (a 5-digit PIN without T-PIN, for instance).
+		// Without a profile the fields show a placeholder, which there is nothing to judge about.
 		if (perso == null) {
 			clearWarnings();
 		} else {
@@ -415,7 +416,6 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		}
 		FieldCheckResult result = field.checker.check(field.value.getText());
 		String reason = result.getReason();
-		boolean show = !reason.isEmpty();
 		ValidatedInput.showFinding(field.warning, reason, result.getState());
 		ValidatedInput.applyStateColours(field.value, result.getState());
 		return result;
@@ -437,7 +437,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	 */
 	private void createCredentialRow(byte passwordId, String name, int valueLength, String retryLabelText) {
 		Composite row = new Composite(frame, SWT.NONE);
-		row.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		row.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		row.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		credentialRows.add(row);
 
@@ -483,7 +483,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	 */
 	private void createTPinCell(Composite row) {
 		Composite cell = new Composite(row, SWT.NONE);
-		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridData cellData = new GridData(SWT.LEFT, SWT.TOP, false, false);
 		cellData.widthHint = T_PIN_COLUMN_WIDTH;
 		cell.setLayoutData(cellData);
@@ -528,7 +528,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	/** Builds a fixed-width empty spacer cell, keeping the value columns aligned across rows. */
 	private void createSpacer(Composite row, int width) {
 		Composite spacer = new Composite(row, SWT.NONE);
-		spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridData spacerData = new GridData(SWT.LEFT, SWT.TOP, false, false);
 		spacerData.widthHint = width;
 		// An empty Composite is 64x64 by default. Without this its height would inflate its row.
@@ -551,7 +551,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	private CredentialField createField(Composite row, byte passwordId, String label, boolean counter, boolean grab,
 			ValueChecker checker) {
 		Composite cell = new Composite(row, SWT.NONE);
-		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridData cellData = grab ? new GridData(SWT.FILL, SWT.TOP, true, false) : new GridData(SWT.LEFT, SWT.TOP, false, false);
 		if (!grab) {
 			cellData.widthHint = COUNTER_COLUMN_WIDTH;

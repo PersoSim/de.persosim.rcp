@@ -13,9 +13,8 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
-import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import de.persosim.driver.connector.ui.checkers.ValidatedInput;
-import de.persosim.driver.connector.ui.theme.ThemeColors;
+import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import de.persosim.rcp.utils.PreferencesHelper;
 import de.persosim.simulator.checkers.FieldCheckResult;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
@@ -24,8 +23,8 @@ import de.persosim.simulator.checkers.PasswordChecker.PasswordType;
 import de.persosim.simulator.checkers.ValueChecker;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.platform.PersonalizationHelper;
-import de.persosim.simulator.preferences.PreferenceConstants;
 import de.persosim.simulator.preferences.PasswordHistory;
+import de.persosim.simulator.preferences.PreferenceConstants;
 import de.persosim.simulator.protocols.Tr03110;
 
 /**
@@ -43,6 +42,8 @@ import de.persosim.simulator.protocols.Tr03110;
  * Created and positioned by {@code Simulation} (top of the left side).
  */
 public class AutoPasswordPanel extends Composite {
+
+	private static final String RIGHT_PANEL = "rightPanel";
 
 	private static final String DEFAULT_PASSWORD_PROMPT = "Enter Password:";
 
@@ -103,7 +104,7 @@ public class AutoPasswordPanel extends Composite {
 	public AutoPasswordPanel(Composite parent, int style, ProcessWizard wizard) {
 		super(parent, style);
 		this.wizard = wizard;
-		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 
 		// The e4 CSS engine matches element names against the widget's own class, so a Composite
 		// *subclass* is not matched by "Composite.rightPanel" - hence a plain Composite carries the
@@ -114,7 +115,7 @@ public class AutoPasswordPanel extends Composite {
 		setLayout(outerLayout);
 
 		content = new Composite(this, SWT.NONE);
-		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		content.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
 		GridLayout layout = new GridLayout(1, false);
@@ -133,7 +134,7 @@ public class AutoPasswordPanel extends Composite {
 		// field as in the other panels (verticalSpacing 3) while the block keeps the panel's spacing to
 		// the prompt above and the "Automatic Input" row below.
 		Composite inputBlock = new Composite(content, SWT.NONE);
-		inputBlock.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		inputBlock.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		inputBlock.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		GridLayout inputBlockLayout = new GridLayout(1, false);
 		inputBlockLayout.marginWidth = 0;
@@ -145,7 +146,7 @@ public class AutoPasswordPanel extends Composite {
 		// submit the entered value to the running process.
 		Composite inputRow = new Composite(inputBlock, SWT.NONE);
 		// Same CSS class as the panel itself, so the row does not show up as a lighter block.
-		inputRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		inputRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		inputRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		GridLayout inputLayout = new GridLayout(4, false);
 		inputLayout.marginWidth = 0;
@@ -153,8 +154,8 @@ public class AutoPasswordPanel extends Composite {
 		inputLayout.horizontalSpacing = 10;
 		inputRow.setLayout(inputLayout);
 
-		// Which password is being entered. While the reader asks for one this follows its prompt;
-		// beforehand it is the user's choice, so an entered value can be stored for the right type.
+		// Which password is being entered. While the reader asks for one this follows its prompt.
+		// Beforehand it is the user's choice, so an entered value can be stored for the right type.
 		typeCombo = new Combo(inputRow, SWT.READ_ONLY);
 		for (PasswordType type : SELECTABLE_TYPES) {
 			typeCombo.add(type.name());
@@ -202,7 +203,7 @@ public class AutoPasswordPanel extends Composite {
 		// message appears and is not pushed out of the area.
 		passwordWarning = ValidatedInput.createFinding(inputBlock,
 				new GridData(SWT.FILL, SWT.TOP, true, false), true);
-		passwordWarning.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		passwordWarning.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 
 		// Validate on every change, also on the programmatic pre-fill.
 		passwordText.addListener(SWT.Modify, e -> validatePassword());
@@ -668,8 +669,8 @@ public class AutoPasswordPanel extends Composite {
 		lastPrompt = prompt;
 		promptLabel.setText(prompt == null || prompt.isBlank() ? DEFAULT_PASSWORD_PROMPT : prompt);
 		promptLabel.getParent().layout(true, true);
-		// A prompt naming a password is the scenario deciding the type: it is preselected and locked;
-		// a prompt naming none (the reader shows something else) hands the choice back to the user.
+		// A prompt naming a password is the scenario deciding the type: it is preselected and locked.
+		// A prompt naming none (the reader shows something else) hands the choice back to the user.
 		requestedType = passwordTypeOf(prompt);
 		selectType(requestedType);
 		updateTypeSelectorEnablement();

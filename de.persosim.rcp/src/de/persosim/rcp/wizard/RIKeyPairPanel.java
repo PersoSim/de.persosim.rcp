@@ -16,6 +16,7 @@ import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.driver.connector.ui.checkers.ValidatedInput;
 import de.persosim.simulator.cardobjects.KeyPairObject;
 import de.persosim.simulator.cardobjects.MasterFile;
 import de.persosim.simulator.exception.AccessDeniedException;
@@ -153,6 +154,8 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		Text text = new Text(frame, SWT.MULTI | SWT.BORDER | SWT.READ_ONLY | SWT.V_SCROLL | SWT.H_SCROLL);
 		text.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 		text.setFont(JFaceResources.getTextFont()); // monospaced: keeps the hex-dump columns aligned
+		// A key dump is never typed in: it carries the read-only surface like every other such field.
+		ValidatedInput.applyFieldColours(text, false);
 		GridData data = new GridData(SWT.FILL, SWT.FILL, true, true);
 		data.heightHint = 70;
 		text.setLayoutData(data);

@@ -11,6 +11,7 @@ import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 import org.globaltester.simulator.SimulatorEventListener;
 
+import de.persosim.driver.connector.ui.checkers.ValidatedInput;
 import de.persosim.simulator.PersoSim;
 import de.persosim.simulator.cardobjects.MasterFile;
 import de.persosim.simulator.perso.Personalization;
@@ -385,7 +386,9 @@ public class CredentialStatusPanel extends Composite {
 		fieldLabel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
 		Text field = new Text(cell, SWT.SINGLE | SWT.READ_ONLY);
-		field.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		// The live status is shown, never edited, so it looks like every other field that cannot be typed
+		// in (the surface comes from the stylesheet's Text.readOnly).
+		ValidatedInput.applyFieldColours(field, false);
 		GridData fieldData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		if (!grab) {
 			fieldData.widthHint = 60;

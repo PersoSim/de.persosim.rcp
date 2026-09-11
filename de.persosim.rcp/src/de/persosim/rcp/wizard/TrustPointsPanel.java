@@ -19,6 +19,7 @@ import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
+import de.persosim.driver.connector.ui.checkers.ValidatedInput;
 import de.persosim.simulator.cardobjects.TrustPointCardObject;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.ProfileHelper;
@@ -90,7 +91,8 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		currentAnchorLabel.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 
 		currentAnchorText = new Text(frame, SWT.BORDER | SWT.READ_ONLY);
-		currentAnchorText.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		// The anchor is picked from the list below or imported, never typed in here.
+		ValidatedInput.applyFieldColours(currentAnchorText, false);
 		currentAnchorText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
 		// Selection row: the dropdown of already-imported CVCA certificates plus Import / Save buttons.

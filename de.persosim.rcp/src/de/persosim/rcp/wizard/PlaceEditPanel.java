@@ -20,15 +20,14 @@ import org.eclipse.swt.widgets.Text;
 
 import de.persosim.driver.connector.ui.checkers.ValidatedInput;
 import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
-import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.simulator.checkers.AndChecker;
 import de.persosim.simulator.checkers.Din91379CharacterSet;
 import de.persosim.simulator.checkers.Din91379Checker;
 import de.persosim.simulator.checkers.FieldCheckResult;
 import de.persosim.simulator.checkers.LengthChecker;
 import de.persosim.simulator.checkers.OrChecker;
-import de.persosim.simulator.checkers.ValueChecker;
 import de.persosim.simulator.checkers.UpperCaseChecker;
+import de.persosim.simulator.checkers.ValueChecker;
 import de.persosim.simulator.tlv.ConstructedTlvDataObject;
 import de.persosim.simulator.tlv.PrimitiveTlvDataObject;
 import de.persosim.simulator.tlv.TlvConstants;
@@ -61,6 +60,8 @@ import de.persosim.simulator.utils.HexString;
  */
 public class PlaceEditPanel extends Composite {
 
+	private static final String RIGHT_PANEL = "rightPanel";
+	private static final String FIELD_VALUE = "fieldValue";
 	/** DG17 elementary-file wrapper tag (0x60 + 17). */
 	private static final TlvTag TAG_DG17 = new TlvTag((byte) 0x71);
 	/** Fixed text written into the {@code A2} "no place info" variant when persisted to a file. */
@@ -171,7 +172,7 @@ public class PlaceEditPanel extends Composite {
 		frame.setLayout(layout);
 
 		Composite checkRow = new Composite(frame, SWT.NONE);
-		checkRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		checkRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridLayout checkLayout = new GridLayout(2, false);
 		checkLayout.marginWidth = 0;
 		checkLayout.marginHeight = 0;
@@ -181,16 +182,16 @@ public class PlaceEditPanel extends Composite {
 
 		freeTextCheck = new Button(checkRow, SWT.CHECK);
 		freeTextCheck.setText("Free Text Place");
-		freeTextCheck.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		freeTextCheck.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, FIELD_VALUE);
 		freeTextCheck.addListener(SWT.Selection, e -> onFreeTextToggled());
 
 		noInfoCheck = new Button(checkRow, SWT.CHECK);
 		noInfoCheck.setText("NO PLACE INFO");
-		noInfoCheck.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		noInfoCheck.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, FIELD_VALUE);
 		noInfoCheck.addListener(SWT.Selection, e -> onNoInfoToggled());
 
 		structuredRow = new Composite(frame, SWT.NONE);
-		structuredRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		structuredRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridLayout structuredLayout = new GridLayout(5, false);
 		structuredLayout.marginWidth = 0;
 		structuredLayout.marginHeight = 0;
@@ -210,7 +211,7 @@ public class PlaceEditPanel extends Composite {
 				withCharacterSet(new UpperCaseChecker()));
 
 		freeTextRow = new Composite(frame, SWT.NONE);
-		freeTextRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		freeTextRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridLayout freeTextLayout = new GridLayout(1, false);
 		freeTextLayout.marginWidth = 0;
 		freeTextLayout.marginHeight = 0;
@@ -242,7 +243,7 @@ public class PlaceEditPanel extends Composite {
 	 */
 	private Text createField(Composite parent, String labelText, int width, boolean grab, ValueChecker checker) {
 		Composite cell = new Composite(parent, SWT.NONE);
-		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridLayout cellLayout = new GridLayout(1, false);
 		cellLayout.marginWidth = 0;
 		cellLayout.marginHeight = 0;
@@ -257,7 +258,7 @@ public class PlaceEditPanel extends Composite {
 		lbl.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 
 		Text field = new Text(cell, SWT.BORDER);
-		field.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		field.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, FIELD_VALUE);
 		GridData fieldData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		fieldData.widthHint = width;
 		field.setLayoutData(fieldData);

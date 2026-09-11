@@ -58,6 +58,7 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
  */
 public class SignatureSettingsPanel extends Composite implements ProfileSectionPanel {
 
+	private static final String FIELD_VALUE = "fieldValue";
 	// Preference keys (shared with the profile editor's ConfigurationConstants).
 	private static final String CFG_DSKEY = "DSKEY";
 	private static final String CFG_DSCERT = "DSCERT";
@@ -124,13 +125,13 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 
 		cbCardAccess = new Button(dgGroup, SWT.CHECK);
 		cbCardAccess.setText("EF.CardAccess");
-		cbCardAccess.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		cbCardAccess.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, FIELD_VALUE);
 		cbCardSecurity = new Button(dgGroup, SWT.CHECK);
 		cbCardSecurity.setText("EF.CardSecurity");
-		cbCardSecurity.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		cbCardSecurity.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, FIELD_VALUE);
 		cbChipSecurity = new Button(dgGroup, SWT.CHECK);
 		cbChipSecurity.setText("EF.ChipSecurity");
-		cbChipSecurity.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		cbChipSecurity.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, FIELD_VALUE);
 
 		// Group "DS Certificate".
 		Group certGroup = new Group(frame, SWT.NONE);
@@ -145,7 +146,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		new Label(certGroup, SWT.NONE).setText("DS Cert:");
 		txtDsCert = new Text(certGroup, SWT.BORDER);
 		txtDsCert.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-		txtDsCert.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		txtDsCert.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, FIELD_VALUE);
 		dsCertBrowse = new Button(certGroup, SWT.PUSH);
 		dsCertBrowse.setText("Browse");
 		dsCertBrowse.addListener(SWT.Selection, e -> browse(txtDsCert, "*.der", "DS certificate files"));
@@ -153,7 +154,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		new Label(certGroup, SWT.NONE).setText("DS Key:");
 		txtDsKey = new Text(certGroup, SWT.BORDER);
 		txtDsKey.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-		txtDsKey.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
+		txtDsKey.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, FIELD_VALUE);
 		dsKeyBrowse = new Button(certGroup, SWT.PUSH);
 		dsKeyBrowse.setText("Browse");
 		dsKeyBrowse.addListener(SWT.Selection, e -> browse(txtDsKey, "*.pkcs8", "DS key files"));
@@ -222,8 +223,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 	public void revertChanges() {
 		// Re-signing cannot be trivially undone. The regenerated EFs remain on the in-memory perso but
 		// are only persisted by "Done". Just clear the dirty flag so the shared header does not linger.
-		dirty = false;
-		updateChangeMarker();
+		rebaseline();
 	}
 
 	@Override

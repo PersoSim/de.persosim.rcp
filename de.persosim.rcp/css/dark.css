@@ -5,6 +5,7 @@
    this file (ThemeColors) understands #rrggbb and rgb(), not colour names. */
 
 Shell {
+	/* SWT-specific e4 CSS property. The generic CSS validator flags it as unknown, but the e4 engine understands it */
 	swt-background-mode: default;
     background-color: #1b1d19;
 }
@@ -170,8 +171,13 @@ Label{
    not reach: the validation highlights of the input fields, the marks of the flow bar, the levels of the log
    window and the track of the progress bar (de.persosim.driver.connector.ui.theme.ThemeColors). The widgets
    they name are not styled by the engine; the value is defined only in the CSS. */
-Label.stateError {
+/* State and log colours, read by ThemeColors (see comment above): one value per rule, named by
+   purpose, so no rule ever pairs a text colour with a background, neither for the CSS engine
+   nor for a linter computing contrast. */
+Label.stateErrorBackground {
     background-color: #e03131;
+}
+Label.stateErrorForeground {
     color: #ff6b6b;
 }
 
@@ -188,6 +194,13 @@ Label.stateOk {
 
 Text.stateNormal {
     background-color: #2b2e29;
+}
+
+/* A field that cannot be edited, the counterpart of Text.readOnly in the light sheet: there the very light
+   green of the page surface, here the dark panel tone, so such a field reads as "shown, not editable"
+   without a bright box in a dark window. */
+Text.readOnly {
+    background-color: #242821;
 }
 
 /* The page's header row (title plus the Info button) and the footer flow bar with its dots. Currently

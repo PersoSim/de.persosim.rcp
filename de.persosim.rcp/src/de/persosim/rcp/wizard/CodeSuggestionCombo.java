@@ -50,6 +50,12 @@ public class CodeSuggestionCombo extends Composite {
 
 	private Shell popup;
 	private Consumer<String> selectionListener;
+	/**
+	 * Whether the list may be opened at all. The widget is built with the arrow, so it starts {@code true};
+	 * {@link #setPickerVisible(boolean)} takes the list away, and then a click on the row must not bring it
+	 * back, so the widget becomes a plain display of its value.
+	 */
+	private boolean pickerVisible = true;
 
 	/**
 	 * @param parent the parent composite
@@ -72,7 +78,9 @@ public class CodeSuggestionCombo extends Composite {
 		codeText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		codeText.addListener(SWT.MouseDown, e -> {
 			// A read-only row is a pure picker, so clicking it opens the list. An editable row keeps the
-			// click for placing the caret. There the arrow button opens the list.
+			// click for placing the caret. There the arrow button opens the list. Where the picker is not
+			// offered at all, the row is a plain display of the value: togglePopup() refuses, so a click
+			// only places the caret, which lets a long value be read.
 			if (!codeText.getEditable()) {
 				togglePopup();
 			}
@@ -153,6 +161,7 @@ public class CodeSuggestionCombo extends Composite {
 	 * @param visible whether the list can be opened at all
 	 */
 	public void setPickerVisible(boolean visible) {
+		pickerVisible = visible;
 		if (arrowButton == null || arrowButton.isDisposed()) {
 			return;
 		}
@@ -192,7 +201,7 @@ public class CodeSuggestionCombo extends Composite {
 	private void togglePopup() {
 		if (popup != null && !popup.isDisposed()) {
 			closePopup();
-		} else if (isEnabled() && !codes.isEmpty()) {
+		} else if (isEnabled() && pickerVisible && !codes.isEmpty()) {
 			openPopup();
 		}
 	}

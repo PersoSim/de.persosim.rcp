@@ -106,7 +106,7 @@ public class ProfileSelection extends Composite {
 	private static final List<String> UB_PROFILE_PREFIXES = List.of("UB_", "ProfileUB");
 	/** File-name prefixes of the residence-permit profiles (elektronischer Aufenthaltstitel). */
 	private static final List<String> EAT_PROFILE_PREFIXES = List.of("eAT_", "ProfileAT");
-	/** File-name prefixes of the profiles that exercise special character encodings. */
+	/** File-name prefixes of the unsupported profiles. */
 	private static final List<String> SPECIAL_CHARACTERS_PROFILE_PREFIXES = List.of("SP_", "ProfileSpecial");
 
 	/**
@@ -123,9 +123,9 @@ public class ProfileSelection extends Composite {
 				EAT_PROFILE_PREFIXES),
 		/** Profiles of the eID card for union citizens. */
 		UB("UB Standard Profile  ", "Use one of the UB standard profiles shipped with PersoSim", UB_PROFILE_PREFIXES),
-		/** Profiles whose data exercise special character encodings. */
-		SPECIAL_CHARACTERS("Profile with special character encoding  ",
-				"Use one of the profiles with special character encoding shipped with PersoSim",
+		/** Unsupported Profiles. */
+		SPECIAL_CHARACTERS("Unsupported Profile  ",
+				"Use one of the unsupported profiles shipped with PersoSim",
 				SPECIAL_CHARACTERS_PROFILE_PREFIXES);
 
 		// The trailing spaces of the labels work around the SWT radio-button clipping bug, so do not remove them.

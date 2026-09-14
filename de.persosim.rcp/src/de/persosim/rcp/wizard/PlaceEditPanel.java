@@ -258,6 +258,8 @@ public class PlaceEditPanel extends Composite {
 		lbl.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
 
 		Text field = new Text(cell, SWT.BORDER);
+		// The address fields carry the same character set as the names, so the same deletion rule applies.
+		ValidatedInput.deleteWholeCharacters(field);
 		field.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, FIELD_VALUE);
 		GridData fieldData = new GridData(SWT.FILL, SWT.CENTER, true, false);
 		fieldData.widthHint = width;

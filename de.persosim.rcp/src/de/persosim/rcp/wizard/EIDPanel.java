@@ -327,6 +327,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			// content scrolls within the field (V_SCROLL). Read-only until the Edit button is pressed.
 			value = new Text(fieldGroup, SWT.MULTI | SWT.WRAP | SWT.V_SCROLL);
 			value.setEditable(false);
+			// A data group may carry a character made of a base letter and a combining mark, and a backspace
+			// has to take the whole of it, not the mark alone (ValidatedInput.deleteWholeCharacters).
+			ValidatedInput.deleteWholeCharacters(value);
 			value.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "fieldValue");
 			GridData valueData = new GridData(SWT.FILL, SWT.TOP, true, false);
 			valueData.widthHint = VALUE_WIDTH;

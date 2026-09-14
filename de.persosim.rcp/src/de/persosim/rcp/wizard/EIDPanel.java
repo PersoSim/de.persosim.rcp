@@ -161,11 +161,19 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	private boolean communityMapperLoaded;
 	/** The "Types" dropdown next to the Document Type (DG1) value field, shown only while editing. */
 	private CodeSuggestionCombo docTypeCombo;
+	/** The two data groups of a residence permit, in the order of their fields. */
+	private static final int[] RESIDENCE_PERMIT_DGS = { 19, 20 };
 	/** Indices of the two residence-permit fields in {@link #FIELDS}; -1 before they are built. */
 	private int residencePermitIndexI = -1;
 	private int residencePermitIndexII = -1;
 	/** Whether the residence-permit row is shown, i.e. whether this profile is a residence permit. */
 	private boolean residencePermitShown;
+	/**
+	 * Whether DG19 or DG20 was present when the profile was read. The row is shown for every residence
+	 * permit, also where the card does not have the data group, and saving keeps that state: a data group
+	 * that was absent and stayed empty is not created (see {@link #writeBackResidencePermit()}).
+	 */
+	private final boolean[] residencePermitPresentOnLoad = new boolean[RESIDENCE_PERMIT_DGS.length];
 	/** {@code true} once the row was added or removed in this edit, so saving has to create/remove the DGs. */
 	private boolean residencePermitStructureChanged;
 	/** The document type the field held before the running change, restored when a removal is cancelled. */
@@ -743,12 +751,14 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (nationalityFieldIndex >= 0) {
 			updateNationalityTooltips(valueFields[nationalityFieldIndex].getText().trim());
 		}
-		// Only a residence permit has DG19/DG20: the row follows what the profile actually carries.
-		residencePermitShown = PersonalizationHelper.hasResidencePermitDataGroup(perso, 19)
-				|| PersonalizationHelper.hasResidencePermitDataGroup(perso, 20);
-		residencePermitStructureChanged = false;
+		// Only a residence permit has DG19/DG20, and it shows both of them, including one the card does not
+		// have, so a missing data group is visible in the panel. Which ones were present is remembered,
+		// because saving keeps that state (writeBackResidencePermit).
 		documentTypeBeforeChange = docTypeFieldIndex < 0 ? ""
 				: valueFields[docTypeFieldIndex].getText().trim().toUpperCase();
+		residencePermitShown = isResidencePermitType(documentTypeBeforeChange);
+		rememberResidencePermitPresence();
+		residencePermitStructureChanged = false;
 		applyResidencePermitVisibility();
 		// Every field is checked, the loaded values included, so the profile's content is judged right away.
 		validateAllFields();
@@ -819,9 +829,10 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			return;
 		}
 		if (isPermit) {
-			// A residence permit has them, so they appear empty, to be filled here.
+			// A residence permit shows them. Whether they are created is decided on saving, by what was
+			// entered. An empty field leaves a data group the card does not have absent.
 			setResidencePermitFields("", "");
-		} else if (confirmResidencePermitRemoval(trimmed)) {
+		} else if (!wouldLoseResidencePermitData() || confirmResidencePermitRemoval(trimmed)) {
 			setResidencePermitFields("", "");
 		} else {
 			restoreDocumentType();
@@ -842,6 +853,25 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 * @param newType the document type now in the field, e.g. {@code "UB"}
 	 * @return whether the user agreed to losing the two data groups
 	 */
+	/**
+	 * @return whether removing the two data groups would lose anything: one of them is on the card or a
+	 *         text was entered. Otherwise there is nothing to ask about.
+	 */
+	private boolean wouldLoseResidencePermitData() {
+		int[] indices = { residencePermitIndexI, residencePermitIndexII };
+		for (int position = 0; position < indices.length; position++) {
+			int index = indices[position];
+			if (residencePermitPresentOnLoad[position]) {
+				return true;
+			}
+			if (index >= 0 && valueFields[index] != null && !valueFields[index].isDisposed()
+					&& !valueFields[index].getText().trim().isEmpty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private boolean confirmResidencePermitRemoval(String newType) {
 		return ThemedMessageDialog.openConfirm(getShell(), "Remove the residence permit data groups",
 				"Only eAT profiles contain DG19 and DG20 (Residence permit I and II).\n\n"
@@ -901,6 +931,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		clearWarnings();
 		residencePermitShown = false;
 		residencePermitStructureChanged = false;
+		rememberResidencePermitPresence(); // without a profile nothing is carried
 		documentTypeBeforeChange = "";
 		applyResidencePermitVisibility();
 		resetChangeStatus();
@@ -993,10 +1024,17 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	/**
-	 * Writes the two residence-permit data groups: their text where the profile is a residence permit
-	 * (creating the files where the document type was switched to one), and removing them where it is
-	 * not one. This cannot go through {@link #writeBackField(int, String, CardObjectIdentifier)},
-	 * which needs the elementary file to exist already.
+	 * Writes the two residence-permit data groups, keeping the state each of them was read in. A terminal has
+	 * to distinguish these states, and the field alone cannot show whether a data group is absent or present
+	 * but empty:
+	 * <ul>
+	 * <li>absent and still empty: left absent, i.e. not created,</li>
+	 * <li>present but empty: written empty again, so it stays present,</li>
+	 * <li>absent or empty and a text was entered: created with that text,</li>
+	 * <li>a card that is not a residence permit: both removed.</li>
+	 * </ul>
+	 * This cannot go through {@link #writeBackField(int, String, CardObjectIdentifier)}, which needs the
+	 * elementary file to exist already.
 	 *
 	 * @return the labels of the data groups that could not be written, for the caller to report
 	 */
@@ -1005,10 +1043,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (residencePermitIndexI < 0 || residencePermitIndexII < 0) {
 			return skipped;
 		}
-		int[] dgNumbers = { 19, 20 };
 		int[] indices = { residencePermitIndexI, residencePermitIndexII };
-		for (int position = 0; position < dgNumbers.length; position++) {
-			int dgNumber = dgNumbers[position];
+		for (int position = 0; position < RESIDENCE_PERMIT_DGS.length; position++) {
+			int dgNumber = RESIDENCE_PERMIT_DGS[position];
 			int index = indices[position];
 			boolean present = PersonalizationHelper.hasResidencePermitDataGroup(currentPerso, dgNumber);
 			boolean ok;
@@ -1016,6 +1053,9 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				ok = !present || PersonalizationHelper.removeResidencePermitDataGroup(currentPerso, dgNumber);
 			} else {
 				String text = valueFields[index].getText();
+				if (keepsAbsent(position, text)) {
+					continue; // absent and nothing entered, so it is not created
+				}
 				if (present && text.equals(originalValues[index])) {
 					continue; // unchanged and already there
 				}
@@ -1026,6 +1066,47 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			}
 		}
 		return skipped;
+	}
+
+	/**
+	 * @param position the residence-permit field, 0 for DG19 and 1 for DG20
+	 * @param text     the text in the field
+	 * @return whether the data group has to stay absent: it was not there when the profile was read and
+	 *         nothing was entered. Only a text creates it. An empty field says nothing about whether the
+	 *         card should have the data group at all.
+	 */
+	private boolean keepsAbsent(int position, String text) {
+		return !residencePermitPresentOnLoad[position] && text.trim().isEmpty();
+	}
+
+	/** Remembers which of the two data groups the profile actually has. A save keeps that state. */
+	private void rememberResidencePermitPresence() {
+		for (int position = 0; position < RESIDENCE_PERMIT_DGS.length; position++) {
+			residencePermitPresentOnLoad[position] = currentPerso != null && PersonalizationHelper
+					.hasResidencePermitDataGroup(currentPerso, RESIDENCE_PERMIT_DGS[position]);
+		}
+		applyResidencePermitHints();
+	}
+
+	/**
+	 * Marks the field itself when the card does not have this data group, so an empty field can be
+	 * distinguished from a missing one. The panel shows both data groups for a residence permit.
+	 */
+	private void applyResidencePermitHints() {
+		int[] indices = { residencePermitIndexI, residencePermitIndexII };
+		for (int position = 0; position < indices.length; position++) {
+			int index = indices[position];
+			if (index < 0 || valueFields[index] == null || valueFields[index].isDisposed()) {
+				continue;
+			}
+			String hint = residencePermitPresentOnLoad[position] ? null
+					: "The card does not carry this data group (SELECT is answered with 6A82)."
+							+ " Entering a text creates it. Left empty, it stays absent.";
+			valueFields[index].setToolTipText(hint);
+			if (fieldGroups[index] != null && !fieldGroups[index].isDisposed()) {
+				fieldGroups[index].setToolTipText(hint);
+			}
+		}
 	}
 
 	/**
@@ -1153,13 +1234,12 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		if (placePanel != null && !placePanel.isDisposed()) {
 			placePanel.revert();
 		}
-		// The row reverts to the profile's content, whatever the discarded edit did to the document type.
-		residencePermitShown = currentPerso != null
-				&& (PersonalizationHelper.hasResidencePermitDataGroup(currentPerso, 19)
-						|| PersonalizationHelper.hasResidencePermitDataGroup(currentPerso, 20));
-		residencePermitStructureChanged = false;
+		// The row goes back to the loaded document type, whatever the discarded edit did to it.
 		documentTypeBeforeChange = docTypeFieldIndex < 0 ? ""
 				: valueFields[docTypeFieldIndex].getText().trim().toUpperCase();
+		residencePermitShown = currentPerso != null && isResidencePermitType(documentTypeBeforeChange);
+		rememberResidencePermitPresence();
+		residencePermitStructureChanged = false;
 		applyResidencePermitVisibility();
 		// The fields hold the loaded values again, so the verdict of the discarded edit is dropped and the
 		// profile's own values are judged anew.
@@ -1184,6 +1264,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			placePanel.rebaseline();
 		}
 		residencePermitStructureChanged = false;
+		// What was written is what a later save now has to keep: a data group created in this edit exists.
+		rememberResidencePermitPresence();
 		resetChangeStatus();
 	}
 

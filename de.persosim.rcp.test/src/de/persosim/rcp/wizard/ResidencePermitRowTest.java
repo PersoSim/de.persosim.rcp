@@ -29,12 +29,23 @@ import de.persosim.rcp.test.SwtTestSupport;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.ProfileNPA01;
 import de.persosim.simulator.perso.ProfileEAT01;
+import de.persosim.simulator.perso.ProfileEAT03;
+import de.persosim.simulator.perso.ProfileEAT04;
+import de.persosim.simulator.perso.ProfileEAT05;
 import de.persosim.simulator.platform.PersonalizationHelper;
 
 /**
- * The two data groups of a residence permit in the Retrieved Data view: DG19/DG20 are shown for an eAT
- * profile and for no other, the document type (DG1) adds and removes them, and removing them is only done
- * after the user confirmed it.
+ * The two data groups of a residence permit in the Retrieved Data view. Both are shown for every eAT
+ * profile, also where the card does not contain them, so a missing data group is visible in the panel.
+ * They are shown for no other document type. The document type (DG1) decides this, and existing data
+ * groups are only removed after the user confirms it.
+ * <p>
+ * Saving keeps the state each data group was read in, which the field alone cannot express:
+ * <ul>
+ * <li>absent and still empty: stays absent, nothing is created,</li>
+ * <li>present but empty: written empty again, so it stays present,</li>
+ * <li>absent or empty and a text entered: created with that text.</li>
+ * </ul>
  */
 public class ResidencePermitRowTest extends SwtTestSupport {
 
@@ -148,9 +159,12 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 		assertEquals("the document type was not put back", before, value(DG1));
 	}
 
-	/** Saving creates the files, with the entered text, on a profile that had none. */
+	/**
+	 * Saving creates only the data group a text was entered into. The second field stayed empty, and an
+	 * empty field says nothing about whether the card should contain the data group at all.
+	 */
 	@Test
-	public void testSavingCreatesThem() {
+	public void testSavingCreatesTheOneThatWasFilled() {
 		Personalization perso = new ProfileNPA01();
 		panel.update(perso);
 		pump();
@@ -162,7 +176,87 @@ public class ResidencePermitRowTest extends SwtTestSupport {
 
 		assertTrue("something could not be written: " + skipped, skipped.isEmpty());
 		assertTrue("DG19 was not created", PersonalizationHelper.hasResidencePermitDataGroup(perso, 19));
-		assertTrue("DG20 was not created", PersonalizationHelper.hasResidencePermitDataGroup(perso, 20));
+		assertFalse("DG20 was created although nothing was entered",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 20));
+	}
+
+	/** An eAT profile without those data groups shows the fields as well, empty and marked as missing. */
+	@Test
+	public void testAnEatWithoutTheDataGroupsStillShowsThem() {
+		Personalization perso = new ProfileEAT05();
+		assertFalse("this profile is expected to carry no DG19",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 19));
+		assertFalse("this profile is expected to carry no DG20",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 20));
+
+		panel.update(perso);
+		pump();
+
+		assertTrue(DG19 + " is not shown although the card is a residence permit", isShown(DG19));
+		assertTrue(DG20 + " is not shown although the card is a residence permit", isShown(DG20));
+		assertEquals("", value(DG19));
+		assertEquals("", value(DG20));
+		assertFalse("the field does not say that the data group is missing",
+				field(DG19).getToolTipText() == null || field(DG19).getToolTipText().isEmpty());
+	}
+
+	/** What was not there stays away: showing a field is not the same as creating its data group. */
+	@Test
+	public void testAnAbsentDataGroupStaysAbsent() {
+		Personalization perso = new ProfileEAT05();
+		panel.update(perso);
+		pump();
+
+		List<String> skipped = panel.applyChangesToPerso();
+
+		assertTrue("something could not be written: " + skipped, skipped.isEmpty());
+		assertFalse("DG19 was created although nothing was entered",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 19));
+		assertFalse("DG20 was created although nothing was entered",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 20));
+	}
+
+	/** A data group that is present but empty stays present. Present and empty is a state of its own. */
+	@Test
+	public void testAnEmptyDataGroupIsSavedEmptyAgain() {
+		Personalization perso = new ProfileEAT03();
+		assertTrue("this profile is expected to carry DG19",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 19));
+		assertTrue("this profile is expected to carry DG20",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 20));
+		panel.update(perso);
+		pump();
+		assertEquals("this profile is expected to carry an empty DG19", "", value(DG19));
+
+		List<String> skipped = panel.applyChangesToPerso();
+
+		assertTrue("something could not be written: " + skipped, skipped.isEmpty());
+		assertTrue("the empty DG19 was removed instead of kept",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 19));
+		assertTrue("the empty DG20 was removed instead of kept",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 20));
+	}
+
+	/** Entering a text into a field whose data group is missing is what creates it. */
+	@Test
+	public void testEnteringATextCreatesTheMissingDataGroup() {
+		Personalization perso = new ProfileEAT04();
+		assertTrue("this profile is expected to carry DG19",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 19));
+		assertFalse("this profile is expected to carry no DG20",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 20));
+		panel.update(perso);
+		pump();
+
+		enter(DG20, "SIEHE ZUSATZBLATT");
+		pump();
+		List<String> skipped = panel.applyChangesToPerso();
+
+		assertTrue("something could not be written: " + skipped, skipped.isEmpty());
+		assertTrue("DG20 was not created although a text was entered",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 20));
+		assertTrue("the data group that was already there is gone",
+				PersonalizationHelper.hasResidencePermitDataGroup(perso, 19));
 	}
 
 	/** And it removes them from a profile that stops being a residence permit. */

@@ -144,9 +144,10 @@ public class Simulation extends Composite {
 	}
 
 	/**
-	 * Clears the note which profile's data are on display, so the next
+	 * Clears the record of which profile's data are displayed, so the next
 	 * {@link #refreshCredentials()} reads the profile data again. Called when the profile selection
-	 * changed.
+	 * changes and whenever this page is opened, because the data of the selected profile may have been
+	 * edited on the Profile Selection page and both pages show the same object.
 	 */
 	public void invalidateDisplayedData() {
 		displayedPerso = null;
@@ -188,10 +189,12 @@ public class Simulation extends Composite {
 		}
 		if (retrievedData != null && !retrievedData.isDisposed()) {
 			// Keep the Retrieved Data view in sync with the selected profile (null clears it),
-			// including the profile name shown in its header. The profile data are read only once per
-			// selected profile: once it is loaded into the running simulator, its object tree
-			// enforces the files' reading conditions, so a re-read would blank every protected data
-			// group. The credential status above is refreshed every time, since those are the live values.
+			// including the profile name shown in its header. Read again whenever the view does not
+			// already show this personalization. The page switch invalidates first, so an edit made on
+			// the Profile Selection page arrives here. Reading is not restricted: the simulator gets a
+			// deep copy, so only that copy leaves the personalization phase and enforces the files'
+			// reading conditions, and the wizard's own instance stays readable.
+			// The credential status above is refreshed every time, since those are the live values.
 			if (needsDataUpdate(displayedPersoShown, displayedPerso, perso)) {
 				retrievedData.update(perso);
 				displayedPerso = perso;

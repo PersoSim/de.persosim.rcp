@@ -125,6 +125,8 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 
 	/** Marker appended to a header when its value has been changed while editing. */
 	private static final String CHANGED_MARKER = " *";
+	/** What separates the parts of a data group in its read-only text (an address, a place of birth). */
+	static final String VALUE_SEPARATOR = ", ";
 
 	private final Text[] valueFields = new Text[FIELDS.length];
 	/** Per-field frame. Its title is the field label (with a "*" appended while the value is changed). */
@@ -1593,10 +1595,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			if (ef == null) {
 				return null;
 			}
-			TlvDataObject obj = TlvDataObjectFactory.createTLVDataObject(ef.getContent());
-			StringJoiner joiner = new StringJoiner(", ");
-			extractPrimitiveStrings(joiner, obj);
-			dgContent = joiner.toString();
+			dgContent = readableValue(TlvDataObjectFactory.createTLVDataObject(ef.getContent()));
 		} catch (AccessDeniedException e) {
 			// Once the profile is loaded into the running simulator, its object tree leaves the
 			// personalization life-cycle phase and enforces the files' reading conditions: a protected
@@ -1628,9 +1627,32 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		}
 	}
 
-	private void extractPrimitiveStrings(StringJoiner joiner, TlvDataObject data) {
+	/**
+	 * The text a data group is shown with where it is not edited: the strings of all its primitive parts
+	 * (nested ones included), separated by {@value #VALUE_SEPARATOR}. The read-only Retrieved Data of the
+	 * Simulation page shows it, and the value field of a data group holds it outside edit mode.
+	 * <p>
+	 * An empty part contributes nothing, not even its separator: a data group whose parts
+	 * are all empty therefore reads as empty, not as a row of commas. {@code ProfileSP07} needs this, and it
+	 * keeps the two views of DG17 consistent: the structured {@link PlaceEditPanel} of the Profile Selection
+	 * page shows such a place as an empty free text, so the Simulation page must not show {@code ", , , ,"}
+	 * for the same card.
+	 *
+	 * @param data the data group's content as TLV
+	 * @return the readable text, never {@code null}
+	 */
+	static String readableValue(TlvDataObject data) {
+		StringJoiner joiner = new StringJoiner(VALUE_SEPARATOR);
+		extractPrimitiveStrings(joiner, data);
+		return joiner.toString();
+	}
+
+	private static void extractPrimitiveStrings(StringJoiner joiner, TlvDataObject data) {
 		if (data instanceof PrimitiveTlvDataObject primitiveData) {
-			joiner.add(getStringFromTlv(primitiveData));
+			String value = getStringFromTlv(primitiveData);
+			if (!value.isEmpty()) {
+				joiner.add(value);
+			}
 		} else if (data instanceof ConstructedTlvDataObject constructedData) {
 			for (TlvDataObject current : constructedData.getTlvDataObjectContainer().getTlvObjects()) {
 				extractPrimitiveStrings(joiner, current);
@@ -1638,7 +1660,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		}
 	}
 
-	private String getStringFromTlv(PrimitiveTlvDataObject tlv) {
+	private static String getStringFromTlv(PrimitiveTlvDataObject tlv) {
 		if (tlv.getTlvTag().equals(TlvConstants.TAG_IA5_STRING) || tlv.getTlvTag().equals(TlvConstants.TAG_PRINTABLE_STRING)
 				|| tlv.getTlvTag().equals(TlvConstants.TAG_NUMERIC_STRING)) {
 			return new String(tlv.getValueField(), StandardCharsets.US_ASCII);
@@ -1650,7 +1672,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	    return new String(tlv.getValueField());
 	}
 
-	private String bytesToHex(byte[] bytes) {
+	private static String bytesToHex(byte[] bytes) {
 	    StringBuilder sb = new StringBuilder(bytes.length * 2);
 	    for (byte b : bytes) {
 	        sb.append(String.format("%02X", b));

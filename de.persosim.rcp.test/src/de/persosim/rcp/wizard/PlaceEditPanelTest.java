@@ -37,6 +37,19 @@ public class PlaceEditPanelTest extends SwtTestSupport {
 	private static final String UNKNOWN_TAGS = "750A30088F0641424344454 6";
 	/** A DG17 that is not even valid TLV. */
 	private static final String GARBAGE = "750400010203";
+	/**
+	 * An empty data group as {@code ProfileSP07} ships it: the place is there with all five of
+	 * its parts, and every one of them is empty.
+	 */
+	private static final String EMPTY_DATA_GROUP = "71163014AA020C00AB020C00AC020C00AD021300AE021300";
+	/** A place that has no primitive part at all. Here the raw bytes stay the last resort. */
+	private static final String PLACE_WITHOUT_PARTS = "71083004AA00AB00";
+	/** DG17 of {@code ProfileNPA01}: street, city, country and ZIP, no region. */
+	private static final String STRUCTURED_ADDRESS = "712D302BAA120C10484549444553545241E1BA9E45203137"
+			+ "AB070C054BC3964C4EAD03130144AE0713053531313437";
+	/** The same address as the free-text variant, i.e. what ticking "Free Text Place" writes. */
+	private static final String FREE_TEXT_ADDRESS = "7127A1250C23484549444553545241E1BA9E452031372C204B"
+			+ "C3964C4E2C202C20442C203531313437";
 
 	private Shell shell;
 	private PlaceEditPanel panel;
@@ -120,6 +133,88 @@ public class PlaceEditPanelTest extends SwtTestSupport {
 		assertFalse("the raw content is missing", freeTextValue().isEmpty());
 	}
 
+	/**
+	 * A place whose five parts are all empty has nothing readable, so the individual fields cannot
+	 * show it: it is offered as free text, and the text field stays empty, as if it had
+	 * been cleared by hand. {@code ProfileSP07} ships such a place. Showing the encoded bytes there (the
+	 * fallback for a place without any part) would put a hex string in front of the reader where the card
+	 * has no content at all.
+	 */
+	@Test
+	public void testAnEmptyDataGroupIsFreeTextWithoutAnyText() {
+		load(EMPTY_DATA_GROUP);
+
+		assertTrue("free text has to be ticked", isFreeText());
+		assertEquals("the text field below it has to stay empty", "", freeTextValue());
+		assertTrue("no individual field may carry anything: " + fieldValues(), fieldValues().isBlank());
+	}
+
+	/**
+	 * The other half of that rule: a place with no primitive part at all has nothing to show but its
+	 * bytes, so those stay. Otherwise content would be lost silently.
+	 */
+	@Test
+	public void testAPlaceWithoutAnyPartStillShowsItsBytes() {
+		load(PLACE_WITHOUT_PARTS);
+
+		assertTrue("free text has to be ticked", isFreeText());
+		assertEquals("the raw bytes belong in the field", "AA00AB00", freeTextValue());
+	}
+
+	/**
+	 * Ticking "Free Text Place" changes the encoding of the data group, and unticking it
+	 * changes it back: a place is written either as the free-text variant (tag {@code A1} wrapping one
+	 * UTF8String) or as the structured sequence (tag {@code 30} with {@code AA}/{@code AB}/{@code AC} as
+	 * UTF8String and {@code AD}/{@code AE} as PrintableString). For an address that splits back into its
+	 * five parts the round trip is lossless. The test uses the address of {@code ProfileNPA01}, whose region
+	 * is absent.
+	 */
+	@Test
+	public void testTheFreeTextCheckboxDecidesTheEncoding() {
+		load(STRUCTURED_ADDRESS);
+		byte[] asLoaded = panel.getContent();
+
+		tickFreeText();
+
+		assertEquals("the place has to be written as free text now", FREE_TEXT_ADDRESS,
+				HexString.encode(panel.getContent()));
+		assertEquals("the free text is the five parts, separated", "HEIDESTRAẞE 17, KÖLN, , D, 51147",
+				freeTextValue());
+
+		untickFreeText();
+
+		assertEquals("unticking has to restore the structured encoding byte for byte",
+				HexString.encode(asLoaded), HexString.encode(panel.getContent()));
+	}
+
+	/**
+	 * The parts are separated by {@code ", "} - the one form the application uses everywhere for a place
+	 * in a single field, the read-only line of the Retrieved Data view included.
+	 */
+	@Test
+	public void testTheSeparatorBetweenTheParts() {
+		load(STRUCTURED_ADDRESS);
+
+		tickFreeText();
+
+		assertTrue("the parts must be separated by a comma and a blank: " + freeTextValue(),
+				freeTextValue().contains("KÖLN, , D"));
+	}
+
+	/**
+	 * What the panel writes for a place whose five parts are all present and empty ({@code ProfileSP07}):
+	 * it shows the place as an empty free text, so writing it back yields the free-text variant with an
+	 * empty value, which is a different encoding from the one the profile ships. It only reaches the card
+	 * when the panel is actually dirty. Loading alone is not a change, as the next test checks.
+	 */
+	@Test
+	public void testAnEmptyPlaceIsWrittenBackAsAnEmptyFreeText() {
+		load(EMPTY_DATA_GROUP);
+
+		assertTrue("free text has to be ticked", isFreeText());
+		assertEquals("7104A1020C00", HexString.encode(panel.getContent()));
+	}
+
 	/** A loaded address is not a change, so the section must not report itself dirty. */
 	@Test
 	public void testLoadingIsNotAChange() {
@@ -157,6 +252,14 @@ public class PlaceEditPanelTest extends SwtTestSupport {
 
 	private void load(String contentAsHex) {
 		panel.load(HexString.toByteArray(contentAsHex.replace(" ", "")));
+		pump();
+	}
+
+	/** Ticks the free-text checkbox as a click would. */
+	private void tickFreeText() {
+		Button freeText = checkbox("Free Text Place");
+		freeText.setSelection(true);
+		freeText.notifyListeners(SWT.Selection, new Event());
 		pump();
 	}
 

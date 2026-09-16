@@ -19,8 +19,11 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
+import jakarta.annotation.Nullable;
+
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.ProfileId;
+import de.persosim.simulator.perso.ProfilePurpose;
 import de.persosim.simulator.perso.export.Profile;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.perso.export.ProfileMapper;
@@ -596,16 +599,37 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Shows as much of the title as the row leaves for it. What is cut off is not lost: while the title is
-	 * shortened its full form is the tooltip, and only while it is shown whole does the tooltip say what
-	 * the panel is (the title then says it itself).
+	 * Shows as much of the title as the row leaves for it, and puts what the header cannot say into the
+	 * tooltip: what the shown profile is there for, plus the full title while that is shortened.
 	 */
 	private void fitHeaderToWidth() {
 		if (header == null || header.isDisposed() || headerFullText == null) {
 			return;
 		}
 		boolean shortened = LabelTexts.showShortened(header, headerFullText, header.getBounds().width);
-		header.setToolTipText(shortened ? headerFullText : HEADER_TOOLTIP);
+		header.setToolTipText(headerTooltip(shortened ? headerFullText : null, ProfilePurpose.of(profileName)));
+	}
+
+	/**
+	 * Builds the header's tooltip. It contains the purpose of the shown profile whenever one
+	 * is known (the same sentence the generated profile overview prints under the profile's name), preceded
+	 * by the full title if the header had to shorten it. Without either, the tooltip describes the panel.
+	 *
+	 * @param shortenedTitle the full title while the header shows a shortened one, else {@code null}
+	 * @param purpose        the purpose of the shown profile, or {@code null} for a profile this build
+	 *                       does not know (one a user made themselves)
+	 * @return the tooltip text, never {@code null}
+	 */
+	static String headerTooltip(@Nullable String shortenedTitle, @Nullable String purpose) {
+		boolean hasTitle = shortenedTitle != null && !shortenedTitle.isBlank();
+		boolean hasPurpose = purpose != null && !purpose.isBlank();
+		if (hasTitle && hasPurpose) {
+			return shortenedTitle + "\n\n" + purpose;
+		}
+		if (hasPurpose) {
+			return purpose;
+		}
+		return hasTitle ? shortenedTitle : HEADER_TOOLTIP;
 	}
 
 	/**

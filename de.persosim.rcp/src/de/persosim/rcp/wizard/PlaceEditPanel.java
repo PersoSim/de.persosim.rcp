@@ -28,6 +28,7 @@ import de.persosim.simulator.checkers.LengthChecker;
 import de.persosim.simulator.checkers.OrChecker;
 import de.persosim.simulator.checkers.UpperCaseChecker;
 import de.persosim.simulator.checkers.ValueChecker;
+import de.persosim.simulator.perso.AbstractProfile;
 import de.persosim.simulator.tlv.ConstructedTlvDataObject;
 import de.persosim.simulator.tlv.PrimitiveTlvDataObject;
 import de.persosim.simulator.tlv.TlvConstants;
@@ -64,8 +65,6 @@ public class PlaceEditPanel extends Composite {
 	private static final String FIELD_VALUE = "fieldValue";
 	/** DG17 elementary-file wrapper tag (0x60 + 17). */
 	private static final TlvTag TAG_DG17 = new TlvTag((byte) 0x71);
-	/** Fixed text written into the {@code A2} "no place info" variant when persisted to a file. */
-	private static final String NO_PLACE_INFO_MARKER = "keine Wohnung in Deutschland";
 
 	private static final int FIELD_WIDTH = 110;
 	private static final int SHORT_FIELD_WIDTH = 60;
@@ -106,8 +105,8 @@ public class PlaceEditPanel extends Composite {
 	/** Notified whenever the user changes a value (so the host can track its dirty state). */
 	private Runnable changeListener;
 
-	/** Separator used to join/split the structured fields into/from the free-text field (space + comma). */
-	private static final String FREE_TEXT_SEPARATOR = " ,";
+	/** Separator used to join/split the structured fields into/from the free-text field (comma + space). */
+	private static final String FREE_TEXT_SEPARATOR = ", ";
 	/** Number of commas a valid free-text place must contain to be split back into the five fields. */
 	private static final int EXPECTED_COMMAS = 4;
 	// The "discard" button is index 0 and "use old values" index 1, so that closing the dialog with
@@ -461,7 +460,7 @@ public class PlaceEditPanel extends Composite {
 	/** Builds the {@code GeneralPlace} TLV for the currently selected variant. */
 	private ConstructedTlvDataObject buildPlace() {
 		if (noInfoCheck.getSelection()) {
-			return wrapPrimitive(TlvConstants.TAG_A2, NO_PLACE_INFO_MARKER, StandardCharsets.UTF_8);
+			return wrapPrimitive(TlvConstants.TAG_A2, AbstractProfile.NO_PLACE_INFO_MARKER, StandardCharsets.UTF_8);
 		}
 		if (freeTextCheck.getSelection()) {
 			return wrapPrimitive(TlvConstants.TAG_A1, freeTextField.getText(), StandardCharsets.UTF_8);
@@ -515,6 +514,10 @@ public class PlaceEditPanel extends Composite {
 	/**
 	 * Renders a place TLV whose tags the structured fields do not know: the strings of all primitive
 	 * parts (nested ones included), joined like the free-text concatenation, else the encoded bytes.
+	 * <p>
+	 * A place whose primitive parts are all empty is rendered as the empty string, not as the
+	 * encoded bytes: such a place has no content, so the free-text field shows it like an emptied field.
+	 * The raw bytes are the last resort for a place that has no primitive part at all.
 	 *
 	 * @param place the place TLV to render
 	 * @return a readable representation, never {@code null}
@@ -525,19 +528,26 @@ public class PlaceEditPanel extends Composite {
 		if (parts.isEmpty()) {
 			return readableBytes(place.getValueField());
 		}
-		return String.join(FREE_TEXT_SEPARATOR, parts);
+		List<String> filled = new ArrayList<>();
+		for (String part : parts) {
+			if (!part.isEmpty()) {
+				filled.add(part);
+			}
+		}
+		return String.join(FREE_TEXT_SEPARATOR, filled);
 	}
 
-	/** Collects the non-empty strings of every primitive part below the given TLV, in document order. */
+	/**
+	 * Collects the strings of every primitive part below the given TLV, in document order, including empty
+	 * parts, so the caller can distinguish a place without any primitive part from one whose parts are
+	 * empty.
+	 */
 	private static void collectPrimitiveStrings(ConstructedTlvDataObject constructed, List<String> parts) {
 		for (TlvDataObject child : constructed.getTlvDataObjectContainer().getTlvObjects()) {
 			if (child instanceof ConstructedTlvDataObject nested) {
 				collectPrimitiveStrings(nested, parts);
 			} else {
-				String value = readableBytes(child.getValueField()).trim();
-				if (!value.isEmpty()) {
-					parts.add(value);
-				}
+				parts.add(readableBytes(child.getValueField()).trim());
 			}
 		}
 	}

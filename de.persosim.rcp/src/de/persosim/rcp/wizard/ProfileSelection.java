@@ -40,8 +40,11 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 import de.persosim.driver.connector.ui.theme.ThemeColors;
 import de.persosim.simulator.CommandParser;
 import de.persosim.simulator.log.PersoSimLogTags;
+import jakarta.annotation.Nullable;
+
 import de.persosim.simulator.perso.DefaultPersonalization;
 import de.persosim.simulator.perso.PersonalizationFactory;
+import de.persosim.simulator.perso.ProfilePurpose;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.preferences.ProfileHistory;
 
@@ -337,7 +340,7 @@ public class ProfileSelection extends Composite {
 		GridData comboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
 		comboData.widthHint = INPUT_WIDTH;
 		profileCombo.setLayoutData(comboData);
-		profileCombo.setToolTipText("Available profiles: " + String.join(", ", initialItems));
+		profileCombo.setToolTipText(profileComboTooltip(null, initialItems));
 		profileCombo.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
 			if (profileHistory.getSelection()) {
 				// The profiles from history are resolved by index, since two of them may share a file name.
@@ -590,6 +593,35 @@ public class ProfileSelection extends Composite {
 	}
 
 	/**
+	 * Puts the purpose of the given profile into the dropdown's tooltip.
+	 *
+	 * @param fileName the selected profile's file name, or {@code null} for none
+	 */
+	private void updateProfileComboTooltip(@Nullable String fileName) {
+		if (profileCombo != null && !profileCombo.isDisposed()) {
+			profileCombo.setToolTipText(profileComboTooltip(fileName, profileCombo.getItems()));
+		}
+	}
+
+	/**
+	 * Builds the profile dropdown's tooltip: the selected profile's name and, below it, the purpose
+	 * of that profile, the same sentence the generated profile overview
+	 * ({@code persosim-profiles.html}) prints under its name. With nothing selected, or for a profile this
+	 * build does not know (one a user made themselves), the tooltip lists the profiles the dropdown offers.
+	 *
+	 * @param fileName the selected profile's file name, or {@code null} for none
+	 * @param offered  the file names the dropdown currently holds
+	 * @return the tooltip text, never {@code null}
+	 */
+	static String profileComboTooltip(@Nullable String fileName, String[] offered) {
+		String purpose = ProfilePurpose.of(fileName);
+		if (purpose != null && !purpose.isBlank()) {
+			return fileName + "\n\n" + purpose;
+		}
+		return "Available profiles: " + String.join(", ", offered == null ? new String[0] : offered);
+	}
+
+	/**
 	 * Fills the dropdown with the profiles of the given kind and selects its first entry. A kind without
 	 * profiles leaves the dropdown empty and the selection cleared.
 	 *
@@ -598,7 +630,7 @@ public class ProfileSelection extends Composite {
 	private void showPredefinedProfiles(ProfileKind kind) {
 		String[] items = profilesByKind.getOrDefault(kind, new String[0]);
 		profileCombo.setItems(items);
-		profileCombo.setToolTipText("Available profiles: " + String.join(", ", items));
+		updateProfileComboTooltip(null);
 		if (items.length == 0) {
 			// A kind without profiles means "no profile selected": reset the shown data, the header and the
 			// file line so nothing of the previously selected profile remains.
@@ -666,6 +698,8 @@ public class ProfileSelection extends Composite {
 	private void applySelectedProfile(ProfileMetadata metadata, String profileName) {
 		wizard.setProfileSelection(profileName);
 		retrievedData.setProfileName(profileName);
+		// The dropdown says what the picked profile is there for, as the generated overview does.
+		updateProfileComboTooltip(profileName);
 		if (profileFile != null) {
 			setProfileFileText(metadata == null ? "" : metadata.getAbsolutePath()); // full path in tooltip
 		}
@@ -775,6 +809,7 @@ public class ProfileSelection extends Composite {
 
 	private void handleNoProfileSelected() {
 		clearProfileCombos();
+		updateProfileComboTooltip(null);
 		wizard.setProfileSelection(null);
 		retrievedData.setProfileName(null);
 		setProfileFileText(ProcessWizard.NO_PROFILE_SELECTED);

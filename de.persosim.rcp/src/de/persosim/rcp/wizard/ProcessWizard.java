@@ -618,8 +618,14 @@ public class ProcessWizard {
 			return;
 		}
 
-		// Keep the Simulation page's credential data in sync with the selected profile.
+		// Keep the Simulation page's Retrieved Data in sync with the profile the Profile Selection page
+		// shows, including edits made there, since both pages show the same personalization object. The
+		// data are therefore read again every time this page is opened, not only when another profile was
+		// selected. That is safe at any time: the simulator is handed a deep copy (copyForSimulator), so
+		// the wizard's own personalization stays in the personalization phase and fully readable even
+		// while the simulation runs.
 		if (index == SIMULATION_PAGE_INDEX) {
+			simulation.invalidateDisplayedData();
 			simulation.refreshCredentials();
 		}
 

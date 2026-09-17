@@ -65,12 +65,6 @@
     </dependency>
     <dependency>
       <groupId>de.persosim</groupId>
-      <artifactId>de.persosim.simulator</artifactId>
-      <version>1.6.5-SNAPSHOT</version>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>de.persosim</groupId>
       <artifactId>de.persosim.simulator.adapter.socket</artifactId>
       <version>1.6.5-SNAPSHOT</version>
       <scope>compile</scope>
@@ -156,6 +150,78 @@
     <dependency>
       <groupId>org.globaltester</groupId>
       <artifactId>org.globaltester.clverify</artifactId>
+      <version>4.3.1-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>de.persosim</groupId>
+      <artifactId>de.persosim.editor.rcp</artifactId>
+      <version>1.6.5-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>de.persosim</groupId>
+      <artifactId>de.persosim.editor.rcp.feature</artifactId>
+      <version>1.6.5-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>de.persosim</groupId>
+      <artifactId>de.persosim.lib.qrcodegen</artifactId>
+      <version>1.6.5-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>de.persosim</groupId>
+      <artifactId>de.persosim.simulator.basics</artifactId>
+      <version>1.6.5-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>de.persosim</groupId>
+      <artifactId>de.persosim.simulator.soap</artifactId>
+      <version>1.6.5-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>de.persosim</groupId>
+      <artifactId>de.persosim.simulator.adapter.socket.test</artifactId>
+      <version>1.6.5-SNAPSHOT</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>de.persosim</groupId>
+      <artifactId>de.persosim.simulator.adapter.socket.ui</artifactId>
+      <version>1.6.5-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>de.persosim</groupId>
+      <artifactId>de.persosim.simulator.controller</artifactId>
+      <version>1.6.5-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.globaltester</groupId>
+      <artifactId>org.globaltester.base.test</artifactId>
+      <version>4.3.1-SNAPSHOT</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.globaltester</groupId>
+      <artifactId>org.globaltester.control</artifactId>
+      <version>4.3.1-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.globaltester</groupId>
+      <artifactId>org.globaltester.control.soap</artifactId>
+      <version>4.3.1-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.globaltester</groupId>
+      <artifactId>org.globaltester.lib.jaxws</artifactId>
       <version>4.3.1-SNAPSHOT</version>
       <scope>compile</scope>
     </dependency>

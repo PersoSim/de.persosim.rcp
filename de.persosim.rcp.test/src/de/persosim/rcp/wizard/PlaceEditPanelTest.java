@@ -42,8 +42,9 @@ public class PlaceEditPanelTest extends SwtTestSupport {
 	 * its parts, and every one of them is empty.
 	 */
 	private static final String EMPTY_DATA_GROUP = "71163014AA020C00AB020C00AC020C00AD021300AE021300";
-	/** A place that has no primitive part at all. Here the raw bytes stay the last resort. */
-	private static final String PLACE_WITHOUT_PARTS = "71083004AA00AB00";
+	/**
+	 * A place that has no primitive part at all. Here the raw bytes stay the last resort. */
+	private static final String PLACE_WITHOUT_PARTS = "71063004AA00AB00";
 	/** DG17 of {@code ProfileNPA01}: street, city, country and ZIP, no region. */
 	private static final String STRUCTURED_ADDRESS = "712D302BAA120C10484549444553545241E1BA9E45203137"
 			+ "AB070C054BC3964C4EAD03130144AE0713053531313437";

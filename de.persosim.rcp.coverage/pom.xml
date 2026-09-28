@@ -59,6 +59,12 @@
     </dependency>
     <dependency>
       <groupId>de.persosim</groupId>
+      <artifactId>de.persosim.remoteifd.test</artifactId>
+      <version>1.6.5-SNAPSHOT</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>de.persosim</groupId>
       <artifactId>de.persosim.remoteifd.ui</artifactId>
       <version>1.6.5-SNAPSHOT</version>
       <scope>compile</scope>
@@ -194,6 +200,12 @@
       <artifactId>org.globaltester.logging.fileLogger</artifactId>
       <version>4.3.1-SNAPSHOT</version>
       <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.globaltester</groupId>
+      <artifactId>org.globaltester.logging.test</artifactId>
+      <version>4.3.1-SNAPSHOT</version>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.globaltester</groupId>

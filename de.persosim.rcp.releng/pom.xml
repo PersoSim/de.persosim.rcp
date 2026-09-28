@@ -22,6 +22,7 @@
     <module>../../de.persosim.lib.qrcodegen/de.persosim.lib.qrcodegen</module>
     <module>../../de.persosim.remoteifd/de.persosim.remoteifd</module>
     <module>../../de.persosim.remoteifd/de.persosim.remoteifd.ui</module>
+    <module>../../de.persosim.remoteifd/de.persosim.remoteifd.test</module>
     <module>../../de.persosim.rcp/de.persosim.rcp</module>
     <module>../../de.persosim.rcp/de.persosim.rcp.feature</module>
     <module>../../de.persosim.rcp/de.persosim.rcp.product</module>
@@ -46,6 +47,7 @@
     <module>../../org.globaltester.logging/org.globaltester.logging</module>
     <module>../../org.globaltester.logging/org.globaltester.logging.consoleLogger</module>
     <module>../../org.globaltester.logging/org.globaltester.logging.fileLogger</module>
+    <module>../../org.globaltester.logging/org.globaltester.logging.test</module>
     <module>../../org.globaltester.parent/org.globaltester.parent</module>
     <module>../../org.globaltester.parent/org.globaltester.parent.test</module>
     <module>../../org.globaltester.simulator/org.globaltester.simulator</module>
@@ -55,6 +57,16 @@
     <module>../../org.globaltester.parent/org.globaltester.parent.target</module>
     <module>../../org.globaltester.clverify/org.globaltester.clverify</module>
   </modules>
+
+  <build>
+    <plugins>
+      <!-- Unpacks Node.js for the SonarJS analysis, configured in org.globaltester.parent. -->
+      <plugin>
+        <groupId>com.github.eirslett</groupId>
+        <artifactId>frontend-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
 
   <profiles>
 		<!-- OWASP Dependency-Checker: checking for vulnerabilities of the dependencies (CVE) -->

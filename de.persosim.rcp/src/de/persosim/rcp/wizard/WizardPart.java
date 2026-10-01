@@ -26,6 +26,7 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 import de.persosim.simulator.log.ConsoleErrorLogger;
 import de.persosim.simulator.log.StartupProblemCollector;
 import de.persosim.simulator.log.PersoSimLogTags;
+import de.persosim.rcp.LifeCycle;
 import de.persosim.rcp.utils.ThemeWatcher;
 import de.persosim.rcp.utils.UiTheme;
 
@@ -68,6 +69,13 @@ public class WizardPart {
     @PostConstruct
     public void createUI(Composite parent) {
         Display display = parent.getDisplay();
+
+        // Before anything else, and before the stylesheet below: the window must not be seen unpainted.
+        // LifeCycle's Show filter catches every ordinary appearance, but UiTheme.apply further down ends
+        // in the CSS engine's reapply(), which wraps this shell in setRedraw(false)/setRedraw(true) - and
+        // WM_SETREDRAW(TRUE) puts WS_VISIBLE back on, so the unpainted window is on the screen for one to
+        // two milliseconds without any Show event being sent. Holding it back twice costs nothing.
+        LifeCycle.holdBackUntilPainted(parent.getShell());
 
         parent.getDisplay().asyncExec(() -> {
             if (!parent.getShell().isDisposed()) {

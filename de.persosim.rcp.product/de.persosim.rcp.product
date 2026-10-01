@@ -18,11 +18,11 @@
 
    <windowImages i16="/de.persosim.rcp/icons/persosim16.png" i32="/de.persosim.rcp/icons/persosim32.png" i48="/de.persosim.rcp/icons/persosim48.png" i64="/de.persosim.rcp/icons/persosim64.png" i128="/de.persosim.rcp/icons/persosim128.png" i256="/de.persosim.rcp/icons/persosim256.png"/>
 
+   <!-- Only the location: the progress bar and the message line of a splash are drawn by the CLASSIC
+        workbench splash (org.eclipse.ui.workbench), which a pure e4 product never starts; in a shipped
+        build that bundle is listed in bundles.info with its start flag false. -->
    <splash
-      location="de.persosim.rcp"
-      startupProgressRect="0,280,455,15"
-      startupMessageRect="5,260,435,20"
-      startupForegroundColor="000000" />
+      location="de.persosim.rcp" />
    <launcher name="PersoSim">
       <linux icon="/de.persosim.rcp/icons/persosim48.xpm"/>
       <macosx icon="/de.persosim.rcp/icons/persosim48.icns"/>

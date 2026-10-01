@@ -8,9 +8,22 @@
    </configIni>
 
    <launcherArgs>
-      <programArgs>-nosplash
+      <!-- osgi.configuration.area gives the controller a configuration area of its own. It is
+           installed next to PersoSim and would otherwise share PersoSim's, i.e. one OSGi bundle cache
+           for two different bundle sets (bundles.info against bundles_controller.info, 46 of ~130
+           bundles differ). Every alternation between the two rewrites that cache, the framework
+           refreshes its system module and asks the launcher to restart
+           (EquinoxContainerAdaptor.refreshedSystemModule sets osgi.forcedRestart, Equinox exits
+           with 23, the native launcher relaunches itself), so a PersoSim started by the controller
+           comes up twice and shows its splash twice.
+           It has to be the property, not the launcher argument called "configuration":
+           p2's ConfigCUsAction has a fixed PROGRAM_ARGS_TO_SKIP containing that one, "startup" and
+           the launcher library argument, and drops each of them together with its following value,
+           so it never reaches the generated .ini. Mind the XML: a comment must not contain a double
+           hyphen, which is why the arguments are named without their dashes here. -->
+      <programArgs>-nosplash --launcher.suppressErrors
       </programArgs>
-      <vmArgs>-Declipse.product=de.persosim.simulator.controller.product -Dorg.eclipse.equinox.simpleconfigurator.configUrl=file:org.eclipse.equinox.simpleconfigurator/bundles_controller.info -Declipse.application=de.persosim.simulator.controller.PersoSimControllerExt -Xms128m -Xmx512m
+      <vmArgs>-Dosgi.configuration.area=@user.home/.persosim/controller -Declipse.product=de.persosim.simulator.controller.product -Dorg.eclipse.equinox.simpleconfigurator.configUrl=file:org.eclipse.equinox.simpleconfigurator/bundles_controller.info -Declipse.application=de.persosim.simulator.controller.PersoSimControllerExt -Xms128m -Xmx512m
       </vmArgs>
       <vmArgsMac>-XstartOnFirstThread
       </vmArgsMac>

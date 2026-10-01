@@ -96,6 +96,35 @@
 									<!-- <goal>archive-products</goal> -->
 								</goals>
 							</execution>
+							<!--
+								The products above are configured for the plugin, so they apply to every
+								execution of it, including the archive-products execution inherited from
+								org.globaltester.parent.product, which would archive the controller as well.
+								That archive is not needed: the delivered PersoSim archive already contains
+								the controller, because the assembly takes PersoSimControllerc*,
+								PersoSimController.ini, its plugins and its bundles.info (renamed to
+								bundles_controller.info) out of the materialized controller product. Only
+								the archiving is narrowed here; the materialization keeps both products,
+								because the assembly reads the materialized directories, not the archives.
+								combine.self="override" is required: without it Maven merges the two product
+								lists element by element and the controller is back.
+							-->
+							<execution>
+								<id>archive-products</id>
+								<configuration>
+									<products combine.self="override">
+										<product>
+											<id>${project.artifactId}</id>
+											<archiveFileName>
+												${project.artifactId}-${parsedVersion.majorVersion}.${parsedVersion.minorVersion}.${parsedVersion.incrementalVersion}-${forceContextQualifier}
+											</archiveFileName>
+											<rootFolders>
+												<macosx>PersoSim.app</macosx>
+											</rootFolders>
+										</product>
+									</products>
+								</configuration>
+							</execution>
 						</executions>
 					</plugin>
 				</plugins>

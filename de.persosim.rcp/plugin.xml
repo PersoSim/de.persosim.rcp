@@ -19,18 +19,9 @@
                name="windowImages"
                value="icons/persosim16.png,icons/persosim32.png,icons/persosim48.png,icons/persosim64.png,icons/persosim128.png,icons/persosim256.png">
          </property>
-         <property
-               name="startupForegroundColor"
-               value="000000">
-         </property>
-         <property
-               name="startupMessageRect"
-               value="5,260,435,20">
-         </property>
-         <property
-               name="startupProgressRect"
-               value="0,280,455,15">
-         </property>
+         <!-- No startupProgressRect/startupMessageRect/startupForegroundColor: those three are read by
+              the classic workbench splash only (org.eclipse.ui.workbench), and this product runs on
+              E4Application, where that bundle is shipped but never started. -->
          <!-- No applicationCSS here: which of the two stylesheets is used depends on the
               system's colour scheme, and de.persosim.rcp.LifeCycle puts that choice into the context
               (IWorkbench.CSS_URI_ARG). A product property would overwrite it, and the CSS engine would

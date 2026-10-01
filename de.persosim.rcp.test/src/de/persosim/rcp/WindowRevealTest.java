@@ -12,20 +12,38 @@ import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import de.persosim.rcp.test.SwtTestSupport;
 
 /**
- * That the window shows its own caption from its first frame.
+ * That the window is not seen before it is painted, and shows its own caption from its first frame.
  * <p>
- * The caption belongs to the window manager, so no widget rule colours it. If it is set only by the
- * deferred styling passes, about 60 ms after the window is on screen, the top of the window first shows
- * the system's grey and then the sheet's colour. That flip is one half of what a user sees as a flicker
- * right after the window appears.
- * <p>
- * The other half, the window being visible for 31 to 47 ms before it is painted, is not addressed here;
- * {@link LifeCycle#colourTheCaptionBeforeTheWindowAppears} explains why: every attempt to hold the window
- * back until it is painted arrived after the launcher had taken its splash down, so an empty window became
- * an empty screen. The test checks the rule: the application's window is treated, a dialog is not, and the
- * caption may be set before the window is visible, which the ordinary path refuses.
+ * The window is held back transparent and shown once something inside it was painted
+ * ({@link LifeCycle#showTheWindowOnlyWhenItIsPainted}), with the caption (which belongs to the window
+ * manager and no widget rule colours) set at the same time, while the window is on screen but not yet
+ * visible. The test checks the rule: the window ends up visible whatever happens, a window held back
+ * before it is ever shown is released too, a borderless popup is left alone, and the application's window
+ * is recognised while a dialog is not. Timing and caption colour are not asserted. They are documented at
+ * the mechanism.
  */
 public class WindowRevealTest extends SwtTestSupport {
+
+	/**
+	 * Whether this display can make a window transparent, which is not the application's decision.
+	 * <p>
+	 * On GTK {@code Shell.setAlpha} checks {@code gdk_screen_is_composited} first and does nothing without
+	 * a compositor, while {@code getAlpha} then returns 255 (see the org.eclipse.swt.gtk.linux source). That
+	 * is the normal state of a build server on Xvfb. The window stays opaque there, so the test asks the
+	 * platform.
+	 *
+	 * @return whether a shell of this display can be made transparent
+	 */
+	private boolean honoursAlpha() {
+		Shell probe = new Shell(display, SWT.SHELL_TRIM);
+		try {
+			probe.setAlpha(0);
+			return probe.getAlpha() != 255;
+		} finally {
+			probe.dispose();
+			pump();
+		}
+	}
 
 	@Test
 	public void testTheApplicationWindowIsRecognisedWhileItIsShown() {
@@ -114,12 +132,17 @@ public class WindowRevealTest extends SwtTestSupport {
 	@Test
 	public void testAWindowHeldBackBeforeItIsShownIsGivenBack() {
 		LifeCycle.showTheWindowOnlyWhenItIsPainted(display);
+		boolean transparencyWorks = honoursAlpha();
 		Shell shell = new Shell(display, SWT.SHELL_TRIM);
 		shell.setSize(400, 300);
 		new org.eclipse.swt.widgets.Composite(shell, SWT.NONE);
 		try {
 			LifeCycle.holdBackUntilPainted(shell);
-			assertEquals("held back before it was shown", 0, shell.getAlpha());
+			if (transparencyWorks) {
+				assertEquals("held back before it was shown", 0, shell.getAlpha());
+			} else {
+				assertEquals("without transparency the window is left alone", 255, shell.getAlpha());
+			}
 			// Twice must cost nothing: the part and the Show filter both ask for it.
 			LifeCycle.holdBackUntilPainted(shell);
 			shell.setVisible(true);

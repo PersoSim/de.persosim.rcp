@@ -170,10 +170,19 @@ public class LifeCycle {
 	 */
 	public static void holdBackUntilPainted(Shell shell) {
 		if (paintWatch == null || shell == null || shell.isDisposed() || shell.getData(SETTLED) != null
-				|| !heldBack.add(shell)) {
+				|| heldBack.contains(shell)) {
 			return;
 		}
 		shell.setAlpha(0);
+		if (shell.getAlpha() == OPAQUE) {
+			// The platform does not make windows transparent, so there is nothing to hold back and the
+			// startup is unchanged. On GTK that is the normal state of a display without a compositor,
+			// e.g. a build server on Xvfb: Shell.setAlpha checks gdk_screen_is_composited first and does
+			// nothing without it, and getAlpha always returns 255 (see the org.eclipse.swt.gtk.linux source).
+			// Returning here keeps a paint filter that cannot help off the display until the deadline.
+			return;
+		}
+		heldBack.add(shell);
 		Display display = shell.getDisplay();
 		if (heldBack.size() == 1) {
 			// Only while something is held back: a filter on every paint of the application would be asked

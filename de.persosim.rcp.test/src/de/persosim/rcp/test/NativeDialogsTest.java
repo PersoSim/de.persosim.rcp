@@ -25,9 +25,8 @@ import org.junit.Test;
  * {@code PersoSimFileDialog} and {@code ThemedMessageDialog} exist. So the rule has to hold at the source
  * level, and this test enforces it.
  * <p>
- * Excluded from the check: {@code de.persosim.editor} is a standalone application with its own look, and
- * the {@code org.globaltester.*} foundation bundles are not ours (their {@code GtUiHelper} does use native
- * dialogs, and this test also asserts that PersoSim does not reach it).
+ * Excluded from the check: the {@code org.globaltester.*} foundation bundles are not ours (their
+ * {@code GtUiHelper} does use native dialogs, and this test also asserts that PersoSim does not reach it).
  */
 public class NativeDialogsTest {
 

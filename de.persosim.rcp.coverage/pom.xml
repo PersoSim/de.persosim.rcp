@@ -35,12 +35,6 @@
     </dependency>
     <dependency>
       <groupId>de.persosim</groupId>
-      <artifactId>de.persosim.editor.ui</artifactId>
-      <version>1.6.6-SNAPSHOT</version>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>de.persosim</groupId>
       <artifactId>de.persosim.rcp</artifactId>
       <version>1.6.6-SNAPSHOT</version>
       <scope>compile</scope>

@@ -1,4 +1,4 @@
-Version 1.6.7 (00.00.0000)
+Version 1.7.0 (00.00.0000)
 
 * SNAPSHOT-RELEASE
 
@@ -226,8 +226,8 @@ Version 0.8.1 (29.01.2016)
 * Update pom.xml
 * de.persosim.driver.connector updated to version 0.8.0
 * de.persosim.simulator updated to version 0.8.1
- * Added reduced CV certificate & reduced body as superclasses for old ones
- * improved log output
+  * Added reduced CV certificate & reduced body as superclasses for old ones
+  * improved log output
   * fixed encoding used for signing
   * use information about key encoding provided by CertificateRole
   * adapted encoding of certs to reflect role (incl conditional objects)

@@ -155,7 +155,9 @@ public class AutoPasswordPanel extends Composite {
 		GridLayout inputLayout = new GridLayout(4, false);
 		inputLayout.marginWidth = 0;
 		inputLayout.marginHeight = 0;
-		inputLayout.horizontalSpacing = 10;
+		// 6, not 10: at the fixed width of the left area the field then shows a ten-digit PUK
+		// without scrolling (on GTK the row needs 282 px of the 286 px the frame offers).
+		inputLayout.horizontalSpacing = 6;
 		inputRow.setLayout(inputLayout);
 
 		// Which password is being entered. While the reader asks for one this follows its prompt.

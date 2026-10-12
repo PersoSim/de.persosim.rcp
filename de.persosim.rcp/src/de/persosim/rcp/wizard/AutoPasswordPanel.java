@@ -10,6 +10,7 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
@@ -63,8 +64,8 @@ public class AutoPasswordPanel extends Composite {
 
 	private final ProcessWizard wizard;
 
-	/** Holds all controls. A plain {@link Composite} so the {@code rightPanel} CSS class applies. */
-	private Composite content;
+	/** Holds all controls: the frame titled "Reader Input", built like the one of the Credential Status. */
+	private Group content;
 	private Label promptLabel;
 	private Text passwordText;
 	private Button okButton;
@@ -106,21 +107,24 @@ public class AutoPasswordPanel extends Composite {
 		this.wizard = wizard;
 		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 
-		// The e4 CSS engine matches element names against the widget's own class, so a Composite
-		// *subclass* is not matched by "Composite.rightPanel" - hence a plain Composite carries the
-		// panel background, filling this panel (which itself has no margins).
+		// The same frame as the Credential Status below it: a Group filling this panel (which itself
+		// has no margins), with the same inner margins. The Group gets the panel surface and the bold
+		// section title from the stylesheet's element rules ("Group"), so the CSS class set on it is
+		// only a marker for restyling this one frame later.
 		GridLayout outerLayout = new GridLayout(1, false);
 		outerLayout.marginWidth = 0;
 		outerLayout.marginHeight = 0;
 		setLayout(outerLayout);
 
-		content = new Composite(this, SWT.NONE);
-		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
+		content = new Group(this, SWT.NONE);
+		content.setText("Reader Input");
+		content.setToolTipText("Answers the password requests of the Standard Reader (PIN / CAN / PUK)");
+		content.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "readerInputTitle");
 		content.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
 		GridLayout layout = new GridLayout(1, false);
-		layout.marginWidth = 15;
-		layout.marginHeight = 15;
+		layout.marginWidth = 6;
+		layout.marginHeight = 6;
 		layout.verticalSpacing = 10;
 		content.setLayout(layout);
 

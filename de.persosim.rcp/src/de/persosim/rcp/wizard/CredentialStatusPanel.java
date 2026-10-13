@@ -42,8 +42,6 @@ public class CredentialStatusPanel extends Composite {
 	private static final String RIGHT_PANEL = "rightPanel";
 	/** Placeholder shown when a value/counter is not available (e.g. simulator not running). */
 	private static final String NOT_SET = "";
-	/** Fixed width of the counter column. */
-	private static final int COUNTER_COLUMN_WIDTH = 100;
 
 	private final Group frame;
 	private Text pinValue;
@@ -99,10 +97,14 @@ public class CredentialStatusPanel extends Composite {
 		frame.setToolTipText("Live PIN / CAN / PUK counters of the running simulation");
 		frame.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "credentialsTitle");
 		frame.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
-		GridLayout frameLayout = new GridLayout(1, false);
+		// One grid for all three rows: value | counter. The counter column takes the width of its widest caption,
+		// computed by the layout with the font the stylesheet set, so "Reset Counter" is never cut off. A fixed
+		// width of 100 px cuts it off on GTK, where the caption is wider than on Windows.
+		GridLayout frameLayout = new GridLayout(2, false);
 		frameLayout.marginWidth = 6;
 		frameLayout.marginHeight = 6;
 		frameLayout.verticalSpacing = 10;
+		frameLayout.horizontalSpacing = 20;
 		frame.setLayout(frameLayout);
 
 		pinValue = createRow("PIN", "Retries left");
@@ -309,31 +311,22 @@ public class CredentialStatusPanel extends Composite {
 	}
 
 	/**
-	 * Builds one read-only row (label + value, plus a fixed counter column when {@code counterLabel}
-	 * is non-{@code null}, otherwise a spacer). Returns the value field. The counter field (or
-	 * {@code null}) is exposed via {@link #lastCounter}.
+	 * Builds one read-only row of the frame's grid (label + value, plus a counter in the second column when
+	 * {@code counterLabel} is non-{@code null}, otherwise an empty cell). Returns the value field. The counter
+	 * field (or {@code null}) is exposed via {@link #lastCounter}.
 	 */
 	private Text createRow(String name, String counterLabel) {
-		Composite row = new Composite(frame, SWT.NONE);
-		row.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
-		row.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
-		GridLayout rowLayout = new GridLayout(2, false);
-		rowLayout.horizontalSpacing = 20;
-		rowLayout.marginWidth = 0;
-		rowLayout.marginHeight = 0;
-		row.setLayout(rowLayout);
-
-		Text value = createReadOnlyField(row, name, true);
+		Text value = createReadOnlyField(frame, name, true);
 		if (counterLabel != null) {
-			lastCounter = createReadOnlyField(row, counterLabel, false);
+			lastCounter = createReadOnlyField(frame, counterLabel, false);
 		} else {
 			lastCounter = null;
-			Composite spacer = new Composite(row, SWT.NONE);
+			Composite spacer = new Composite(frame, SWT.NONE);
 			spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 			GridData spacerData = new GridData(SWT.LEFT, SWT.TOP, false, false);
-			spacerData.widthHint = COUNTER_COLUMN_WIDTH;
-			// An empty Composite is 64x64 by default. Without this its height would inflate the row and
-			// make the gap below it look bigger than between the other rows.
+			// An empty Composite is 64x64 by default. Without this it would widen the counter column and
+			// inflate the row. The column's width comes from the two counter captions.
+			spacerData.widthHint = 0;
 			spacerData.heightHint = 0;
 			spacer.setLayoutData(spacerData);
 		}
@@ -344,11 +337,9 @@ public class CredentialStatusPanel extends Composite {
 	private Text createReadOnlyField(Composite row, String label, boolean grab) {
 		Composite cell = new Composite(row, SWT.NONE);
 		cell.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
+		// The counter cell has no width of its own: its caption decides, so the column fits the widest one.
 		GridData cellData = grab ? new GridData(SWT.FILL, SWT.TOP, true, false)
-				: new GridData(SWT.LEFT, SWT.TOP, false, false);
-		if (!grab) {
-			cellData.widthHint = COUNTER_COLUMN_WIDTH;
-		}
+				: new GridData(SWT.FILL, SWT.TOP, false, false);
 		cell.setLayoutData(cellData);
 		GridLayout cellLayout = new GridLayout(1, false);
 		cellLayout.marginWidth = 0;

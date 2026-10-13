@@ -64,7 +64,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 	/** Fixed width of the "T-PIN" checkbox column (and its spacer on other rows). */
 	private static final int T_PIN_COLUMN_WIDTH = 60;
-	/** Fixed width of the retry/reset counter column (and its spacer on CAN). */
+	/**
+	 * Minimum width of the retry/reset counter column (and its spacer on CAN). The column is widened to its
+	 * widest caption, see {@link #fitCounterColumn()}. On GTK "Reset Counter" needs 105 px.
+	 */
 	private static final int COUNTER_COLUMN_WIDTH = 100;
 
 	/** An editable field: either a PIN/CAN/PUK password or its default retry/reset counter. */
@@ -100,6 +103,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	private final List<Composite> credentialRows = new ArrayList<>();
 	/** Guards re-entrancy while equalizing row heights (setting heightHint + layout re-fires Resize). */
 	private boolean equalizingRows;
+	/** The cells of the counter column (both counter fields and the CAN row's spacer), sized together. */
+	private final List<Composite> counterCells = new ArrayList<>();
+	/** The captions of the counter column ("Retries left", "Reset Counter"), whose widest decides its width. */
+	private final List<Label> counterCaptions = new ArrayList<>();
 	/** "T-PIN" checkbox (PIN row only): when checked, the PIN must have 5 digits, otherwise 6. */
 	private Button tPinCheckbox;
 	/** The PIN value field, whose length constraint depends on {@link #tPinCheckbox}. */
@@ -146,6 +153,13 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		// Keep the three rows at the same height so the vertical spacing between PIN/CAN/PUK is uniform
 		// (the PIN row is otherwise taller because of its "T-PIN" column).
 		frame.addListener(SWT.Resize, e -> equalizeRowHeights());
+		// The stylesheet sets the captions' font after the widgets were built, and that changes no size, so no
+		// Resize follows. The first paint comes after it: the column is fitted there (a no-op once it fits).
+		frame.addListener(SWT.Paint, e -> {
+			if (!equalizingRows && fitCounterColumn()) {
+				frame.layout(true, true);
+			}
+		});
 
 		update(null);
 		setEditing(false);
@@ -194,6 +208,8 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 			validateAllFields();
 		}
 		updateChangeMarkers();
+		// The stylesheet has set the captions' font by now, so the counter column can be fitted to it.
+		equalizeRowHeights();
 		frame.layout(true, true);
 		layout(true, true);
 	}
@@ -387,6 +403,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		}
 		equalizingRows = true;
 		try {
+			fitCounterColumn();
 			int max = 0;
 			for (Composite row : credentialRows) {
 				if (row == null || row.isDisposed() || !(row.getLayoutData() instanceof GridData gd)) {
@@ -404,6 +421,31 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		} finally {
 			equalizingRows = false;
 		}
+	}
+
+	/**
+	 * Gives the counter column the width of its widest caption, at least {@link #COUNTER_COLUMN_WIDTH}. The
+	 * width is computed with the font the caption actually uses, so it fits on every platform. A fixed 100 px
+	 * cuts "Reset Counter" off on GTK. The layout's natural width is not used because the cell also holds the
+	 * field's validation message, which would widen the column to the length of its text.
+	 *
+	 * @return whether the width changed, i.e. the frame has to be laid out again
+	 */
+	private boolean fitCounterColumn() {
+		int width = COUNTER_COLUMN_WIDTH;
+		for (Label caption : counterCaptions) {
+			if (!caption.isDisposed()) {
+				width = Math.max(width, caption.computeSize(SWT.DEFAULT, SWT.DEFAULT, true).x);
+			}
+		}
+		boolean changed = false;
+		for (Composite cell : counterCells) {
+			if (!cell.isDisposed() && cell.getLayoutData() instanceof GridData data && data.widthHint != width) {
+				data.widthHint = width;
+				changed = true;
+			}
+		}
+		return changed;
 	}
 
 	/**
@@ -470,9 +512,12 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 
 		// Column 3: the default retry/reset counter (digits only, non-digits = error). CAN has none.
 		if (retryLabelText != null) {
-			createField(row, passwordId, retryLabelText, true, false, new NumberChecker(State.ERROR));
+			CredentialField counter = createField(row, passwordId, retryLabelText, true, false,
+					new NumberChecker(State.ERROR));
+			counterCaptions.add(counter.labelWidget);
+			counterCells.add(counter.labelWidget.getParent());
 		} else {
-			createSpacer(row, COUNTER_COLUMN_WIDTH);
+			counterCells.add(createSpacer(row, COUNTER_COLUMN_WIDTH));
 		}
 	}
 
@@ -526,7 +571,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	/** Builds a fixed-width empty spacer cell, keeping the value columns aligned across rows. */
-	private void createSpacer(Composite row, int width) {
+	private Composite createSpacer(Composite row, int width) {
 		Composite spacer = new Composite(row, SWT.NONE);
 		spacer.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		GridData spacerData = new GridData(SWT.LEFT, SWT.TOP, false, false);
@@ -534,6 +579,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 		// An empty Composite is 64x64 by default. Without this its height would inflate its row.
 		spacerData.heightHint = 0;
 		spacer.setLayoutData(spacerData);
+		return spacer;
 	}
 
 	/** Sets the "T-PIN" checkbox from the current PIN length (checked for a 5-digit T-PIN). Used on load/revert. */

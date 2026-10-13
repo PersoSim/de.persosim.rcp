@@ -29,6 +29,7 @@ import de.persosim.simulator.cardobjects.CardObjectUtils;
 import de.persosim.simulator.cardobjects.ChangeablePasswordAuthObject;
 import de.persosim.simulator.cardobjects.MasterFile;
 import de.persosim.simulator.perso.Personalization;
+import de.persosim.simulator.perso.DefaultPersoGt;
 import de.persosim.simulator.perso.ProfileNPA01;
 import de.persosim.simulator.perso.ProfileNPA12;
 import de.persosim.simulator.platform.PersonalizationHelper;
@@ -41,7 +42,7 @@ import de.persosim.simulator.protocols.Tr03110;
  */
 public class CredentialStatusPanelTest extends SwtTestSupport {
 
-	/** The PUK reset counter the character-set profiles ship. */
+	/** The PUK reset counter every profile offered on the Profile Selection page ships. */
 	private static final int PUK_USES = 10;
 	/** Position of the counter fields: PIN row first, PUK row second. */
 	private static final int PIN_RETRIES = 0;
@@ -108,10 +109,13 @@ public class CredentialStatusPanelTest extends SwtTestSupport {
 		assertEquals("Reset Counter", Integer.toString(PUK_USES - 1), counter(PUK_RESET_COUNT));
 	}
 
-	/** A profile whose PUK has no reset counter leaves the field empty, as before. */
+	/**
+	 * A profile whose PUK has no reset counter leaves the field empty, as before. Every offered profile ships one
+	 * now. The reference card {@link DefaultPersoGt} is the one that does not.
+	 */
 	@Test
 	public void testAProfileWithoutAPukCounterShowsNothing() {
-		panel.setPerso(new ProfileNPA01());
+		panel.setPerso(new DefaultPersoGt());
 		panel.refresh();
 		pump();
 

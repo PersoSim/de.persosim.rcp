@@ -219,7 +219,8 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		try (Stream<Path> stream = Files.list(dir)) {
 			stream.filter(Files::isRegularFile)
 					.filter(p -> p.getFileName().toString().toLowerCase().endsWith(ProfileHelper.TRUSTANCHOR_FILE_SUFFIX))
-					.sorted()
+					// The natural Path order ignores case on Windows only, so the list would differ per system.
+					.sorted(ProfileSelection.PROFILE_ORDER)
 					.forEach(p -> {
 						storeFiles.add(p);
 						certCombo.add(p.getFileName().toString());

@@ -60,9 +60,14 @@ public class CredentialStatusPanel extends Composite {
 	 */
 	private Personalization perso;
 	/** Title of the report shown once the PUK is used up. */
-	private static final String PROFILE_UNUSABLE_TITLE = "Profile no longer usable";
-	/** Name of the running profile, used in the "profile no longer usable" report. */
-	private String profileName = "";
+	private static final String PUK_USED_UP_TITLE = "PUK used up";
+	/**
+	 * The text of that report. It says nothing about the profile: a card whose PUK is used up stays usable
+	 * (PACE with PIN, CAN or MRZ still works). Only the PUK itself is forfeit, so a blocked PIN can no longer
+	 * be unblocked (the card answers 6982 to the unblocking, which a terminal reports as "PUK used up").
+	 */
+	static final String PUK_USED_UP_MESSAGE = "The reset counter of the PUK has reached 0.\n\n"
+			+ "The PUK is used up, so the PIN cannot be unblocked any more.";
 	/** {@code true} while the PUK/reset-counter-exhausted warning has already been shown (re-arms at &gt; 0). */
 	private boolean pukExhaustedWarned;
 	/** What is currently on screen. A refresh that reads the same status changes nothing. */
@@ -121,15 +126,6 @@ public class CredentialStatusPanel extends Composite {
 	}
 
 	/**
-	 * Sets the profile name shown in the "profile no longer usable" warning.
-	 *
-	 * @param name the running profile's name, or {@code null}
-	 */
-	public void setProfileName(String name) {
-		this.profileName = name == null ? "" : name;
-	}
-
-	/**
 	 * Sets the selected profile whose PIN/CAN/PUK values are shown.
 	 *
 	 * @param perso the selected personalization, or {@code null} for "no profile selected"
@@ -165,7 +161,7 @@ public class CredentialStatusPanel extends Composite {
 		}
 		apply(shown, current);
 		shown = current;
-		maybeWarnProfileUnusable(current.pukReset());
+		maybeWarnPukUsedUp(current.pukReset());
 	}
 
 	/**
@@ -264,40 +260,21 @@ public class CredentialStatusPanel extends Composite {
 	}
 
 	/**
-	 * Reports once that the PUK's reset counter has reached 0: the PUK is then used up, the PIN cannot be
-	 * unblocked and the profile is at the end of its life. The report re-arms once the counter is
-	 * above 0 (or absent) again, i.e. for the next profile.
+	 * Reports once that the PUK's reset counter has reached 0: the PUK is then used up and the PIN cannot be
+	 * unblocked, while the card itself stays usable. Hence a warning, not an error. The
+	 * report re-arms once the counter is above 0 (or absent) again, i.e. for the next profile.
 	 *
 	 * @param pukResetCounter the current PUK reset counter, or {@code null} if the profile has none
 	 */
-	private void maybeWarnProfileUnusable(Integer pukResetCounter) {
+	private void maybeWarnPukUsedUp(Integer pukResetCounter) {
 		if (pukResetCounter != null && pukResetCounter == 0) {
 			if (!pukExhaustedWarned) {
 				pukExhaustedWarned = true;
-				ThemedMessageDialog.openError(getShell(), PROFILE_UNUSABLE_TITLE, profileUnusableMessage(
-						RetrievedDataPanel.profileNameOf(perso), profileName));
+				ThemedMessageDialog.openWarning(getShell(), PUK_USED_UP_TITLE, PUK_USED_UP_MESSAGE);
 			}
 		} else {
 			pukExhaustedWarned = false;
 		}
-	}
-
-	/**
-	 * Builds the report message: the counter has reached 0, and which profile is at its end. The profile is
-	 * named as the Retrieved Data header names it: its id followed by the file name, e.g.
-	 * {@code nPA_12 (nPA_12_SUPPORTED_CHARACTERS_1.perso)}, or generically where neither is known.
-	 *
-	 * @param profileId the profile's id, see {@link RetrievedDataPanel#profileNameOf}, may be
-	 *                  {@code null}
-	 * @param fileName  the profile file's name, may be {@code null}. Note that the panel's own field
-	 *                  {@code profileName} holds this file name, not the id
-	 * @return the message of the report
-	 */
-	static String profileUnusableMessage(String profileId, String fileName) {
-		String label = RetrievedDataPanel.profileLabel(profileId, fileName);
-		return "The reset counter of the PUK has reached 0.\n\n"
-				+ "The PUK is used up, so the PIN cannot be unblocked any more: the selected profile "
-				+ (label.isEmpty() ? "" : "'" + label + "' ") + "can no longer be used.";
 	}
 
 	private void onSimulatorEvent() {

@@ -2,6 +2,8 @@ package de.persosim.rcp.wizard;
 
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.eclipse.e4.ui.di.UISynchronize;
 import org.eclipse.e4.ui.model.application.ui.basic.MPart;
@@ -129,8 +131,16 @@ public class ProcessWizard {
 	private final Button btnBack;
 	private final Button btnLogging;
 	private final Button btnStartSimulation;
-	/** Whether the Profile Selection page currently permits starting (a profile is selected, no edit in progress). */
-	private boolean profileReadyForStart = true;
+	/**
+	 * Holds the Start/Stop button. It also carries the button's reasons for being greyed out: on Windows a
+	 * disabled control receives no mouse events (they go to its parent, as SWT's own comment in
+	 * {@code Shell.WM_SETCURSOR} says), so the tooltip of a greyed-out button would never appear there.
+	 */
+	private final Composite startStopContainer;
+	/** Whether the Profile Selection page reports a selected profile, which decides whether starting is possible. */
+	private boolean profileReadyToStart = true;
+	/** Whether the selected profile has changes that are not saved yet ("Done" not pressed). */
+	private boolean profileHasUnsavedChanges;
 	/**
 	 * Whether the reader currently waits for a password (PIN/CAN/PUK) to be entered and confirmed with
 	 * OK on the Simulation page. While it does, the password field and the simulation step of the flow
@@ -317,7 +327,7 @@ public class ProcessWizard {
 
 		// Start/Stop button with an indeterminate progress bar stacked on top of it,
 		// shown only while the simulation is actually starting/stopping.
-		Composite startStopContainer = new Composite(rightGroup, SWT.NONE);
+		startStopContainer = new Composite(rightGroup, SWT.NONE);
 		GridLayout startStopLayout = new GridLayout(1, false);
 		startStopLayout.marginWidth = 0;
 		startStopLayout.marginHeight = 0;
@@ -931,7 +941,12 @@ public class ProcessWizard {
 		if (!supportedComm || parent.isDisposed()) {
 			return;
 		}
-		parent.getDisplay().asyncExec(() -> {
+		// syncExec, not asyncExec: the reader calls getPin() right after announcing the prompt and consumes
+		// the "Automatic Input" answer there, so the answer for this prompt (armed by setPasswordPrompt) has to
+		// be in place before this call returns. With asyncExec it would only work because readPin() happens to
+		// enable its keys through syncExec first, which flushes the queue. Without such a flush the request
+		// almost always picks up the answer armed for the previous prompt.
+		parent.getDisplay().syncExec(() -> {
 			if (!parent.isDisposed()) {
 				simulation.setPasswordPrompt(prompt);
 				simulation.focusAutoPassword();
@@ -1099,7 +1114,7 @@ public class ProcessWizard {
 
 	public void setStartSimulationText(String text) {
 		btnStartSimulation.setText(text);
-		btnStartSimulation.setToolTipText(text);
+		applyStartSimulationTooltip(startBlockedReasons());
 		wizardBar.layout(true, true);
 	}
 
@@ -1161,15 +1176,92 @@ public class ProcessWizard {
 	}
 
 	/**
-	 * Reports whether the Profile Selection page permits starting the simulation. It does not
-	 * while no profile is selected or the Retrieved Data is being edited. The button is enabled
-	 * only if the selected technology is validly configured as well.
+	 * Reports the state of the Profile Selection page that decides whether the simulation may be started: it
+	 * may not while no profile is selected or the selected one has unsaved changes. The button is enabled only
+	 * if the selected technology is validly configured as well, and says why not in its tooltip.
 	 *
-	 * @param enabled {@code true} if a profile is selected and no edit is in progress
+	 * @param selected         whether a profile is selected
+	 * @param unsavedChanges   whether the Retrieved Data of that profile holds changes not saved yet
 	 */
-	public void setStartSimulationEnabled(boolean enabled) {
-		profileReadyForStart = enabled;
+	public void setProfileState(boolean selected, boolean unsavedChanges) {
+		profileReadyToStart = selected;
+		profileHasUnsavedChanges = unsavedChanges;
 		updateStartSimulationEnabled();
+	}
+
+	/** Why the simulation cannot be started while no profile is selected. */
+	static final String NO_PROFILE_REASON = "No profile is selected. Choose one on the Profile Selection page.";
+	/** Why the simulation cannot be started while the profile has unsaved changes. */
+	static final String UNSAVED_CHANGES_REASON = "The profile has unsaved changes. Save them with \"Done\" in "
+			+ "Retrieved Data on the Profile Selection page first.";
+	/** Why the simulation cannot be started while the technology's configuration holds an invalid value. */
+	static final String TECHNOLOGY_ERROR_REASON = "The configuration of the selected technology contains an invalid "
+			+ "value. Correct the field marked red on the Technology Selection page.";
+	/** Why the simulation cannot be started while the technology's configuration carries a warning. */
+	static final String TECHNOLOGY_WARNING_REASON = "The configuration of the selected technology has a warning - "
+			+ "check the field marked yellow on the Technology Selection page.";
+
+	/**
+	 * The rule behind the button's enablement, without widgets so it can be checked on its own.
+	 *
+	 * @param simulationRunning whether the simulation runs. Then the button stops it, which is always possible
+	 * @param profileSelected   whether a profile is selected
+	 * @param unsavedChanges    whether the selected profile has unsaved changes
+	 * @param technologyState   the most severe state of the selected technology's validated fields
+	 * @return every reason why the simulation cannot be started, in the order of the wizard's pages, or empty
+	 *         when the button may be pressed
+	 */
+	static List<String> startBlockedReasons(boolean simulationRunning, boolean profileSelected,
+			boolean unsavedChanges, State technologyState) {
+		List<String> reasons = new ArrayList<>();
+		if (simulationRunning) {
+			return reasons;
+		}
+		if (!profileSelected) {
+			reasons.add(NO_PROFILE_REASON);
+		} else if (unsavedChanges) {
+			reasons.add(UNSAVED_CHANGES_REASON);
+		}
+		if (technologyState == State.ERROR) {
+			reasons.add(TECHNOLOGY_ERROR_REASON);
+		} else if (technologyState == State.WARNING) {
+			reasons.add(TECHNOLOGY_WARNING_REASON);
+		}
+		return reasons;
+	}
+
+	/**
+	 * @param buttonText what the button says ("Start Simulation", "Stop Simulation")
+	 * @param reasons    why it is greyed out, empty while it may be pressed
+	 * @return the button's tooltip: its own text while it may be pressed, otherwise the reasons
+	 */
+	static String startTooltip(String buttonText, List<String> reasons) {
+		if (reasons.isEmpty()) {
+			return buttonText;
+		}
+		StringBuilder tooltip = new StringBuilder("The simulation cannot be started:");
+		for (String reason : reasons) {
+			tooltip.append("\n\u2022 ").append(reason);
+		}
+		return tooltip.toString();
+	}
+
+	/** @return the current reasons why the simulation cannot be started */
+	private List<String> startBlockedReasons() {
+		return startBlockedReasons(isSimulationRunning(), profileReadyToStart, profileHasUnsavedChanges,
+				technologyConfigState);
+	}
+
+	/**
+	 * Puts the tooltip on the button and, only while it is greyed out, the same text on its container,
+	 * where Windows delivers the mouse events of a disabled control.
+	 */
+	private void applyStartSimulationTooltip(List<String> reasons) {
+		String tooltip = startTooltip(btnStartSimulation.getText(), reasons);
+		btnStartSimulation.setToolTipText(tooltip);
+		if (startStopContainer != null && !startStopContainer.isDisposed()) {
+			startStopContainer.setToolTipText(reasons.isEmpty() ? null : tooltip);
+		}
 	}
 
 	/**
@@ -1304,9 +1396,10 @@ public class ProcessWizard {
 			return;
 		}
 		// While the simulation runs the button stops it, and that must stay possible regardless of
-		// the profile/configuration state.
-		btnStartSimulation.setEnabled(
-				isSimulationRunning() || (profileReadyForStart && technologyConfigState == State.OK));
+		// the profile/configuration state (startBlockedReasons returns no reasons then).
+		List<String> reasons = startBlockedReasons();
+		btnStartSimulation.setEnabled(reasons.isEmpty());
+		applyStartSimulationTooltip(reasons);
 		ThemeApplier.apply(btnStartSimulation);
 	}
 

@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -120,14 +121,14 @@ public class ProfileSelection extends Composite {
 	private enum ProfileKind {
 
 		/** Profiles of the German ID card. This is the catch-all, so it has no prefix of its own. */
-		NPA("nPA Standard Profile  ", "Use one of the nPA standard profiles shipped with PersoSim", null),
+		NPA("nPA Standard Profiles  ", "Use one of the nPA standard profiles shipped with PersoSim", null),
 		/** Profiles of the electronic residence permit. */
-		EAT("eAT Standard Profile  ", "Use one of the eAT standard profiles shipped with PersoSim",
+		EAT("eAT Standard Profiles  ", "Use one of the eAT standard profiles shipped with PersoSim",
 				EAT_PROFILE_PREFIXES),
 		/** Profiles of the eID card for union citizens. */
-		UB("UB Standard Profile  ", "Use one of the UB standard profiles shipped with PersoSim", UB_PROFILE_PREFIXES),
+		UB("UB Standard Profiles  ", "Use one of the UB standard profiles shipped with PersoSim", UB_PROFILE_PREFIXES),
 		/** Unsupported Profiles. */
-		SPECIAL_CHARACTERS("Unsupported Profile  ",
+		SPECIAL_CHARACTERS("Unsupported Profiles  ",
 				"Use one of the unsupported profiles shipped with PersoSim",
 				SPECIAL_CHARACTERS_PROFILE_PREFIXES);
 
@@ -269,6 +270,7 @@ public class ProfileSelection extends Composite {
 		Path startPath = Paths.get(folder.getAbsolutePath());
 		try (Stream<Path> stream = Files.walk(startPath)) {
 			profileList = stream.filter(Files::isRegularFile) // files only
+					.sorted(PROFILE_ORDER)
 					.map(path -> new ProfileMetadata(path.toAbsolutePath().toString().trim().replace("\\", "/"), true))
 					.toList();
 		} catch (IOException e) {
@@ -276,6 +278,15 @@ public class ProfileSelection extends Composite {
 		}
 		return profileList;
 	}
+
+	/**
+	 * The order the profiles are offered in: by path ignoring case, then by exact name where two differ only
+	 * in case. Files.walk returns files in file-system order: alphabetical on NTFS, hash order on ext4 and
+	 * unspecified on APFS. Ignoring case matches the order Windows shows.
+	 */
+	static final Comparator<Path> PROFILE_ORDER = Comparator
+			.comparing((Path path) -> path.toString().replace('\\', '/'), String.CASE_INSENSITIVE_ORDER)
+			.thenComparing(path -> path.toString().replace('\\', '/'));
 
 	private void createLeftArea(Composite parent) {
 		// A panel class of its own, so the stylesheet reaches it by element name (see WizardLeftPanel).
@@ -504,11 +515,11 @@ public class ProfileSelection extends Composite {
 	}
 
 	/**
-	 * Enables the "Start Simulation" button only when a profile is selected and the
-	 * Retrieved Data is not being edited, and disables (greys out) it otherwise.
+	 * Reports to the wizard whether a profile is selected and whether it has unsaved changes. In either case
+	 * the wizard greys out "Start Simulation" and gives the reason in its tooltip.
 	 */
 	private void updateStartSimulationEnabled() {
-		wizard.setStartSimulationEnabled(selectedPerso != null && !editingActive);
+		wizard.setProfileState(selectedPerso != null, editingActive);
 	}
 
 	private void createRightArea(Composite parent) {

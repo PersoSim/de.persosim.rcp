@@ -181,11 +181,13 @@ public class Simulation extends Composite {
 			// Before the start the running card is the application's default profile, not the selected one,
 			// so the counters have to come from the profile until the simulation really runs.
 			credentialStatusPanel.setSimulationRunning(wizard.isSimulationRunning());
-			credentialStatusPanel.setProfileName(perso == null ? null : wizard.getSelectedProfileName());
 			credentialStatusPanel.refresh();
 		}
-		if (perso == null && autoPasswordPanel != null && !autoPasswordPanel.isDisposed()) {
-			autoPasswordPanel.clearPassword();
+		if (autoPasswordPanel != null && !autoPasswordPanel.isDisposed()) {
+			// The same path a regular start takes: without a profile the field is emptied, with one it is
+			// filled again (only while it is empty). Clearing alone left the field empty after "Profile from
+			// file" + Cancel, even once a profile had been selected again.
+			autoPasswordPanel.updateStatus();
 		}
 		if (retrievedData != null && !retrievedData.isDisposed()) {
 			// Keep the Retrieved Data view in sync with the selected profile (null clears it),

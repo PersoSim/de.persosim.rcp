@@ -156,6 +156,62 @@ public class RetrievedDataReadOnlyTest extends SwtTestSupport {
 	}
 
 	/** Builds a panel of the given flavour, filled with a profile, in its own shell. */
+	/**
+	 * Without a profile (none selected yet, or "Profile from file" cancelled) the Profile Selection instance
+	 * accepts no input either: no field is editable and "Expert Mode" is greyed out. With a profile it is
+	 * editable, and when the profile goes away it is read-only again.
+	 */
+	@Test
+	public void testNothingCanBeEnteredWithoutAProfile() {
+		shell = new Shell(display);
+		shell.setLayout(new GridLayout(1, false));
+		RetrievedDataPanel panel = new RetrievedDataPanel(shell, true);
+		panel.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+		shell.setSize(1200, 800);
+		shell.open();
+		pump();
+
+		assertTrue("fields are editable without a profile: " + editableFields(panel), editableFields(panel).isEmpty());
+		assertFalse("Expert Mode can be switched without a profile", button(panel, "Expert Mode").isEnabled());
+
+		panel.update(new ProfileNPA01());
+		pump();
+		assertFalse("the loaded profile cannot be edited", editableFields(panel).isEmpty());
+		assertTrue("Expert Mode is not available with a profile", button(panel, "Expert Mode").isEnabled());
+
+		panel.update(null);
+		pump();
+		assertTrue("fields stay editable after the profile went away: " + editableFields(panel),
+				editableFields(panel).isEmpty());
+		assertFalse("Expert Mode stays available after the profile went away",
+				button(panel, "Expert Mode").isEnabled());
+	}
+
+	/**
+	 * @return the text of every field below the panel that accepts typing: editable, enabled and shown. A field
+	 *         that is disabled (the DS certificate and key paths of the Signature Settings without a profile) or
+	 *         not shown takes no input either, although its own editable flag is set.
+	 */
+	private static List<String> editableFields(Composite panel) {
+		List<String> editable = new ArrayList<>();
+		for (Text field : textFields(panel)) {
+			if (field.getEditable() && field.isEnabled() && field.isVisible()) {
+				editable.add(field.getText());
+			}
+		}
+		return editable;
+	}
+
+	/** @return the button below the panel that carries the text */
+	private static Button button(Composite panel, String text) {
+		for (Control control : controls(panel)) {
+			if (control instanceof Button button && text.equals(button.getText())) {
+				return button;
+			}
+		}
+		throw new AssertionError("no button '" + text + "'");
+	}
+
 	private RetrievedDataPanel panel(boolean editable) {
 		shell = new Shell(display);
 		shell.setLayout(new GridLayout(1, false));

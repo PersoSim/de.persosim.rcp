@@ -258,3 +258,14 @@ Label.findingError {
 Label.logError {
     color: #ff6b6b;
 }
+
+/* A selected log entry: its surface and the line above and below it. The surface is a dark tint so that all
+   four log text colours above stay readable on it (WCAG contrast at least 4.2:1, the green INFO text 6.6:1 -
+   on the accent blue used before it was 1.2:1); the line in the accent colour is what marks the selection. */
+Label.logSelection {
+    background-color: #1f3a5c;
+}
+
+Label.logSelectionBorder {
+    color: #8ab4f0;
+}

@@ -84,6 +84,8 @@ public class RetrievedDataPanel extends Composite {
 	private String profileName = "";
 	/** The personalization currently displayed (shared by all sections), or {@code null}. */
 	private Personalization currentPerso;
+	/** Whether the sections were last made editable; {@code null} before the first decision. */
+	private Boolean sectionsEditable;
 	/** Notified with the new edit state whenever edit mode is toggled. */
 	private Consumer<Boolean> editListener;
 	/** Invoked with the chosen target path when the user confirms saving on "Done". */
@@ -184,15 +186,12 @@ public class RetrievedDataPanel extends Composite {
 		scroll.setContent(content);
 		scroll.addListener(SWT.Resize, e -> refreshScrollMinSize());
 		editable = showEditButton;
-		if (showEditButton) {
-			// The fields are editable from the start: that is how the first change can start edit mode.
-			makeSectionsEditable();
-		} else {
-			// The view-only instance of the Simulation page is set read-only explicitly. Otherwise the value
-			// fields keep the surface of an editable field, the DG1/DG10 drop-downs can be opened and a picked
-			// entry changes the value, and DG17 is shown as its editable panel and not as text.
-			makeSectionsReadOnly();
-		}
+		// No profile is shown yet, so both instances start read-only. The editable one becomes editable with
+		// the first profile (see update). The view-only instance of the Simulation page is set read-only
+		// explicitly. Otherwise the value fields keep the surface of an editable field, the DG1/DG10 drop-downs
+		// can be opened and a picked entry changes the value, and DG17 is shown as its editable panel and not
+		// as text.
+		applySectionEditability();
 		refreshScrollMinSize();
 		updateHeaderText();
 		updateEditButtonEnabled();
@@ -279,6 +278,8 @@ public class RetrievedDataPanel extends Composite {
 		for (ProfileSectionPanel section : sections) {
 			section.update(perso);
 		}
+		// Without a profile nothing may be entered or changed, e.g. after "Profile from file" was cancelled.
+		applySectionEditability();
 		// A freshly loaded profile has no changes yet, so edit mode ends (the fields stay editable).
 		setEditing(false);
 		updateEditButtonEnabled();
@@ -467,6 +468,26 @@ public class RetrievedDataPanel extends Composite {
 		updateHeaderText();
 	}
 
+	/**
+	 * Makes the sections editable exactly while there is something to edit: on the Profile Selection instance and
+	 * only while a profile is shown. Without one (no profile selected yet, "Profile from file" cancelled, a
+	 * profile that failed to load) every field is read-only and greyed out like on the Simulation page, and the
+	 * expert sections disable their buttons as they always did without a profile. Only a real change of that
+	 * state is passed on, so loading one profile after another does not run the sections' switch again.
+	 */
+	private void applySectionEditability() {
+		boolean shouldBeEditable = editable && currentPerso != null;
+		if (sectionsEditable != null && sectionsEditable == shouldBeEditable) {
+			return;
+		}
+		sectionsEditable = shouldBeEditable;
+		if (shouldBeEditable) {
+			makeSectionsEditable();
+		} else {
+			makeSectionsReadOnly();
+		}
+	}
+
 	/** Makes every section editable. The panel is in edit mode only once something was changed. */
 	private void makeSectionsEditable() {
 		for (ProfileSectionPanel section : sections) {
@@ -634,8 +655,8 @@ public class RetrievedDataPanel extends Composite {
 
 	/**
 	 * Enables the "Done" button only while a loaded profile is being edited, the "Export to JSON" button
-	 * only when a profile is loaded and edit mode is off, and the "Expert Mode" checkbox only outside
-	 * edit mode. All three are greyed out otherwise.
+	 * only when a profile is loaded and edit mode is off, and the "Expert Mode" checkbox only when a profile
+	 * is loaded and edit mode is off. All three are greyed out otherwise.
 	 */
 	private void updateEditButtonEnabled() {
 		if (editButton != null && !editButton.isDisposed()) {
@@ -647,7 +668,8 @@ public class RetrievedDataPanel extends Composite {
 			ThemeApplier.apply(exportButton);
 		}
 		if (expertModeCheckbox != null && !expertModeCheckbox.isDisposed()) {
-			expertModeCheckbox.setEnabled(!editing);
+			// Without a profile there is nothing the expert sections could work on.
+			expertModeCheckbox.setEnabled(currentPerso != null && !editing);
 		}
 	}
 
@@ -657,14 +679,13 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Applies the expert-mode gating: the "Export to JSON" button is shown only in expert mode (when
-	 * hidden it is excluded from the layout so the remaining buttons stay flush right), and the
-	 * {@link SignatureSettingsPanel} only while editing in expert mode. Re-lays the header and the
-	 * scrolled content out afterwards.
+	 * Applies the expert-mode gating: the "Export to JSON" button is shown only in expert mode (see
+	 * {@link #setExportButtonShown(boolean)} for why it never leaves the layout), and the expert sections
+	 * only in expert mode. Re-lays the header and the scrolled content out afterwards.
 	 */
 	private void applyExpertModeVisibility() {
 		boolean expert = isExpertMode();
-		setControlExcluded(exportButton, !expert);
+		setExportButtonShown(expert);
 		setControlExcluded(riKeyPairPanel, !expert);
 		// Expert sections depend on the checkbox only: they are edit actions themselves, so requiring edit
 		// mode first would leave no way to reach them now that edit mode starts with the first change.
@@ -674,6 +695,27 @@ public class RetrievedDataPanel extends Composite {
 			header.getParent().layout(true, true);
 		}
 		refreshScrollMinSize();
+	}
+
+	/**
+	 * Shows or hides the "Export to JSON" button without changing the height of the header row. A push
+	 * button is taller than the title and the "Expert Mode" checkbox, so excluding the hidden button from the
+	 * layout would make the row grow (on GTK) when expert mode is switched on. The hidden button therefore
+	 * stays in the layout, invisible and zero pixels wide: its height still counts for the row, its width does
+	 * not (the title loses only the column spacing). This also keeps the row's height when "Done" appears
+	 * with edit mode.
+	 *
+	 * @param shown whether the button is shown
+	 */
+	private void setExportButtonShown(boolean shown) {
+		if (exportButton == null || exportButton.isDisposed()) {
+			return;
+		}
+		exportButton.setVisible(shown);
+		if (exportButton.getLayoutData() instanceof GridData gd) {
+			gd.exclude = false;
+			gd.widthHint = shown ? SWT.DEFAULT : 0;
+		}
 	}
 
 	/** Shows or hides a control by toggling its visibility and its {@link GridData} exclusion. */

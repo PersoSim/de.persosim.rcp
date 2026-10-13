@@ -66,7 +66,7 @@ public class CredentialStatusPanel extends Composite {
 	 * (PACE with PIN, CAN or MRZ still works). Only the PUK itself is forfeit, so a blocked PIN can no longer
 	 * be unblocked (the card answers 6982 to the unblocking, which a terminal reports as "PUK used up").
 	 */
-	static final String PUK_USED_UP_MESSAGE = "The reset counter of the PUK has reached 0.\n\n"
+	static final String PUK_USED_UP_MESSAGE = "The PUK Reset Counter has reached 0.\n\n"
 			+ "The PUK is used up, so the PIN cannot be unblocked any more.";
 	/** {@code true} while the PUK/reset-counter-exhausted warning has already been shown (re-arms at &gt; 0). */
 	private boolean pukExhaustedWarned;

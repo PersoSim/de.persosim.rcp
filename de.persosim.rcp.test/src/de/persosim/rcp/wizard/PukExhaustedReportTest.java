@@ -17,7 +17,7 @@ public class PukExhaustedReportTest {
 	/** The report says what happened: the counter is at 0. */
 	@Test
 	public void testTheReportNamesTheCounter() {
-		assertTrue("the counter is not named: " + MESSAGE, MESSAGE.contains("reset counter of the PUK"));
+		assertTrue("the counter is not named: " + MESSAGE, MESSAGE.contains("PUK Reset Counter"));
 		assertTrue("the value 0 is not named: " + MESSAGE, MESSAGE.contains("reached 0"));
 	}
 

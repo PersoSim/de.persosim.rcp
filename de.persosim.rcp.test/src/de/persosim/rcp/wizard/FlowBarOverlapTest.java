@@ -17,10 +17,9 @@ import org.junit.Test;
 import de.persosim.rcp.test.SwtTestSupport;
 
 /**
- * The flow bar's three step labels must never overlap, whatever the selected profile is called. They did:
- * with the profile file names introduced in 2026-09 the first label ("Profile: nPA_06
- * (nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso)") ran straight into the second one, because each label was
- * given its natural width and only centred under its dot.
+ * The flow bar's three step labels must never overlap, whatever the selected profile is called. A long
+ * name such as "Profile: nPA_06 (nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso)" would run straight into the second
+ * label if each label were given its natural width and only centred under its dot.
  */
 public class FlowBarOverlapTest extends SwtTestSupport {
 

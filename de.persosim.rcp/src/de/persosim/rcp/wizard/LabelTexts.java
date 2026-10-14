@@ -5,7 +5,7 @@ import org.eclipse.swt.widgets.Label;
 
 /**
  * Fits a one-line text into the width a label actually got. Two places need it, for the same reason: a
- * profile is named after the document and its holder since 2026-09
+ * profile is named after the document and its holder
  * ({@code nPA_06_H-VON-DREBENBUSCH-DALGOSSEN.perso}), which is long enough to run into whatever sits next
  * to it: the flow bar's next step, or the buttons of the Retrieved Data header. A label neither wraps nor
  * shortens by itself, and its minimum width is the width of its text, so a layout cannot squeeze it either;

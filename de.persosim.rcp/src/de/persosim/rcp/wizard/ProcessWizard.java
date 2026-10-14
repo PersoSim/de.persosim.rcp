@@ -1015,6 +1015,15 @@ public class ProcessWizard {
 	}
 
 	public void stopSimulation() {
+		stopSimulation(false);
+	}
+
+	/**
+	 * Stops the running simulation.
+	 *
+	 * @param causedByCommand whether a command caused the stop. Then nothing it finds opens a dialog
+	 */
+	private void stopSimulation(boolean causedByCommand) {
 		String prefLastCommType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
 		boolean isRemoteIfd = PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(prefLastCommType);
 		boolean isVirtualPcsc = PreferenceConstants.PREF_COMM_TYPE_VIRTUAL.equals(prefLastCommType);
@@ -1043,7 +1052,7 @@ public class ProcessWizard {
 			setStartSimulationText(START_SIMULATION);
 			setSimulation(SIMULATION_STOPPED);
 			// Back to the selected profile's counters. The card of the stopped run is not shown.
-			simulation.refreshCredentials();
+			simulation.refreshCredentials(causedByCommand);
 		} else {
 			// Stop failed: keep showing the running state.
 			setStartSimulationText(STOP_SIMULATION);
@@ -1094,6 +1103,45 @@ public class ProcessWizard {
 		}
 		flowLabels[0].getParent().layout(true, true);
 		flowDiagramComposite.layout(true, true);
+	}
+
+	/**
+	 * A command ("loadperso" from the PersoSimController, the console or the log window) loaded a profile
+	 * into the simulator, and the Profile Selection page now shows it. That page is brought to the front,
+	 * whichever page was on screen, and a running simulation is stopped: it was started for the profile shown
+	 * before, and its technology would go on serving a card the user did not start it for. The stop is logged
+	 * as a WARN with its reason, and no dialog opens, since a script may be driving the application.
+	 * <p>
+	 * Stopping ends the reader connection only. The simulator keeps the card the command loaded.
+	 *
+	 * @param loadedProfile the file name of the loaded profile, for the log
+	 * @param remoteCall    whether the command came through the remote control (the PersoSimController)
+	 */
+	public void profileLoadedByCommand(String loadedProfile, boolean remoteCall) {
+		if (isSimulationRunning()) {
+			BasicLogger.log(ProcessWizard.class, stopReasonForLoadedProfile(loadedProfile, remoteCall), LogLevel.WARN);
+			stopSimulation(true);
+		}
+		if (currentIndex != PROFILE_SELECTION_PAGE_INDEX) {
+			switchPage(PROFILE_SELECTION_PAGE_INDEX);
+		}
+		if (simulation != null && !simulation.isDisposed()) {
+			simulation.invalidateDisplayedData();
+			// Open no dialog: the controller drives the application from a script, nobody may be at the screen.
+			simulation.refreshCredentials(true);
+		}
+	}
+
+	/**
+	 * @param loadedProfile the file name of the loaded profile
+	 * @param remoteCall    whether the command came through the remote control
+	 * @return the log line saying why the running simulation was stopped
+	 */
+	static String stopReasonForLoadedProfile(String loadedProfile, boolean remoteCall) {
+		return "Simulation stopped: the profile '" + loadedProfile + "' was loaded by "
+				+ (remoteCall ? "an external PersoSimController call (loadperso over the remote control)"
+						: "a loadperso command")
+				+ ", so the running simulation no longer belongs to the selected profile.";
 	}
 
 	public void setTechnologySelection(String name) {

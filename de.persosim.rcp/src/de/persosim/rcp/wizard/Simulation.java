@@ -174,6 +174,16 @@ public class Simulation extends Composite {
 	 * Data view in sync with the selected profile.
 	 */
 	public void refreshCredentials() {
+		refreshCredentials(false);
+	}
+
+	/**
+	 * The same, for a change a command caused (a profile loaded by the PersoSimController): nothing it finds
+	 * opens a dialog then, it goes to the log.
+	 *
+	 * @param causedByCommand whether a command caused the change
+	 */
+	public void refreshCredentials(boolean causedByCommand) {
 		Personalization perso = wizard.getSelectedPerso();
 		if (credentialStatusPanel != null && !credentialStatusPanel.isDisposed()) {
 			// The perso decides whether anything is shown at all. The name is only used in the warning.
@@ -181,7 +191,7 @@ public class Simulation extends Composite {
 			// Before the start the running card is the application's default profile, not the selected one,
 			// so the counters have to come from the profile until the simulation really runs.
 			credentialStatusPanel.setSimulationRunning(wizard.isSimulationRunning());
-			credentialStatusPanel.refresh();
+			credentialStatusPanel.refresh(causedByCommand);
 		}
 		if (autoPasswordPanel != null && !autoPasswordPanel.isDisposed()) {
 			// The same path a regular start takes: without a profile the field is emptied, with one it is

@@ -1,5 +1,6 @@
 package de.persosim.rcp.wizard;
 
+import static org.globaltester.logging.BasicLogger.log;
 import static org.globaltester.logging.BasicLogger.logException;
 
 import java.io.File;
@@ -9,10 +10,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.eclipse.core.runtime.FileLocator;
@@ -28,6 +31,7 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 import org.globaltester.logging.BasicLogger;
@@ -47,6 +51,7 @@ import de.persosim.simulator.perso.DefaultPersonalization;
 import de.persosim.simulator.perso.PersonalizationFactory;
 import de.persosim.simulator.perso.ProfilePurpose;
 import de.persosim.simulator.perso.export.ProfileHelper;
+import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.preferences.ProfileHistory;
 
 class ProfileMetadata {
@@ -101,10 +106,10 @@ public class ProfileSelection extends Composite {
 	public static final String PERSO_PATH = "personalization/profiles/";
 
 	/*
-	 * The file name says which kind a profile belongs to. Since 2026-09-07 the shipped files are named
+	 * The file name determines the kind of a profile. The shipped files are named
 	 * <kind>_<number>_<initial>-<FAMILY-NAME>, e.g. UB_03_M-GARCIA-LOPEZ.perso, so the prefix is the kind
-	 * plus the separating underscore. The older Profile* names are still recognised: the profiles that were
-	 * not renamed keep them, and so may a file a user made by hand.
+	 * plus the separating underscore. The Profile* names of older PersoSim versions are still recognised, so
+	 * a file kept from such a version, or made by hand, is sorted in as well.
 	 */
 	/** Predefined profiles whose file name starts with one of these are offered under the "UB" template. */
 	private static final List<String> UB_PROFILE_PREFIXES = List.of("UB_", "ProfileUB");
@@ -196,6 +201,16 @@ public class ProfileSelection extends Composite {
 	/** {@code true} while the Retrieved Data is being edited (Start Simulation stays disabled then). */
 	private boolean editingActive;
 
+	/**
+	 * {@code true} while a profile loaded by a command is shown. Nobody may be at the screen then (the
+	 * PersoSimController drives the application from a script), so no dialog is opened and every finding goes
+	 * to the log.
+	 */
+	private boolean showingCommandLoad;
+
+	/** Set by the remote control while one of its calls runs (see {@code PersoSimRemoteControlImpl}). */
+	private static final String PREF_NON_INTERACTIVE = "PREF_NON_INTERACTIVE";
+
 	private RetrievedDataPanel retrievedData;
 	private Composite leftComposite;
 
@@ -224,6 +239,105 @@ public class ProfileSelection extends Composite {
 
 		createLeftArea(topComposite);
 		createRightArea(topComposite);
+
+		// A personalization loaded by a command - "loadperso" from the PersoSimController (remote control), the
+		// console or the log window's "Load Profile" - is shown here exactly as if the user had selected it. The
+		// command runs on its own thread (for the remote control an HTTP thread), hence the hand-over.
+		Display display = getDisplay();
+		Consumer<Path> loadedListener = path -> {
+			// Asked here, on the command's thread: the remote control is non-interactive only while its call
+			// runs, and the hand-over below comes later.
+			boolean remoteCall = Boolean.parseBoolean(PersoSimPreferenceManager.getPreference(PREF_NON_INTERACTIVE));
+			if (!display.isDisposed()) {
+				display.asyncExec(() -> {
+					if (!isDisposed()) {
+						showLoadedProfile(path, remoteCall);
+					}
+				});
+			}
+		};
+		CommandParser.addPersonalizationLoadedListener(loadedListener);
+		addDisposeListener(e -> CommandParser.removePersonalizationLoadedListener(loadedListener));
+	}
+
+	/**
+	 * Shows a personalization that a command loaded into the simulator as the selected profile, in the same
+	 * state a user selection would leave: a shipped profile under its kind with the dropdown on it, anything
+	 * else under "Profile from file" with its path. The Retrieved Data, the flow bar and the profile history
+	 * are updated as for a user selection.
+	 * <p>
+	 * Unlike a user, a command cannot be held back while the Retrieved Data is being edited, because the card
+	 * has already changed. Unsaved changes are therefore discarded (with a log entry) so the screen matches
+	 * the card.
+	 *
+	 * @param path       the file the command loaded
+	 * @param remoteCall whether the command came through the remote control (the PersoSimController)
+	 */
+	void showLoadedProfile(Path path, boolean remoteCall) {
+		showingCommandLoad = true;
+		try {
+			showLoadedProfileQuietly(path, remoteCall);
+		} finally {
+			showingCommandLoad = false;
+		}
+	}
+
+	private void showLoadedProfileQuietly(Path path, boolean remoteCall) {
+		// An open profile dropdown would go on offering the previous choice, and the user's next click in it
+		// would undo what the command loaded: it is closed before the selection changes underneath it.
+		if (profileCombo != null && !profileCombo.isDisposed()) {
+			profileCombo.setListVisible(false);
+		}
+		Path loaded = path.toAbsolutePath().normalize();
+		if (editingActive) {
+			log(ProfileSelection.class, "Unsaved changes of the shown profile are discarded: '" + loaded
+					+ "' was loaded by a command", LogLevel.WARN);
+		}
+		log(ProfileSelection.class, "Showing the profile loaded by a command: '" + loaded + "'", LogLevel.INFO);
+		ProfileMetadata shipped = profileMetadataList.stream()
+				.filter(candidate -> loaded.equals(Path.of(candidate.getAbsolutePath()).toAbsolutePath().normalize()))
+				.filter(candidate -> isOffered(candidate.getFileName())).findFirst().orElse(null);
+		if (shipped != null) {
+			selectShippedProfile(shipped.getFileName());
+		} else {
+			selectKindRadio(null);
+			profileHistory.setSelection(false);
+			persoFromFile.setSelection(true);
+			// Below the profiles root the simulator loaded it with its overlay, so it is shown with it too.
+			String absolute = loaded.toString().replace("\\", "/");
+			loadProfileFile(absolute, !profilesRootPath.isEmpty() && absolute.startsWith(profilesRootPath + "/"));
+		}
+		wizard.profileLoadedByCommand(loaded.getFileName().toString(), remoteCall);
+	}
+
+	/**
+	 * Selects a shipped profile the way picking it from the dropdown does: its kind's radio, the dropdown
+	 * filled with that kind and set to the profile, then the profile applied.
+	 *
+	 * @param fileName the profile's file name
+	 */
+	/**
+	 * Says that a profile could not be loaded: in a dialog when the user picked it, in the log when a command
+	 * loaded it (see {@link #showingCommandLoad}).
+	 *
+	 * @param path the profile file
+	 */
+	private void reportInvalidProfile(String path) {
+		if (showingCommandLoad) {
+			log(ProfileSelection.class, "The profile '" + path + "' loaded by a command could not be shown",
+					LogLevel.ERROR);
+			return;
+		}
+		ThemedMessageDialog.openWarning(getShell(), "Invalid profile",
+				"Invalid profile '" + path + "' could not be loaded.\n\nPlease load a valid profile!");
+	}
+
+	private void selectShippedProfile(String fileName) {
+		ProfileKind kind = ProfileKind.of(fileName);
+		String[] items = profilesByKind.getOrDefault(kind, new String[0]);
+		profileCombo.setItems(items);
+		profileCombo.select(Arrays.asList(items).indexOf(fileName));
+		onProfileSelected(fileName);
 	}
 
 	public void init() {
@@ -724,8 +838,7 @@ public class ProfileSelection extends Composite {
 
 		DefaultPersonalization perso = metadata.getPerso();
 		if (perso == null) {
-			ThemedMessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '" + metadata.getAbsolutePath()
-					+ "' could not be loaded.\n\nPlease load a valid profile!");
+			reportInvalidProfile(metadata.getAbsolutePath());
 			handleNoProfileSelected();
 			return;
 		}
@@ -841,26 +954,36 @@ public class ProfileSelection extends Composite {
 
 		String filePath = fileDialog.openDlg();
 		if (filePath != null && !filePath.trim().isEmpty()) {
-			clearProfileCombos();
-			ProfileMetadata metadata = new ProfileMetadata(filePath.trim().replace("\\", "/"), false);
-			wizard.setProfileSelection(metadata.getFileName());
-			retrievedData.setProfileName(metadata.getFileName());
-			setProfileFileText(filePath); // tooltip = full path
-			// Keep the Retrieved Data in sync with the chosen file.
-			DefaultPersonalization perso = metadata.getPerso();
-			if (perso == null) {
-				ThemedMessageDialog.openWarning(getShell(), "Invalid profile", "Invalid profile '"
-						+ metadata.getAbsolutePath() + "' could not be loaded.\n\nPlease load a valid profile!");
-				handleNoProfileSelected();
-				return;
-			}
-			wizard.setProfileSelection(metadata.getFileName(), RetrievedDataPanel.profileNameOf(perso));
-			// A profile loaded from a file counts for the profiles from history just like a predefined one.
-			rememberSelectedProfile(metadata.getAbsolutePath());
-			updateRightArea(perso);
+			loadProfileFile(filePath, false);
 		} else {
 			// File dialog cancelled with no file chosen: no profile is selected.
 			handleNoProfileSelected();
 		}
+	}
+
+	/**
+	 * Loads and shows a profile file under "Profile from file" - what choosing it in the file dialog does,
+	 * and what a profile loaded by a command that is none of the shipped ones does.
+	 *
+	 * @param filePath           the profile file
+	 * @param withOverlayProfile whether the profile's overlay (its persisted RI keys) is applied
+	 */
+	private void loadProfileFile(String filePath, boolean withOverlayProfile) {
+		clearProfileCombos();
+		ProfileMetadata metadata = new ProfileMetadata(filePath.trim().replace("\\", "/"), withOverlayProfile);
+		wizard.setProfileSelection(metadata.getFileName());
+		retrievedData.setProfileName(metadata.getFileName());
+		setProfileFileText(filePath); // tooltip = full path
+		// Keep the Retrieved Data in sync with the chosen file.
+		DefaultPersonalization perso = metadata.getPerso();
+		if (perso == null) {
+			reportInvalidProfile(metadata.getAbsolutePath());
+			handleNoProfileSelected();
+			return;
+		}
+		wizard.setProfileSelection(metadata.getFileName(), RetrievedDataPanel.profileNameOf(perso));
+		// A profile loaded from a file counts for the profiles from history just like a predefined one.
+		rememberSelectedProfile(metadata.getAbsolutePath());
+		updateRightArea(perso);
 	}
 }

@@ -9,6 +9,8 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 import org.globaltester.simulator.SimulatorEventListener;
 
 import de.persosim.driver.connector.ui.checkers.ValidatedInput;
@@ -17,6 +19,7 @@ import de.persosim.simulator.cardobjects.MasterFile;
 import de.persosim.simulator.perso.Personalization;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.platform.PersonalizationHelper;
+import de.persosim.simulator.preferences.PersoSimPreferenceManager;
 import de.persosim.simulator.protocols.Tr03110;
 import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
 
@@ -57,6 +60,8 @@ public class CredentialStatusPanel extends Composite {
 	 * PIN/CAN/PUK values; {@code null} means "no profile selected" and the panel stays empty.
 	 */
 	private Personalization perso;
+	/** Set by the remote control while one of its calls runs (see {@code PersoSimRemoteControlImpl}). */
+	private static final String PREF_NON_INTERACTIVE = "PREF_NON_INTERACTIVE";
 	/** Title of the report shown once the PUK is used up. */
 	private static final String PUK_USED_UP_TITLE = "PUK used up";
 	/**
@@ -72,6 +77,11 @@ public class CredentialStatusPanel extends Composite {
 	private Status shown = Status.EMPTY;
 	/** Set while a refresh is already posted to the UI thread, so an APDU burst collapses into one. */
 	private volatile boolean refreshPending;
+	/**
+	 * Set when an APDU was processed during a call of the remote control (PersoSimController): the refresh it
+	 * causes reports a used-up PUK in the log only, since nobody may be at the screen to answer a dialog.
+	 */
+	private volatile boolean changedDuringRemoteCall;
 	/**
 	 * Whether the counters may be read from the running simulator. The in-process simulator runs from
 	 * application startup with its own default profile, so before "Start Simulation" its card is not
@@ -153,9 +163,21 @@ public class CredentialStatusPanel extends Composite {
 	 * would repaint (and re-layout) the panel for nothing.
 	 */
 	public void refresh() {
+		refresh(false);
+	}
+
+	/**
+	 * The same, for a change caused by a command (a profile loaded by the PersoSimController): a used-up PUK
+	 * is then reported in the log, not in a dialog.
+	 *
+	 * @param causedByCommand whether a command caused the change
+	 */
+	public void refresh(boolean causedByCommand) {
 		if (isDisposed()) {
 			return;
 		}
+		boolean quiet = causedByCommand || changedDuringRemoteCall;
+		changedDuringRemoteCall = false;
 		Status current = readStatus();
 		if (current.equals(shown)) {
 			// Unchanged: leave the fields (and the layout) alone.
@@ -163,7 +185,7 @@ public class CredentialStatusPanel extends Composite {
 		}
 		apply(shown, current);
 		shown = current;
-		maybeWarnPukUsedUp(current.pukReset());
+		maybeWarnPukUsedUp(current.pukReset(), quiet);
 	}
 
 	/**
@@ -268,11 +290,16 @@ public class CredentialStatusPanel extends Composite {
 	 *
 	 * @param pukResetCounter the current PUK reset counter, or {@code null} if the profile has none
 	 */
-	private void maybeWarnPukUsedUp(Integer pukResetCounter) {
+	private void maybeWarnPukUsedUp(Integer pukResetCounter, boolean quiet) {
 		if (pukResetCounter != null && pukResetCounter == 0) {
 			if (!pukExhaustedWarned) {
 				pukExhaustedWarned = true;
-				ThemedMessageDialog.openWarning(getShell(), PUK_USED_UP_TITLE, PUK_USED_UP_MESSAGE);
+				if (quiet) {
+					BasicLogger.log(CredentialStatusPanel.class, PUK_USED_UP_TITLE + ": "
+							+ PUK_USED_UP_MESSAGE.replace("\n\n", " "), LogLevel.WARN);
+				} else {
+					ThemedMessageDialog.openWarning(getShell(), PUK_USED_UP_TITLE, PUK_USED_UP_MESSAGE);
+				}
 			}
 		} else {
 			pukExhaustedWarned = false;
@@ -280,6 +307,11 @@ public class CredentialStatusPanel extends Composite {
 	}
 
 	private void onSimulatorEvent() {
+		// Asked here, on the simulator's thread: the remote control is non-interactive only while its call
+		// runs, and the refresh below comes later.
+		if (Boolean.parseBoolean(PersoSimPreferenceManager.getPreference(PREF_NON_INTERACTIVE))) {
+			changedDuringRemoteCall = true;
+		}
 		if (isDisposed() || refreshPending) {
 			return;
 		}

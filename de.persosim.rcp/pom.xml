@@ -11,4 +11,11 @@
   <artifactId>de.persosim.rcp</artifactId>
   <version>1.7.1-SNAPSHOT</version>
   <packaging>eclipse-plugin</packaging>
+
+  <properties>
+    <!-- Sonar takes the source folders Tycho reports (src) plus the pom by default. The stylesheets and
+         the application model are no source folder for Tycho, so they are named here; replacing the default
+         means the pom has to be listed as well. -->
+    <sonar.sources>pom.xml,src,css,plugin.xml,Application.e4xmi</sonar.sources>
+  </properties>
 </project>

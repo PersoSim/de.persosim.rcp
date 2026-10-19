@@ -23,18 +23,24 @@
         build that bundle is listed in bundles.info with its start flag false. -->
    <splash
       location="de.persosim.rcp" />
+   <!-- The launcher icons are given relative to this file. p2 resolves such a path as a file of its own,
+        then against the directory of the product file; a workspace path such as
+        "/de.persosim.rcp/icons/..." resolves to nothing there, and the launchers then keep
+        the Eclipse icon without any error in the build. The Windows bitmaps have to be uncompressed
+        (BI_RGB, 32 bit with alpha resp. 8 bit with a palette) in exactly the sizes the launcher carries:
+        16, 32 and 48 in both depths and 256 in 32 bit. -->
    <launcher name="PersoSim">
-      <linux icon="/de.persosim.rcp/icons/persosim48.xpm"/>
-      <macosx icon="/de.persosim.rcp/icons/persosim48.icns"/>
+      <linux icon="../de.persosim.rcp/icons/persosim48.xpm"/>
+      <macosx icon="../de.persosim.rcp/icons/persosim.icns"/>
       <win useIco="false">
          <bmp
-            winSmallHigh="/de.persosim.rcp/icons/persosim16.bmp"
-            winSmallLow="/de.persosim.rcp/icons/persosim16_8.bmp"
-            winMediumHigh="/de.persosim.rcp/icons/persosim32.bmp"
-            winMediumLow="/de.persosim.rcp/icons/persosim32_8.bmp"
-            winLargeHigh="/de.persosim.rcp/icons/persosim48.bmp"
-            winLargeLow="/de.persosim.rcp/icons/persosim48_8.bmp"
-            winExtraLargeHigh="/de.persosim.rcp/icons/persosim256.bmp"/>
+            winSmallHigh="../de.persosim.rcp/icons/persosim16.bmp"
+            winSmallLow="../de.persosim.rcp/icons/persosim16_8.bmp"
+            winMediumHigh="../de.persosim.rcp/icons/persosim32.bmp"
+            winMediumLow="../de.persosim.rcp/icons/persosim32_8.bmp"
+            winLargeHigh="../de.persosim.rcp/icons/persosim48.bmp"
+            winLargeLow="../de.persosim.rcp/icons/persosim48_8.bmp"
+            winExtraLargeHigh="../de.persosim.rcp/icons/persosim256.bmp"/>
       </win>
    </launcher>
 

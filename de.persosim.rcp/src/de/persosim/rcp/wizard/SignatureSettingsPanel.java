@@ -52,14 +52,15 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
  * EF.CardSecurity / EF.ChipSecurity as a CMS signature over the SecInfos using the DS cert/key/algo.
  * <p>
  * Framed as an SWT {@link Group} titled "Signature Settings". As a {@link ProfileSectionPanel} it is
- * a pure edit action and therefore shown by the enclosing {@link RetrievedDataPanel} only while in
- * edit mode. After an update it reports dirty so "Done" saves the re-signed profile. Its settings
- * persist via {@link PersoSimPreferenceManager} under the same keys as the profile editor.
+ * an expert action: it exists only in the Profile Selection instance of the enclosing
+ * {@link RetrievedDataPanel} and is shown there only while "Expert Mode" is checked. After an update it
+ * reports dirty so "Done" saves the re-signed profile. Its settings
+ * persist via {@link PersoSimPreferenceManager}.
  */
 public class SignatureSettingsPanel extends Composite implements ProfileSectionPanel {
 
 	private static final String FIELD_VALUE = "fieldValue";
-	// Preference keys (shared with the profile editor's ConfigurationConstants).
+	// Preference keys. Kept as they are, so settings stored by an earlier version are still read.
 	private static final String CFG_DSKEY = "DSKEY";
 	private static final String CFG_DSCERT = "DSCERT";
 	private static final String CFG_DSALGO = "DSALGO";

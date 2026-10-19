@@ -392,10 +392,9 @@ public class RetrievedDataPanel extends Composite {
 	}
 
 	/**
-	 * Exports the currently displayed personalization to a JSON file, mirroring the profile editor's
-	 * "File / Export profile to JSON": the perso is mapped to an export {@link Profile} and serialized
-	 * to JSON (pretty-printed according to the {@code pretty_print} overlay preference). Only available
-	 * outside edit mode.
+	 * Exports the currently displayed personalization to a JSON file: the perso is mapped to an export
+	 * {@link Profile} and serialized to JSON (pretty-printed according to the {@code pretty_print} overlay
+	 * preference). Only available outside edit mode.
 	 */
 	private void handleExportButton() {
 		if (currentPerso == null || editing) {

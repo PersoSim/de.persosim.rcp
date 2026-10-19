@@ -274,7 +274,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		Group fieldGroup = new Group(parent, SWT.NONE);
 		fieldGroup.setText(groupTitle(labelText));
 		// Some fields add explanatory tooltip lines below the title (line 1): the Municipality ID (DG18)
-		// notes its hex encoding, and the Document Type (DG1) lists the document-type codes (as in the editor).
+		// notes its hex encoding, and the Document Type (DG1) lists the document-type codes.
 		String tooltip = groupTitle(labelText);
 		if (OrderedFileList.FID_DG18.equals(FIELDS[index][1])) {
 			tooltip += "\nBinary data as hexadecimal string";

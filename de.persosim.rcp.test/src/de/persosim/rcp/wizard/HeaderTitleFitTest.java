@@ -1,7 +1,7 @@
 package de.persosim.rcp.wizard;
 
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.eclipse.swt.SWT;
@@ -119,7 +119,7 @@ public class HeaderTitleFitTest extends SwtTestSupport {
 		layoutAt(500);
 
 		String shown = title.getText();
-		assertFalse("the title was not shortened: " + shown, LONG_TITLE.equals(shown));
+		assertNotEquals("the title was not shortened: " + shown, LONG_TITLE, shown);
 		assertTrue("a shortened title must say so: " + shown, shown.endsWith(LabelTexts.ELLIPSIS));
 		assertTrue("the shortened title is not a beginning of the full one: " + shown,
 				LONG_TITLE.startsWith(shown.substring(0, shown.length() - 1)));

@@ -1,7 +1,7 @@
 package de.persosim.rcp.wizard;
 
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.eclipse.swt.SWT;
@@ -97,8 +97,7 @@ public class FlowBarOverlapTest extends SwtTestSupport {
 	public void testATooLongTextIsShortenedAndKeptInTheTooltip() {
 		layoutAt(420);
 
-		assertFalse("the long text was not shortened: " + labels[0].getText(),
-				LONG_PROFILE.equals(labels[0].getText()));
+		assertNotEquals("the long text was not shortened: " + labels[0].getText(), LONG_PROFILE, labels[0].getText());
 		assertTrue("a shortened text must say so: " + labels[0].getText(), labels[0].getText().endsWith("…"));
 		assertTrue("the shortened text is not a beginning of the full one: " + labels[0].getText(),
 				LONG_PROFILE.startsWith(labels[0].getText().substring(0, labels[0].getText().length() - 1)));

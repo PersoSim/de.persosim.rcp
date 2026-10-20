@@ -1,5 +1,6 @@
 package de.persosim.rcp.wizard;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -57,12 +58,10 @@ public class StartupReportTimingTest {
 	/** The collector reports how long the startup has been quiet, and the rule takes this as input. */
 	@Test
 	public void testTheCollectorReportsHowLongItHasBeenQuiet() {
-		assertTrue("no collector installed",
-				StartupProblemCollector.millisSinceLastProblem() == Long.MAX_VALUE);
+		assertEquals("no collector installed", Long.MAX_VALUE, StartupProblemCollector.millisSinceLastProblem());
 
 		StartupProblemCollector.install();
-		assertTrue("nothing logged yet",
-				StartupProblemCollector.millisSinceLastProblem() == Long.MAX_VALUE);
+		assertEquals("nothing logged yet", Long.MAX_VALUE, StartupProblemCollector.millisSinceLastProblem());
 
 		BasicLogger.log("port 9876 is occupied", LogLevel.ERROR);
 		assertTrue("a problem just arrived", StartupProblemCollector.millisSinceLastProblem() < 1000);

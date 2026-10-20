@@ -1,5 +1,6 @@
 package de.persosim.rcp.wizard;
 
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -93,9 +94,9 @@ public class RetrievedDataReadOnlyTest extends SwtTestSupport {
 			assertEquals("a read-only field does not carry the read-only surface: '" + field.getText() + "'",
 					ThemeColors.color(display, ThemeColors.Key.FIELD_READ_ONLY), field.getBackground());
 		}
-		assertFalse("the read-only surface cannot be told from an editable field's",
-				ThemeColors.color(display, ThemeColors.Key.FIELD_READ_ONLY)
-						.equals(ThemeColors.color(display, ThemeColors.Key.STATE_NORMAL)));
+		assertNotEquals("the read-only surface cannot be told from an editable field's",
+				ThemeColors.color(display, ThemeColors.Key.FIELD_READ_ONLY),
+				ThemeColors.color(display, ThemeColors.Key.STATE_NORMAL));
 	}
 
 	/** The drop-down of DG1/DG10 is not even offered while the panel only shows its values. */

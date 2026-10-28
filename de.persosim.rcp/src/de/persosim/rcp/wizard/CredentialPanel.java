@@ -20,6 +20,7 @@ import de.persosim.simulator.checkers.AndChecker;
 import de.persosim.simulator.checkers.FieldCheckResult;
 import de.persosim.simulator.checkers.FieldCheckResult.State;
 import de.persosim.simulator.checkers.LengthChecker;
+import de.persosim.simulator.checkers.MaxValueChecker;
 import de.persosim.simulator.checkers.NumberChecker;
 import de.persosim.simulator.checkers.PinChecker;
 import de.persosim.simulator.checkers.ValueChecker;
@@ -36,8 +37,9 @@ import de.persosim.simulator.protocols.Tr03110;
  * As a {@link ProfileSectionPanel} it takes part in the enclosing {@link RetrievedDataPanel}'s
  * Edit/Done flow: in edit mode all fields become editable and are validated live with a
  * {@link NumberChecker} (digit-only). On save the values are written back into the personalization:
- * passwords via {@link PersonalizationHelper#setPasswordInMasterFile}, counters (as the default
- * value) via {@link PersonalizationHelper#setDefaultRetryCounterInMasterFile}. Row labels/values use
+ * passwords via {@link PersonalizationHelper#setPasswordInMasterFile}, counters via
+ * {@link PersonalizationHelper#setRetryCounterInMasterFile}. For the PIN that is the tries it has left ("Retries
+ * left"), its initial value staying what unblocking restores. Row labels/values use
  * the same e4 CSS classes as the {@link EIDPanel} ({@code fieldHeader} / {@code fieldValue}).
  */
 public class CredentialPanel extends Composite implements ProfileSectionPanel {
@@ -54,6 +56,15 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	private static final String LABEL_RETRIES_LEFT = "Retries left";
 	/** Counter column label for the PUK row (the PUK reset counter). */
 	private static final String LABEL_RESET_COUNT = "Reset Counter";
+
+	/**
+	 * The warning for a PIN with more tries than {@link Tr03110#PIN_RETRY_COUNTER}. The card reports such a counter
+	 * correctly (63C6 for 6 left, TR-03110-3 B.14), but a terminal built for the 3 tries of BSI TR-03127 only knows
+	 * 9000, 63C2, 63C1 and 63C0: after the first wrong PIN it cannot read the counter, and the AusweisApp then
+	 * reconnects to the card again and again. A warning, not an error: other test tools read 63CX in general.
+	 */
+	static final String MORE_THAN_THREE_TRIES = "More than 3 tries: terminals expecting the 3 of BSI TR-03127"
+			+ " (e.g. the AusweisApp) cannot read the counter after a wrong PIN.";
 	/** Marker appended to a field label / the group title while the value(s) differ from the loaded ones. */
 	private static final String CHANGED_MARKER = " *";
 
@@ -185,7 +196,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 				if (perso == null) {
 					text = NOT_SET;
 				} else if (field.counter) {
-					Integer counter = PersonalizationHelper.getDefaultRetryCounterFromMasterFile(perso, field.passwordId);
+					Integer counter = PersonalizationHelper.getRetryCounterFromMasterFile(perso, field.passwordId);
 					text = counter == null ? NOT_SET : Integer.toString(counter);
 				} else {
 					String value = PersonalizationHelper.getPasswordFromMasterFile(perso, field.passwordId);
@@ -327,7 +338,7 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	private boolean writeBack(CredentialField field, String current) {
 		try {
 			if (field.counter) {
-				return PersonalizationHelper.setDefaultRetryCounterInMasterFile(perso, field.passwordId,
+				return PersonalizationHelper.setRetryCounterInMasterFile(perso, field.passwordId,
 						Integer.parseInt(current.trim()));
 			}
 			if (Tr03110.ID_PIN == field.passwordId) {
@@ -452,6 +463,19 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 	 * Runs the field's checker and highlights it (yellow = warning, red = error) with a reason below;
 	 * clears the highlight when valid.
 	 */
+	/**
+	 * The checker of a counter field: digits only (otherwise an error), and for the PIN's tries left a warning
+	 * above {@link Tr03110#PIN_RETRY_COUNTER}, see {@link #MORE_THAN_THREE_TRIES}.
+	 */
+	static ValueChecker counterChecker(byte passwordId) {
+		NumberChecker digitsOnly = new NumberChecker(State.ERROR);
+		if (Tr03110.ID_PIN != passwordId) {
+			return digitsOnly;
+		}
+		return new AndChecker(digitsOnly,
+				new MaxValueChecker(Tr03110.PIN_RETRY_COUNTER, MORE_THAN_THREE_TRIES, State.WARNING));
+	}
+
 	private FieldCheckResult validateField(CredentialField field) {
 		if (field.checker == null || field.value.isDisposed()) {
 			return FieldCheckResult.OK;
@@ -510,10 +534,10 @@ public class CredentialPanel extends Composite implements ProfileSectionPanel {
 			createSpacer(row, T_PIN_COLUMN_WIDTH);
 		}
 
-		// Column 3: the default retry/reset counter (digits only, non-digits = error). CAN has none.
+		// Column 3: the PIN's tries left or the PUK's reset counter (see counterChecker). CAN has none.
 		if (retryLabelText != null) {
 			CredentialField counter = createField(row, passwordId, retryLabelText, true, false,
-					new NumberChecker(State.ERROR));
+					counterChecker(passwordId));
 			counterCaptions.add(counter.labelWidget);
 			counterCells.add(counter.labelWidget.getParent());
 		} else {

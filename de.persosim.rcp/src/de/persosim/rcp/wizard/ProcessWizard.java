@@ -860,6 +860,8 @@ public class ProcessWizard {
 		if (started) {
 			setStartSimulationText(STOP_SIMULATION);
 			setSimulation("Simulation started");
+			// The hint about the changed reader has done its job once the simulation runs with that reader.
+			technologySelection.clearReaderTypeHint();
 			// The counters now come from the running card, not from the profile.
 			simulation.refreshCredentials();
 			// Jump to the Simulation page only once the simulation is really running.

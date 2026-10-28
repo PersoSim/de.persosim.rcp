@@ -8,9 +8,11 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Label;
 
 import de.persosim.driver.connector.ui.checkers.CheckableTechnology;
 import de.persosim.driver.connector.ui.checkers.ValidatedConfiguration;
+import de.persosim.driver.connector.ui.checkers.ValidatedInput;
 import de.persosim.driver.connector.ui.parts.ConfigVirtualDriverComposite;
 import de.persosim.driver.connector.ui.parts.ReaderPart;
 import de.persosim.rcp.utils.PreferencesHelper;
@@ -29,6 +31,21 @@ public class TechnologySelection extends Composite {
 	private static final String CL_VERIFY_A = "CL Verify A";
 	private static final String BASIC_READER = "Basic Reader";
 	private static final String STANDARD_READER = "Standard Reader";
+
+	/**
+	 * After switching between Basic and Standard Reader of the Virtual PCSC Driver or of Remote IFD, or between
+	 * these two technologies, the application has to find the card in the other reader. An application using
+	 * the reader may keep the reader type it found while a process runs. The AusweisApp, for instance, decides
+	 * whether a reader performs PACE itself when it adds the reader. It adds a PC/SC reader in
+	 * {@code PcscReader::init} and drops it again whenever it stops searching
+	 * ({@code PcscReaderManagerPlugin::stopScan}). It adds a Remote IFD reader from the first status of a
+	 * connection ({@code IfdReader}), connecting anew to a paired device that announces itself while it searches
+	 * ({@code RemoteIfdReaderManagerPlugin}). PersoSim ends a Remote IFD connection on the switch and
+	 * announces itself again when the simulation starts. A process started anew therefore sees the new type.
+	 */
+	static final String READER_TYPE_HINT = "Reader changed: start the simulation, then cancel the running"
+			+ " process in the application using the reader (e.g. the AusweisApp) and start it again, so that it"
+			+ " uses the new reader and reads its type.";
 
 	private Composite leftComposite;
 	private Composite rightPanel;
@@ -50,6 +67,10 @@ public class TechnologySelection extends Composite {
 	private Button buttonStandardReaderVirtual;
 	private Button buttonBasicReaderRemoteIFD;
 	private Button buttonStandardReaderRemoteIFD;
+
+	/** Below the reader options of each technology: what the AusweisApp needs after a change of reader type. */
+	private Label virtualReaderTypeHint;
+	private Label remoteReaderTypeHint;
 
 	private final ProcessWizard wizard;
 
@@ -79,6 +100,8 @@ public class TechnologySelection extends Composite {
 			@Override
 			public void widgetSelected(SelectionEvent e) {
 				ReaderPart readerPart = wizard.getReaderPart();
+				PreferenceConstants.ReaderType readerTypeBefore = PreferencesHelper.getReaderType();
+				String commTypeBefore = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
 				// Cleanly stop the old technology so only one is ever active.
 				readerPart.switchReaderType(PreferenceConstants.ReaderType.NONE, null, false);
 				updateSubOptions();
@@ -87,7 +110,9 @@ public class TechnologySelection extends Composite {
 				// switch the reader to that technology (Remote IFD, Virtual PCSC
 				// Driver, VSmartcard or CL Verify A).
 				updateWizardTechnology(true);
-				readerPart.switchReaderType(PreferencesHelper.getReaderType(), PreferencesHelper.getComm(), true);
+				PreferenceConstants.ReaderType readerTypeAfter = PreferencesHelper.getReaderType();
+				showReaderTypeHint(commTypeBefore, readerTypeBefore, readerTypeAfter);
+				readerPart.switchReaderType(readerTypeAfter, PreferencesHelper.getComm(), true);
 			}
 		};
 
@@ -173,7 +198,8 @@ public class TechnologySelection extends Composite {
 		buttonVirtualPCSCDriver.setToolTipText("Use virtual PC/SC driver.");
 
 		virtualOptionsComposite = new Composite(leftComposite, SWT.NONE);
-		GridData virtualData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
+		// Filling the panel's width, so the reader type hint below the options can wrap within it.
+		GridData virtualData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		virtualOptionsComposite.setLayoutData(virtualData);
 		virtualOptionsComposite.setToolTipText("Reader options for the virtual PC/SC driver.");
 
@@ -191,12 +217,14 @@ public class TechnologySelection extends Composite {
 		buttonStandardReaderVirtual.setText(STANDARD_READER);
 		buttonStandardReaderVirtual.setToolTipText("Use the standard reader.");
 
+		virtualReaderTypeHint = ValidatedInput.createMessageLabel(virtualOptionsComposite, 0, 1);
+
 		butonRemoteIFD = new Button(leftComposite, SWT.RADIO);
 		butonRemoteIFD.setText(REMOTE_IFD);
 		butonRemoteIFD.setToolTipText("Use a remote IFD connection.");
 
 		remoteOptionsComposite = new Composite(leftComposite, SWT.NONE);
-		GridData remoteData = new GridData(SWT.BEGINNING, SWT.TOP, false, false);
+		GridData remoteData = new GridData(SWT.FILL, SWT.TOP, true, false);
 		remoteOptionsComposite.setLayoutData(remoteData);
 		remoteOptionsComposite.setToolTipText("Reader options for the remote IFD connection.");
 
@@ -213,6 +241,8 @@ public class TechnologySelection extends Composite {
 		buttonStandardReaderRemoteIFD = new Button(remoteOptionsComposite, SWT.RADIO);
 		buttonStandardReaderRemoteIFD.setText(STANDARD_READER);
 		buttonStandardReaderRemoteIFD.setToolTipText("Use the standard reader.");
+
+		remoteReaderTypeHint = ValidatedInput.createMessageLabel(remoteOptionsComposite, 0, 1);
 
 		buttonVSmartcard = new Button(leftComposite, SWT.RADIO);
 		buttonVSmartcard.setText(VSMARTCARD);
@@ -237,6 +267,70 @@ public class TechnologySelection extends Composite {
 		rightLayout.marginWidth = 15;
 		rightLayout.marginHeight = 15;
 		rightPanel.setLayout(rightLayout);
+	}
+
+	/**
+	 * Which hint a change of the reader calls for: one when the technology stays a Virtual PCSC Driver or a
+	 * Remote IFD and the reader type changes between Basic and Standard Reader, and one when the technology
+	 * changes between these two, in either direction and whatever the reader type.
+	 *
+	 * @param commTypeBefore the technology selected before, a {@code PREF_COMM_TYPE_*} value
+	 * @param commType       the technology now selected
+	 * @param before         the reader type before the selection
+	 * @param after          the reader type now selected
+	 * @return the hint to show, or {@code null} for none
+	 */
+	static String readerTypeHint(String commTypeBefore, String commType, PreferenceConstants.ReaderType before,
+			PreferenceConstants.ReaderType after) {
+		if (!hasReaderTypes(commType) || !hasReaderTypes(commTypeBefore)) {
+			return null;
+		}
+		if (!commType.equals(commTypeBefore)) {
+			return READER_TYPE_HINT;
+		}
+		boolean basicOrStandard = (before == PreferenceConstants.ReaderType.BASIC
+				|| before == PreferenceConstants.ReaderType.STANDARD)
+				&& (after == PreferenceConstants.ReaderType.BASIC || after == PreferenceConstants.ReaderType.STANDARD);
+		return basicOrStandard && before != after ? READER_TYPE_HINT : null;
+	}
+
+	/** @return whether the technology offers Basic and Standard Reader: the Virtual PCSC Driver and Remote IFD */
+	private static boolean hasReaderTypes(String commType) {
+		return PreferenceConstants.PREF_COMM_TYPE_VIRTUAL.equals(commType)
+				|| PreferenceConstants.PREF_COMM_TYPE_WEBSOCKET.equals(commType);
+	}
+
+	/**
+	 * Shows the hint of a reader type change in yellow below the options of its technology, where it stays
+	 * until the selection changes again or the simulation was started ({@link #clearReaderTypeHint()}). It
+	 * describes steps to take in the application, which takes longer to read than a check result. A radio
+	 * button fires twice per change (the one deselected and the one selected). The second event sees no
+	 * change and leaves the hint as it is. A technology without reader types (vsmartcard, CL Verify) removes
+	 * it.
+	 */
+	private void showReaderTypeHint(String commTypeBefore, PreferenceConstants.ReaderType before,
+			PreferenceConstants.ReaderType after) {
+		String commType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_COMM_TYPE);
+		String hint = readerTypeHint(commTypeBefore, commType, before, after);
+		if (hint == null && before == after && java.util.Objects.equals(commTypeBefore, commType)) {
+			return;
+		}
+		boolean virtual = PreferenceConstants.PREF_COMM_TYPE_VIRTUAL.equals(commType);
+		ValidatedInput.showMessage(virtualReaderTypeHint, virtual && hint != null ? hint : "", null, State.WARNING);
+		ValidatedInput.showMessage(remoteReaderTypeHint, !virtual && hint != null ? hint : "", null, State.WARNING);
+		leftComposite.layout(true, true);
+		this.layout(true, true);
+	}
+
+	/**
+	 * Removes the hint about a changed reader. Called once the simulation was started successfully: the hint asks for
+	 * exactly that start, so the next visit of this page shows no stale hint.
+	 */
+	public void clearReaderTypeHint() {
+		ValidatedInput.showMessage(virtualReaderTypeHint, "", null);
+		ValidatedInput.showMessage(remoteReaderTypeHint, "", null);
+		leftComposite.layout(true, true);
+		this.layout(true, true);
 	}
 
 	private void updateSubOptions() {

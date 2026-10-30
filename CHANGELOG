@@ -1,6 +1,21 @@
-Version 1.7.1 (00.00.0000)
+Version 1.8.0 (30.10.2026)
 
-* SNAPSHOT-RELEASE
+* New GUI:
+  * Wizard-style pages with inline profile editing
+  * New theme and dark mode support
+  * Retrieved data and PIN/CAN/PUK status are shown during simulation
+  * The log has been reworked
+  * Improved automatic input of passwords
+  * Connection check button for external devices
+
+* Profiles:
+  * Clarify profile names
+  * New eAT, SP and special-character profiles
+
+* Other fixes:
+  * PACE protocol correctly handles CHAT reset
+  * Waiting after a stop of networked external device on Linux and Mac is no longer needed
+  * Better handling of PACE password verification edge cases
 
 
 Version 1.6.0 (22.04.2026)

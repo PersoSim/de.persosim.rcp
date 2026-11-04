@@ -1,0 +1,10 @@
+# Modules deliberately left out of the coverage report - checked by CoverageCompleteness and skipped by
+# updateCoveragePom.sh. One artifact id per line, # starts a comment.
+#
+# Criterion: the project contains no source that is measured or analysed - no *.java, *.js, *.gt, *.gtsuite
+# and no *.css of its own. What is left is documentation, feature definitions, sample configurations or a
+# bundle that only wraps a third party library. Library bundles that do carry own code
+# (org.globaltester.lib.apache.fop, .xstream, .smartcardio) stay in the report.
+de.persosim.lib.qrcodegen
+de.persosim.rcp.feature
+org.globaltester.lib.jaxws

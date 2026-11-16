@@ -29,7 +29,7 @@ Button[style~='SWT.RADIO'], Button[style~='SWT.CHECK']{
 }
 
 * {
-    font-family: "Atkinson Hyperlegible";
+    font-family: "Atkinson Hyperlegible"; /* NOSONAR */
 }
 
 /* SWT children inherit the parent's font, so a widget inside a bold Group would be drawn bold: the weight

@@ -1,8 +1,8 @@
 /* The window itself (#ffffff white). Hexadecimal, like every colour in this sheet, so the code that paints what the CSS
    engine does not reach can read it (ThemeColors). */
 Shell {
-	/* SWT-specific e4 CSS property. The generic CSS validator flags it as unknown, but the e4 engine understands it */
-	swt-background-mode: default;
+    /* SWT-specific e4 CSS property. The generic CSS validator flags it as unknown, but the e4 engine understands it */
+    swt-background-mode: default;
     background-color: #f8fbf6;
 }
 
@@ -28,16 +28,17 @@ Button[style~='SWT.RADIO'], Button[style~='SWT.CHECK']{
     background-color: #ecf5e6;
 }
 
+/* A single family without a generic fallback: the e4 CSS engine ignores a list of families. */
 * {
-    font-family: "Atkinson Hyperlegible"; /* NOSONAR */
+    font-family: "Atkinson Hyperlegible";
 }
 
 /* SWT children inherit the parent's font, so a widget inside a bold Group would be drawn bold: the weight
    is reset explicitly wherever content, not a title, is shown. */
 Combo{
-	background-color: #ffffff;
-	font-weight: normal;
-	font-size:11px;
+    background-color: #ffffff;
+    font-weight: normal;
+    font-size:11px;
 }
 
 /* Input fields keep their own surface. Without a background of their own they would take the panel colour
@@ -112,10 +113,10 @@ Label.fieldValue {
    the blue. Radio and check buttons get the panel background (see the panel rule above), so they
    blend into the panel. */
 Button{
-	background-color: rgb(200, 230, 255);
-	color: #000000;
-	font-weight: normal;
-	font-size: 12px;
+    background-color: rgb(200, 230, 255);
+    color: #000000;
+    font-weight: normal;
+    font-size: 12px;
 }
 
 /* A disabled push button. Only the fill can be set here: Windows draws the label of a disabled button in its
@@ -125,22 +126,22 @@ Button{
    Push buttons only: a background on a check box or radio button is painted around the box, not behind
    a label. */
 Button[style~='SWT.PUSH']:disabled{
-	background-color: rgb(168, 198, 224);
+    background-color: rgb(168, 198, 224);
 }
 
 /* The arrow button of the application's own drop-downs (DG1/DG10, the password history). SWT draws the arrow
    itself with the platform's scrollbar theme, so only the surface behind it is ours: the field's colour, which
    is what makes the picker look like the arrow of an ordinary combo. */
 Button[style~='SWT.ARROW']{
-	background-color: #ffffff;
-	color: #000000;
+    background-color: #ffffff;
+    color: #000000;
 }
 
-/* Disabled input widgets. Their text is dimmed and not drawn in the full text colour, since an almost
-   white label on a dark surface does not read as "not available". (A disabled push button, check box or
-   radio button is not in here: Windows draws those labels itself, see above.) */
+/* Disabled input widgets. Their text is dimmed and not drawn in the full text colour, so it reads as
+   "not available". (A disabled push button, check box or radio button is not in here: Windows draws
+   those labels itself, see above.) */
 Text:disabled, Combo:disabled, Label:disabled{
-	color: #6d6d6d;
+    color: #6d6d6d;
 }
 
 /* Radio and check buttons sit on the panel, not on the blue of a push button, so they use the ordinary
@@ -152,7 +153,7 @@ Button[style~='SWT.RADIO'] {
 
 Button[style~='SWT.CHECK'] {
     color: #000000;
-	font-size: 11px;
+    font-size: 11px;
 }
 
 /* The log window's table. Its surface comes from the panel rule above, and the header row follows the
@@ -163,9 +164,9 @@ Table {
 }
 
 /* The plain label: every caption without a class of its own ("Location:", "File name:", the texts of
-   the log level dialog). Its colour has to be set: without it such a label keeps the system's
-   foreground, which is unreadable on a dark surface. A label with a class (fieldValue, headerSite, state*) is
-   more specific and keeps its own colour. */
+   the log level dialog). Its colour is set so that it follows this sheet and not the system's
+   foreground. A label with a class (fieldValue, headerSite, state*) is more specific and keeps its own
+   colour. */
 Label{
     color: #000000;
     font-weight: normal;
@@ -175,10 +176,8 @@ Label{
 /* State and log colours. These rules are *read* by the code that paints what the CSS engine does
    not reach: the validation highlights of the input fields, the marks of the flow bar, the levels of the log
    window and the track of the progress bar (de.persosim.driver.connector.ui.theme.ThemeColors). The widgets
-   they name are not styled by the engine; the value is defined only in the CSS. */
-/* State and log colours, read by ThemeColors (see comment above): one value per rule, named by
-   purpose, so no rule ever pairs a text colour with a background, neither for the CSS engine
-   nor for a linter computing contrast. */
+   they name are not styled by the engine; the value is defined only in the CSS. One value per rule,
+   named by purpose, so no rule pairs a text colour with a background. */
 Label.stateErrorBackground {
     background-color: #e03131;
 }
@@ -209,12 +208,6 @@ Text.readOnly {
     background-color: #f2f8ef;
 }
 
-/* The page's header row (title plus the Info button) and the footer flow bar with its dots. Currently
-   the same value as the panels, but a rule of its own: setting it here sets both rows for the whole
-   application without touching the panels. A step of the green ramp to set them off again: #9ecc84,
-   #cfe6c2, #daecd0, #e6f2de, #ecf5e6 (the panels and, for now, these rows), #f2f8ef, #f8fbf6 (the window).
-   Painted in code (the CSS engine styles neither), which reads this rule; see ProcessWizard and
-   ThemeColors.HEADER_FOOTER. */
 /* The column header of a table ("Timestamp", "Log Level", ... in the log window) - a step darker than the
    table below it, so the header reads as a header. Painted by the platform, not by SWT's background, hence
    its own rule and its own key; see ThemeApplier and ThemeColors.TABLE_HEADER. */
@@ -222,6 +215,12 @@ Table.header {
     background-color: #daecd0;
 }
 
+/* The page's header row (title plus the Info button) and the footer flow bar with its dots. Currently
+   the same value as the panels, but a rule of its own: setting it here sets both rows for the whole
+   application without touching the panels. A step of the green ramp to set them off again: #9ecc84,
+   #cfe6c2, #daecd0, #e6f2de, #ecf5e6 (the panels and, for now, these rows), #f2f8ef, #f8fbf6 (the window).
+   Painted in code (the CSS engine styles neither), which reads this rule; see ProcessWizard and
+   ThemeColors.HEADER_FOOTER. */
 Composite.headerFooter, WizardHeaderRow, WizardFlowBar {
     background-color: #ecf5e6;
 }

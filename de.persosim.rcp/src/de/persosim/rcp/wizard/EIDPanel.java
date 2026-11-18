@@ -55,6 +55,8 @@ import de.persosim.simulator.perso.export.OrderedFileList;
 import de.persosim.simulator.perso.mapper.CommunityIdMapper;
 import de.persosim.simulator.perso.mapper.IcaoCountryList;
 import de.persosim.simulator.platform.PersonalizationHelper;
+import de.persosim.simulator.protocols.Oid;
+import de.persosim.simulator.protocols.auxVerification.AuxOid;
 import de.persosim.simulator.tlv.ConstructedTlvDataObject;
 import de.persosim.simulator.tlv.PrimitiveTlvDataObject;
 import de.persosim.simulator.tlv.TlvConstants;
@@ -855,10 +857,6 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 * Asks whether the two data groups may be removed. The question names the document type the card
 	 * becomes when OK is pressed, by its code as it appears in the data group.
 	 *
-	 * @param newType the document type now in the field, e.g. {@code "UB"}
-	 * @return whether the user agreed to losing the two data groups
-	 */
-	/**
 	 * @return whether removing the two data groups would lose anything: one of them is on the card or a
 	 *         text was entered. Otherwise there is nothing to ask about.
 	 */
@@ -1145,11 +1143,28 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 				primitives.get(p).setValue(encodeStringForTlv(primitives.get(p), tokens[p]));
 			}
 			ef.setContent(obj.toByteArray());
+			updateDateAuxObject(FIELDS[index][1], obj.toByteArray());
 			return true;
 		} catch (AccessDeniedException | RuntimeException e) {
 			logException(e.getMessage(), e, LogLevel.WARN,
 					new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.PERSO_TAG_ID));
 			return false;
+		}
+	}
+
+	/**
+	 * The card verifies the date of expiry and the date of birth against auxiliary data objects in the master
+	 * file, not against DG3 and DG8. These objects therefore follow the data groups.
+	 */
+	private void updateDateAuxObject(String fid, byte[] dataGroupContent) throws AccessDeniedException {
+		Oid oid = null;
+		if (OrderedFileList.FID_DG3.equals(fid)) {
+			oid = AuxOid.id_DateOfExpiry;
+		} else if (OrderedFileList.FID_DG8.equals(fid)) {
+			oid = AuxOid.id_DateOfBirth;
+		}
+		if (oid != null) {
+			PersonalizationHelper.updateDateAuxObject(currentPerso, oid, dataGroupContent);
 		}
 	}
 

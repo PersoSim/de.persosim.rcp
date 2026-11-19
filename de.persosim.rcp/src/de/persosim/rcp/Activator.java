@@ -84,7 +84,7 @@ public class Activator implements BundleActivator
 			sim.logStartOK();
 		}
 		catch (IOException e) {
-			e.printStackTrace();
+			BasicLogger.logException(Activator.class, e, LogLevel.ERROR);
 			ThemedMessageDialog.openError(null, "Error", "Failed to automatically load default personalization");
 		}
 	}

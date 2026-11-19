@@ -29,6 +29,8 @@ import de.persosim.simulator.tlv.TlvDataObject;
 import de.persosim.simulator.tlv.TlvPath;
 import de.persosim.simulator.tlv.TlvTag;
 import de.persosim.simulator.tlv.TlvTagIdentifier;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 
 /**
  * Abstract implementation of {@link SecInfoCmsBuilder}, which provides common
@@ -85,7 +87,7 @@ public class SecInfoCmsBuilder implements TlvConstants {
 		try {
 			this.dsPrivKey = getKeyFromByteArray(dsPrivKey);
 		} catch (NoSuchAlgorithmException e) {
-			e.printStackTrace();
+			BasicLogger.logException(SecInfoCmsBuilder.class, e, LogLevel.ERROR);
 			this.dsPrivKey = null;
 		}
 		this.dsAlgo = dsAlgo;

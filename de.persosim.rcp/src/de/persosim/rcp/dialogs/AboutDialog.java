@@ -141,7 +141,7 @@ public class AboutDialog extends Dialog {
 				try {
 					RcpUtils.openInBrowser(new URL(e.text));
 				} catch (IOException ex) {
-					ex.printStackTrace();
+					BasicLogger.logException(AboutDialog.class, ex, LogLevel.ERROR);
 					ThemedMessageDialog.openError(container.getShell(), "Error", "Unable to open URL: " + PERSOSIM_URL);
 				}
 			}

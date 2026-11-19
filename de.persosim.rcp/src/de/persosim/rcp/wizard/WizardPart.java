@@ -98,7 +98,7 @@ public class WizardPart {
         try {
             FontManager.loadFont(display);
         } catch (Exception e) {
-            e.printStackTrace();
+            BasicLogger.logException(WizardPart.class, e, LogLevel.ERROR);
         }
 
         ProcessWizard wizard = new ProcessWizard(parent, partService, sync);

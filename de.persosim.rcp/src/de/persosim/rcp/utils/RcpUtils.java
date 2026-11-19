@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 
 /**
  * This class provides methods generally useful within the context of RCP user infaces.
@@ -45,7 +47,7 @@ public class RcpUtils {
 		try {
 			openInBrowser(url.toURI());
 		} catch (URISyntaxException e) {
-			e.printStackTrace();
+			BasicLogger.logException(RcpUtils.class, e, LogLevel.ERROR);
 		}
 	}
 	

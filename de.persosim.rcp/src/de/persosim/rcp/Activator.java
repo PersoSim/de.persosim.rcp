@@ -56,6 +56,7 @@ public class Activator implements BundleActivator
 		// so a problem reported by a foreign bundle is where the user looks for it.
 		PlatformLogBridge.install();
 		LogHelper.logEnvironmentInfo();
+		ProfileHelper.checkHiddenProfilesSetting();
 		de.persosim.simulator.ui.Activator.getDefault().setListLogListener(linkedListLogger);
 		de.persosim.simulator.Activator.getDefault().enableService();
 		startSimAndConnectToNativeDriver();

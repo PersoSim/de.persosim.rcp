@@ -311,12 +311,6 @@ public class ProfileSelection extends Composite {
 	}
 
 	/**
-	 * Selects a shipped profile the way picking it from the dropdown does: its kind's radio, the dropdown
-	 * filled with that kind and set to the profile, then the profile applied.
-	 *
-	 * @param fileName the profile's file name
-	 */
-	/**
 	 * Says that a profile could not be loaded: in a dialog when the user picked it, in the log when a command
 	 * loaded it (see {@link #showingCommandLoad}).
 	 *
@@ -332,6 +326,12 @@ public class ProfileSelection extends Composite {
 				"Invalid profile '" + path + "' could not be loaded.\n\nPlease load a valid profile!");
 	}
 
+	/**
+	 * Selects a shipped profile the way picking it from the dropdown does: its kind's radio, the dropdown
+	 * filled with that kind and set to the profile, then the profile applied.
+	 *
+	 * @param fileName the profile's file name
+	 */
 	private void selectShippedProfile(String fileName) {
 		ProfileKind kind = ProfileKind.of(fileName);
 		String[] items = profilesByKind.getOrDefault(kind, new String[0]);
@@ -369,7 +369,7 @@ public class ProfileSelection extends Composite {
 
 	/**
 	 * @param fileName the profile's file name
-	 * @return whether the profile is shown at all, see {@link ProfileHelper#PROFILES_NOT_SHOWN}. It stays in
+	 * @return whether the profile is shown at all, see {@link ProfileHelper#profilesNotShown()}. It stays in
 	 *         {@link #profileMetadataList}, so a stored profile history entry pointing at it still resolves.
 	 */
 	private static boolean isOffered(String fileName) {
@@ -420,8 +420,11 @@ public class ProfileSelection extends Composite {
 
 		// The bundled profiles per kind. The active radio decides which set the single dropdown offers.
 		for (ProfileKind kind : ProfileKind.values()) {
+			// An offered hidden profile comes last, so the first entry, which is selected by default, stays
+			// nPA_01.
 			profilesByKind.put(kind, profileMetadataList.stream().map(ProfileMetadata::getFileName)
 					.filter(ProfileSelection::isOffered).filter(name -> ProfileKind.of(name) == kind)
+					.sorted(Comparator.comparing(ProfileHelper.PROFILES_NOT_SHOWN::contains))
 					.toArray(String[]::new));
 		}
 
@@ -950,7 +953,7 @@ public class ProfileSelection extends Composite {
 		fileDialog.setFilterExtensions(PersoSimFileDialog.PROFILE_FILTER_EXTENSIONS);
 		fileDialog.setFilterNames(PersoSimFileDialog.PROFILE_FILTER_NAMES);
 		// A profile that is never offered must not be pickable here either.
-		fileDialog.setHiddenFileNames(ProfileHelper.PROFILES_NOT_SHOWN);
+		fileDialog.setHiddenFileNames(ProfileHelper.profilesNotShown());
 
 		String filePath = fileDialog.openDlg();
 		if (filePath != null && !filePath.trim().isEmpty()) {

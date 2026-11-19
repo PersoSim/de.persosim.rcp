@@ -9,6 +9,7 @@ Run PersoSim and check the following
 	- [ ] no errors reported in the console
 
 1. [ ] __Simulate certification test__  
+With PersoSim closed, set `PREF_SHOW_HIDDEN_PROFILES=true` in `workspace/.metadata/.plugins/org.eclipse.core.runtime/.settings/de.persosim.simulator.prefs` of the installation. 
 Start PersoSim and load `DefaultPersoGt` from file. 
 Run applicable tests from GlobalTester Prove ePA.
 	- [ ] Layer 6

@@ -41,6 +41,8 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
  * originally loaded trust anchor.
  */
 public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
+	private static final String ERROR_TITLE = "Error";
+
 
 	private static final String TRUST_POINT_TITLE = "Trust Point";
 	private static final String CURRENT_ANCHOR_LABEL = "Current trust anchor:";
@@ -268,7 +270,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 			updateChangeMarkers();
 			notifyChange();
 		} catch (IOException e) {
-			ThemedMessageDialog.openError(getShell(), "Error", "The selected certificate file could not be read.");
+			ThemedMessageDialog.openError(getShell(), ERROR_TITLE, "The selected certificate file could not be read.");
 		}
 	}
 
@@ -304,7 +306,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 			selectComboByName(name);
 			onCertSelected(); // assign the freshly imported anchor
 		} catch (IOException e) {
-			ThemedMessageDialog.openError(getShell(), "Error", "The certificate could not be imported.");
+			ThemedMessageDialog.openError(getShell(), ERROR_TITLE, "The certificate could not be imported.");
 		}
 	}
 
@@ -328,7 +330,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		try {
 			Files.write(Paths.get(selection), data);
 		} catch (IOException e) {
-			ThemedMessageDialog.openError(getShell(), "Error", "The trust anchor could not be saved.");
+			ThemedMessageDialog.openError(getShell(), ERROR_TITLE, "The trust anchor could not be saved.");
 		}
 	}
 

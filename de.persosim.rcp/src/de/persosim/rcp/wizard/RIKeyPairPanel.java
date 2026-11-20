@@ -25,6 +25,8 @@ import de.persosim.simulator.perso.export.OrderedKeyList;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 
 /**
  * Section for the two Restricted Identification (RI) key pairs of a profile. The two top toggle
@@ -362,6 +364,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 				key2.setKeyPair(ProfileHelper.generateNewECKeyPair());
 			}
 		} catch (AccessDeniedException | GeneralSecurityException e) {
+			BasicLogger.logException(RIKeyPairPanel.class, "Key generation failed", e, LogLevel.ERROR);
 			ThemedMessageDialog.openError(getShell(), "Key generation failed",
 					"Could not generate new key pairs:\n" + e.getMessage());
 			return;

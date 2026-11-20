@@ -1617,6 +1617,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 	 * @return the hex encoding of a data group's raw content, used when it cannot be decoded as TLV, or
 	 *         {@code null} if even that fails
 	 */
+	@SuppressWarnings("java:S1166") // null is the documented result when the content cannot be read
 	private String rawContentOf(Personalization perso, String fidAsString, CardObjectIdentifier dfParent) {
 		try {
 			ElementaryFile ef = PersonalizationHelper.getElementaryFileFromPerso(perso,

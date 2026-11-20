@@ -43,6 +43,8 @@ import de.persosim.simulator.utils.BitField;
 import de.persosim.simulator.utils.HexString;
 import de.persosim.driver.connector.ui.dialogs.PersoSimFileDialog;
 import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 
 /**
  * Section for (re)generating the signed security files of a profile. The upper area lists the
@@ -352,6 +354,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 						.execute(perso);
 			}
 		} catch (InvalidKeySpecException | IOException e) {
+			BasicLogger.logException(SignatureSettingsPanel.class, "Reading the document signer certificates failed", e, LogLevel.ERROR);
 			ThemedMessageDialog.openError(getShell(), "Error on reading document signer certificates",
 					"Please check the document signer certificate settings:\n" + e.getMessage());
 			return;

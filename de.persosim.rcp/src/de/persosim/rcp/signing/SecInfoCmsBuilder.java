@@ -423,6 +423,7 @@ public class SecInfoCmsBuilder implements TlvConstants {
 	 * @throws InvalidKeySpecException
 	 *             if the given key is not an EC key
 	 */
+	@SuppressWarnings("java:S1166") // a key that does not fit the first algorithm is read as EC key
 	private PrivateKey getKeyFromByteArray(byte[] encodedKey) throws InvalidKeySpecException, NoSuchAlgorithmException {
 		KeyFactory keyFac;
 		try {

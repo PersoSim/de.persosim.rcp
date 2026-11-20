@@ -66,7 +66,7 @@ public class SignedSecInfoFileUpdater extends SecInfoFileUpdater {
 		try {
 			cmsContainer.addTlvDataObject(cmsBuilder.buildSignedData(secInfos));
 		} catch (InvalidKeyException | NoSuchAlgorithmException | SignatureException e) {
-			throw new IllegalArgumentException(e.getMessage());
+			throw new IllegalArgumentException(e.getMessage(), e);
 		}
 
 		ConstructedTlvDataObject signedDataFile = new ConstructedTlvDataObject(TlvConstants.TAG_SEQUENCE);

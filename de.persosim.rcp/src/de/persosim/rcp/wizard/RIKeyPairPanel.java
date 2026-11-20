@@ -227,6 +227,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	@Override
+	@SuppressWarnings("java:S1166") // a profile without RI key pairs shows none
 	public void update(Personalization perso) {
 		this.perso = perso;
 		// The button names the class of the loaded profile, which only becomes known here.
@@ -271,6 +272,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	@Override
+	@SuppressWarnings("java:S1166") // the current key material stays when it cannot be restored
 	public void revertChanges() {
 		try {
 			if (key1 != null && baselineKey1 != null) {

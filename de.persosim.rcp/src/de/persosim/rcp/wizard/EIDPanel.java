@@ -434,6 +434,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 			// Setting the text fires the modify listener (marks changed, validates, re-layouts).
 			valueFields[index].setText(HexString.encode(data));
 		} catch (IOException | RuntimeException e) {
+			BasicLogger.logException(EIDPanel.class, "File could not be read", e, LogLevel.ERROR);
 			ThemedMessageDialog.openError(getShell(), "Error", "File could not be read.");
 		}
 	}
@@ -453,6 +454,7 @@ public class EIDPanel extends Composite implements ProfileSectionPanel {
 		try {
 			Files.write(Paths.get(selection), HexString.toByteArray(valueFields[index].getText()));
 		} catch (IOException | RuntimeException e) {
+			BasicLogger.logException(EIDPanel.class, "File could not be written", e, LogLevel.ERROR);
 			ThemedMessageDialog.openError(getShell(), "Error", "File could not be written.");
 		}
 	}

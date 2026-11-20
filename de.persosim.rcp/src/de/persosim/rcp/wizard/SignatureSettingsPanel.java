@@ -367,6 +367,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 				"The selected security files were regenerated. Use \"Done\" to save the profile.");
 	}
 
+	@SuppressWarnings("java:S1166") // the updater reports the error
 	private void ensureEfCardAccess(MasterFile mf) {
 		if (!mf.findChildren(new FileIdentifier(FID_CARD_ACCESS)).isEmpty()) {
 			return;
@@ -381,6 +382,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		}
 	}
 
+	@SuppressWarnings("java:S1166") // the updater reports the error
 	private void ensureEfCardSecurity(MasterFile mf) {
 		if (!mf.findChildren(new FileIdentifier(FID_CARD_SECURITY)).isEmpty()) {
 			return;
@@ -394,6 +396,7 @@ public class SignatureSettingsPanel extends Composite implements ProfileSectionP
 		}
 	}
 
+	@SuppressWarnings("java:S1166") // the updater reports the error
 	private void ensureEfChipSecurity(MasterFile mf) {
 		if (!mf.findChildren(new FileIdentifier(FID_CHIP_SECURITY)).isEmpty()) {
 			return;

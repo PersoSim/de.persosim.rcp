@@ -309,6 +309,7 @@ public class PlaceEditPanel extends Composite {
 	 *
 	 * @param content the raw DG17 EF content, or {@code null}
 	 */
+	@SuppressWarnings("java:S1166") // unparseable content is shown as free text
 	public void load(byte[] content) {
 		isSet = false;
 		otherSetPlaces.clear();

@@ -50,7 +50,7 @@ public class Activator implements BundleActivator
 		BasicLogger.log("START Activator RCP", LogLevel.TRACE, new LogTag(BasicLogger.LOG_TAG_TAG_ID, PersoSimLogTags.SYSTEM_TAG_ID));
 		PersoSimPreferenceManager.setPreferenceAccessorIfNotAvailable(new EclipsePreferenceAccessor());
 		PersoSimPreferenceManager.storePreference("PREF_NON_INTERACTIVE", Boolean.FALSE.toString(), false); // Reset to default gui-based mode
-		linkedListLogger = LinkedListLogListener.installShared(); // already registered when a bundle started earlier
+		setLinkedListLogger(LinkedListLogListener.installShared()); // already registered when a bundle started earlier
 		// Right after the log window's cache exists: from here on Eclipse's own platform log (the !ENTRY blocks
 		// of the .log file, which a -consoleLog launch echoes to the console) is in the PersoSim log as well,
 		// so a problem reported by a foreign bundle is where the user looks for it.
@@ -67,6 +67,11 @@ public class Activator implements BundleActivator
 	public void stop(BundleContext context) throws Exception
 	{
 		de.persosim.simulator.Activator.getDefault().disableService();
+	}
+
+	private static void setLinkedListLogger(LinkedListLogListener logger)
+	{
+		linkedListLogger = logger;
 	}
 
 	/**

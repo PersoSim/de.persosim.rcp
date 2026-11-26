@@ -25,6 +25,8 @@ import de.persosim.simulator.perso.export.OrderedKeyList;
 import de.persosim.simulator.perso.export.ProfileHelper;
 import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 
 /**
  * Section for the two Restricted Identification (RI) key pairs of a profile. The two top toggle
@@ -39,6 +41,8 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
  * the perso's key objects). Framed as an SWT {@link Group} titled "RI Key Pairs".
  */
 public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
+	private static final String RIGHT_PANEL = "rightPanel";
+
 
 	/** Base title of the frame / the key-section labels (a "*" is appended while the key material changed). */
 	private static final String RI_TITLE = "RI Key Pairs";
@@ -77,7 +81,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 
 	public RIKeyPairPanel(Composite parent, int style) {
 		super(parent, style);
-		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 
 		GridLayout outerLayout = new GridLayout(1, false);
 		outerLayout.marginWidth = 0;
@@ -96,7 +100,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 
 		// Top row: the two RI-key-pair toggle buttons.
 		Composite selectorRow = new Composite(frame, SWT.NONE);
-		selectorRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		selectorRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		selectorRow.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 		GridLayout selectorLayout = new GridLayout(2, false);
 		selectorLayout.marginWidth = 0;
@@ -118,7 +122,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 		// Bottom row: Generate and Persist, both grouped at the right edge with the same spacing as the
 		// two toggle buttons above.
 		actionRow = new Composite(frame, SWT.NONE);
-		actionRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, "rightPanel");
+		actionRow.setData(ProcessWizard.ORG_ECLIPSE_E4_UI_CSS_CSS_CLASS_NAME, RIGHT_PANEL);
 		actionRow.setLayoutData(new GridData(SWT.FILL, SWT.BOTTOM, true, false));
 		GridLayout actionLayout = new GridLayout(2, false);
 		actionLayout.marginWidth = 0;
@@ -223,6 +227,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	@Override
+	@SuppressWarnings("java:S1166") // a profile without RI key pairs shows none
 	public void update(Personalization perso) {
 		this.perso = perso;
 		// The button names the class of the loaded profile, which only becomes known here.
@@ -267,6 +272,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 	}
 
 	@Override
+	@SuppressWarnings("java:S1166") // the current key material stays when it cannot be restored
 	public void revertChanges() {
 		try {
 			if (key1 != null && baselineKey1 != null) {
@@ -360,6 +366,7 @@ public class RIKeyPairPanel extends Composite implements ProfileSectionPanel {
 				key2.setKeyPair(ProfileHelper.generateNewECKeyPair());
 			}
 		} catch (AccessDeniedException | GeneralSecurityException e) {
+			BasicLogger.logException(RIKeyPairPanel.class, "Key generation failed", e, LogLevel.ERROR);
 			ThemedMessageDialog.openError(getShell(), "Key generation failed",
 					"Could not generate new key pairs:\n" + e.getMessage());
 			return;

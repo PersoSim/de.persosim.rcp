@@ -363,7 +363,7 @@ public class ProfileSelection extends Composite {
 				profileMetadataList = populateProfileList(folder);
 			}
 		} catch (IOException e) {
-			e.printStackTrace();
+			BasicLogger.logException(ProfileSelection.class, e, LogLevel.ERROR);
 		}
 	}
 
@@ -388,7 +388,7 @@ public class ProfileSelection extends Composite {
 					.map(path -> new ProfileMetadata(path.toAbsolutePath().toString().trim().replace("\\", "/"), true))
 					.toList();
 		} catch (IOException e) {
-			e.printStackTrace();
+			BasicLogger.logException(ProfileSelection.class, e, LogLevel.ERROR);
 		}
 		return profileList;
 	}

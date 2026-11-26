@@ -1,10 +1,10 @@
 package de.persosim.rcp.wizard;
 
 import java.io.File;
-import java.io.InputStream;
 import java.net.URL;
 import java.util.Enumeration;
 
+import org.eclipse.core.runtime.FileLocator;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.FontData;
@@ -19,9 +19,6 @@ import org.osgi.framework.FrameworkUtil;
 
 import de.persosim.driver.connector.ui.theme.ThemeApplier;
 import de.persosim.simulator.log.PersoSimLogTags;
-
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 
 public class FontManager {
 
@@ -52,14 +49,10 @@ public class FontManager {
 
                 URL fontUrl = entries.nextElement();
 
-                File tempFile = File.createTempFile("rcp-font-", ".ttf");
-                tempFile.deleteOnExit();
+                // The bundle's own file; for a packed bundle the framework extracts it into its own area.
+                File fontFile = new File(FileLocator.toFileURL(fontUrl).getPath());
 
-                try (InputStream is = fontUrl.openStream()) {
-                    Files.copy(is, tempFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
-
-                boolean ok = display.loadFont(tempFile.getAbsolutePath());
+                boolean ok = display.loadFont(fontFile.getAbsolutePath());
 
                 if (!ok) {
                     throw new RuntimeException("Font could not be loaded by SWT");

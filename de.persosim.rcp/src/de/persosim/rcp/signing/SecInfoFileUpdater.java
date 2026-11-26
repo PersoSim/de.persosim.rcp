@@ -95,7 +95,7 @@ public class SecInfoFileUpdater {
 		try {
 			((ElementaryFile) object).replace(createSecInfoData(perso, publicity).toByteArray());
 		} catch (AccessDeniedException e) {
-			throw new IllegalArgumentException("Access to the elementary file was denied");
+			throw new IllegalArgumentException("Access to the elementary file was denied", e);
 		}
 	}
 

@@ -27,6 +27,8 @@ import de.persosim.simulator.platform.PersonalizationHelper;
 import de.persosim.simulator.protocols.ta.TerminalType;
 import de.persosim.driver.connector.ui.dialogs.PersoSimFileDialog;
 import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
+import org.globaltester.logging.BasicLogger;
+import org.globaltester.logging.tags.LogLevel;
 
 /**
  * Section for the CVCA trust anchor (TA trust point, {@link TerminalType#AT}) of a profile. It shows
@@ -41,6 +43,8 @@ import de.persosim.driver.connector.ui.theme.ThemedMessageDialog;
  * originally loaded trust anchor.
  */
 public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
+	private static final String ERROR_TITLE = "Error";
+
 
 	private static final String TRUST_POINT_TITLE = "Trust Point";
 	private static final String CURRENT_ANCHOR_LABEL = "Current trust anchor:";
@@ -227,6 +231,7 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 					});
 		} catch (IOException e) {
 			// leave the dropdown empty on error
+			BasicLogger.logException(TrustPointsPanel.class, "The stored trust anchors could not be listed", e, LogLevel.WARN);
 		}
 	}
 
@@ -268,7 +273,8 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 			updateChangeMarkers();
 			notifyChange();
 		} catch (IOException e) {
-			ThemedMessageDialog.openError(getShell(), "Error", "The selected certificate file could not be read.");
+			BasicLogger.logException(TrustPointsPanel.class, "The selected certificate file could not be read", e, LogLevel.ERROR);
+			ThemedMessageDialog.openError(getShell(), ERROR_TITLE, "The selected certificate file could not be read.");
 		}
 	}
 
@@ -304,7 +310,8 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 			selectComboByName(name);
 			onCertSelected(); // assign the freshly imported anchor
 		} catch (IOException e) {
-			ThemedMessageDialog.openError(getShell(), "Error", "The certificate could not be imported.");
+			BasicLogger.logException(TrustPointsPanel.class, "The certificate could not be imported", e, LogLevel.ERROR);
+			ThemedMessageDialog.openError(getShell(), ERROR_TITLE, "The certificate could not be imported.");
 		}
 	}
 
@@ -328,7 +335,8 @@ public class TrustPointsPanel extends Composite implements ProfileSectionPanel {
 		try {
 			Files.write(Paths.get(selection), data);
 		} catch (IOException e) {
-			ThemedMessageDialog.openError(getShell(), "Error", "The trust anchor could not be saved.");
+			BasicLogger.logException(TrustPointsPanel.class, "The trust anchor could not be saved", e, LogLevel.ERROR);
+			ThemedMessageDialog.openError(getShell(), ERROR_TITLE, "The trust anchor could not be saved.");
 		}
 	}
 

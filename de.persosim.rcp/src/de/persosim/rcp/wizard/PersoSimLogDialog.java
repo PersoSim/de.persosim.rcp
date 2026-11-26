@@ -263,6 +263,7 @@ public class PersoSimLogDialog extends Dialog {
 	}
 
 	/** Loads the PersoSim title-bar icons from the bundle. The OS picks the best-matching size. */
+	@SuppressWarnings("java:S1166") // an icon that cannot be loaded is skipped
 	private Image[] loadShellIcons(Shell shell) {
 		List<Image> images = new ArrayList<>();
 		Bundle bundle = FrameworkUtil.getBundle(PersoSimLogDialog.class);

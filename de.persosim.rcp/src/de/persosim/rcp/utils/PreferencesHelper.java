@@ -11,6 +11,7 @@ public class PreferencesHelper {
 		// hide public constructor
 	}
 
+	@SuppressWarnings("java:S1166") // without a stored value the default reader type is used
 	public static PreferenceConstants.ReaderType getReaderType() {
 		String prefLastReaderType = PersoSimPreferenceManager.getPreference(PreferenceConstants.PREF_LAST_READER_TYPE);
 		PreferenceConstants.ReaderType lastReaderType;

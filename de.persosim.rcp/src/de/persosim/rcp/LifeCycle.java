@@ -205,6 +205,7 @@ public class LifeCycle {
 	 *
 	 * @param shell the window to paint
 	 */
+	@SuppressWarnings("java:S1166") // the step is optional, see the comment in the catch block
 	private static void paintEverythingNow(Shell shell) {
 		try {
 			Class<?> os = Class.forName("org.eclipse.swt.internal.win32.OS");

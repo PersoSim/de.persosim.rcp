@@ -7,4 +7,7 @@
 # (org.globaltester.lib.apache.fop, .xstream, .smartcardio) stay in the report.
 de.persosim.lib.qrcodegen
 de.persosim.rcp.feature
+# org.globaltester.dev.tools is build/SBOM tooling, only a module of the cyclonedx-sbom profile and not part
+# of the product reactor, so it must not become a coverage dependency
+org.globaltester.dev.tools
 org.globaltester.lib.jaxws

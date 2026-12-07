@@ -69,7 +69,9 @@
   </build>
 
   <profiles>
-		<!-- OWASP Dependency-Checker: checking for vulnerabilities of the dependencies (CVE) -->
+
+		<!-- OWASP Dependency-Check: checking for vulnerabilities of the dependencies (CVE) -->
+		<!-- scans the shipped product bundles (p2, no Maven coordinates) for known CVEs, report-only, see owasp-suppressions.xml -->
 		<profile>
 			<id>dependency-check</id>
 			<activation>
@@ -82,26 +84,39 @@
 						<artifactId>dependency-check-maven</artifactId>
 						<version>${dependency-check-maven.version}</version>
 						<configuration>
-							<!-- disable all NVD CVE/CPE, retireJS updates; use this only temporarily! -->
-							<!-- <autoUpdate>false</autoUpdate> -->
-							<nvdValidForHours>672</nvdValidForHours>
-							<failBuildOnCVSS>11</failBuildOnCVSS>
-							<formats>xml,html</formats>
-							<failOnError>false</failOnError>
+							<!-- NVD API key from the job environment variable, never stored in the pom -->
+							<nvdApiKeyEnvironmentVariable>DEPTRACK_NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+							<nvdValidForHours>24</nvdValidForHours>
+							<!-- the shipped bundles live in the built product repository, not in the Maven dependencies -->
+							<scanSet>
+								<fileSet>
+									<directory>${project.basedir}/../de.persosim.rcp.product/target/repository/plugins</directory>
+									<includes>
+										<include>*.jar</include>
+									</includes>
+								</fileSet>
+							</scanSet>
+							<suppressionFiles>
+								<suppressionFile>${project.basedir}/../../org.globaltester.dev/org.globaltester.dev.tools/scripts/owasp-suppressions.xml</suppressionFile>
+							</suppressionFiles>
 							<assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
-							<suppressionFile>owasp-suppressions.xml</suppressionFile>
-							<outputDirectory>./target/</outputDirectory>
-							<!-- "The name of the report in the site." <name> does not work for file name in outputDirectory! -->
-							<!-- Name in outputDirectory is always 'dependency-check-report.html|.xml' -->
-							<name>persosim-dependency-check-report.html</name>
-							<!-- obtained from https://nvd.nist.gov/developers/request-an-api-key -->
-							<!-- for stefan.philipp@secunet.com -->
-							<nvdApiKey>2da4ba16-70a6-4881-a14c-27113956c289</nvdApiKey>
+							<!-- never let a scanner or NVD error turn the build red, report-only -->
+							<failOnError>false</failOnError>
+							<!-- report-only: no failBuildOnCVSS yet, add it to turn CVSS >= 7 into a failure once the findings are triaged -->
+							<!-- <failBuildOnCVSS>7</failBuildOnCVSS> -->
+							<formats>
+								<format>HTML</format>
+								<format>JSON</format>
+								<format>XML</format>
+								<format>CSV</format>
+							</formats>
+							<outputDirectory>${project.build.directory}/dependency-check-report</outputDirectory>
 						</configuration>
 						<executions>
 							<execution>
+								<phase>verify</phase>
 								<goals>
-									<goal>aggregate</goal>
+									<goal>check</goal>
 								</goals>
 							</execution>
 						</executions>
@@ -110,14 +125,21 @@
 			</build>
 		</profile>
 
-  		<!-- Generate CycloneDX Software Bill of Materials (SBOM). -->
-		<!-- https://github.com/CycloneDX/cyclonedx-maven-plugin -->
-		<!-- mvn org.cyclonedx:cyclonedx-maven-plugin -->
+		<!-- CycloneDX Software Bill of Materials (SBOM), uploaded by the stage 'Dependency Track' of the Jenkinsfile in org.globaltester.dev -->
+		<!-- mvn -Pcyclonedx-sbom package creates target/${sbom.outputName}.json and .xml -->
 		<profile>
 			<id>cyclonedx-sbom</id>
 			<activation>
 				<activeByDefault>false</activeByDefault>
 			</activation>
+			<properties>
+				<!-- the Jenkinsfile of org.globaltester.dev sets it from the Dependency-Track project name -->
+				<sbom.outputName>PersoSim-SBOM</sbom.outputName>
+			</properties>
+			<!-- provides SbomEmbeddedJars, also makes CI check out org.globaltester.dev -->
+			<modules>
+				<module>../../org.globaltester.dev/org.globaltester.dev.tools</module>
+			</modules>
 			<build>
 				<plugins>
 					<plugin>
@@ -125,28 +147,72 @@
 						<artifactId>cyclonedx-maven-plugin</artifactId>
 						<version>${cyclonedx-maven-plugin.version}</version>
 						<configuration>
-							<includeCompileScope>true</includeCompileScope>
-							<includeProvidedScope>true</includeProvidedScope>
-							<includeRuntimeScope>true</includeRuntimeScope>
+							<outputName>${sbom.outputName}</outputName>
+							<projectType>application</projectType>
+							<!-- Tycho resolves the OSGi dependencies as system scope, the other scopes keep their default -->
 							<includeSystemScope>true</includeSystemScope>
-							<includeTestScope>false</includeTestScope>
-							<outputName>persosim-bom</outputName>
-							<outputDirectory>./target/</outputDirectory>
-							<verbose>true</verbose>
-							<excludeArtifactId>org.globaltester.parent.target</excludeArtifactId>
+							<!-- test bundles too, sbom-embedded-jars removes what is not shipped (see the step below) -->
+							<!-- the Tycho parent and target modules have no expanded version, makeAggregateBom fails on them -->
+							<excludeArtifactId>
+								<artifactId>org.globaltester.parent</artifactId>
+								<artifactId>org.globaltester.parent.target</artifactId>
+								<artifactId>org.globaltester.parent.test</artifactId>
+							</excludeArtifactId>
 						</configuration>
-    					<dependencies>
-        					<dependency>
-            					<groupId>org.eclipse.tycho</groupId>
-            					<artifactId>tycho-sbom</artifactId>
-            					<version>${tycho.version}</version>
-        					</dependency>
-    					</dependencies>
+						<dependencies>
+							<dependency>
+								<groupId>org.eclipse.tycho</groupId>
+								<artifactId>tycho-sbom</artifactId>
+								<version>${tycho.version}</version>
+							</dependency>
+						</dependencies>
 						<executions>
 							<execution>
 								<goals>
 									<goal>makeAggregateBom</goal>
 								</goals>
+							</execution>
+						</executions>
+					</plugin>
+					<!-- Keeps only the components the product ships and gives jars embedded in bundles their Maven coordinates, -->
+					<!-- see org.globaltester.dev.tools/scripts/fixSbomEmbeddedJars.sh -->
+					<!-- runs after makeAggregateBom, both are bound to the phase package -->
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>exec-maven-plugin</artifactId>
+						<version>${exec-maven-plugin.version}</version>
+						<dependencies>
+							<dependency>
+								<groupId>org.globaltester</groupId>
+								<artifactId>org.globaltester.dev.tools</artifactId>
+								<version>${project.parent.version}</version>
+							</dependency>
+						</dependencies>
+						<executions>
+							<execution>
+								<id>sbom-embedded-jars</id>
+								<phase>package</phase>
+								<goals>
+									<goal>java</goal>
+								</goals>
+								<configuration>
+									<mainClass>org.globaltester.dev.tools.SbomEmbeddedJars</mainClass>
+									<includeProjectDependencies>false</includeProjectDependencies>
+									<includePluginDependencies>true</includePluginDependencies>
+									<!-- exit code 1 for jars without coordinates fails the build instead of ending Maven -->
+									<blockSystemExit>true</blockSystemExit>
+									<arguments>
+										<argument>${project.build.directory}/${sbom.outputName}.json</argument>
+										<argument>${project.basedir}/../..</argument>
+										<argument>${project.basedir}/../../org.globaltester.dev/org.globaltester.dev.tools/scripts/sbomEmbeddedJars.properties</argument>
+										<!-- drops modules the product does not ship (e.g. cryptoprovider.sc with Spongy Castle) and what only they use -->
+										<argument>--keep</argument>
+										<argument>de\.persosim\.rcp\.product</argument>
+										<!-- drops the p2 .source bundles (source attachments, not shipped, carry no CVE) -->
+										<argument>--remove</argument>
+										<argument>.*\.source</argument>
+									</arguments>
+								</configuration>
 							</execution>
 						</executions>
 					</plugin>

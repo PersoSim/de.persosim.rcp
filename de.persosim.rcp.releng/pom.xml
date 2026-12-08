@@ -37,7 +37,6 @@
     <module>../../de.persosim.simulator/de.persosim.simulator.test</module>
     <module>../../de.persosim.simulator/de.persosim.simulator.ui</module>
     <module>../../org.globaltester.base/org.globaltester.base</module>
-    <module>../../org.globaltester.base/org.globaltester.base.doc</module>
     <module>../../org.globaltester.base/org.globaltester.base.test</module>
     <module>../../org.globaltester.control/org.globaltester.control</module>
     <module>../../org.globaltester.control.soap/org.globaltester.control.soap</module>
